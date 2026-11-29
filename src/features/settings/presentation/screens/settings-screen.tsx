@@ -28,17 +28,16 @@ import {
   Compass,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { todayColors as c } from '@/theme/today';
 import { formInputBase } from '@/shared/ui/form-control-styles';
-import { space, fontFamily, radius, stroke, typography, touchTarget } from '@/theme/tokens';
+import { space, fontFamily, radius, typography, touchTarget } from '@/theme/tokens';
 import {
   Screen,
   AppText,
   FormScreenHeader,
-  Card,
   Button,
   AppBottomSheet,
   Banner,
-  sproutShadow,
 } from '@/shared/ui';
 import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
 import {
@@ -422,35 +421,36 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Data Stats Card */}
+      {/* Data Stats Bento Grid */}
       {!isLoading && (
-        <Card variant="highlight" padding={space[4]} style={styles.statsCard}>
-          <AppText variant="labelSmall" style={styles.statsCardTitle}>
-            Catatan di perangkat ini
+        <View style={styles.statsCard}>
+          <AppText variant="labelSmall" color={c.muted} style={styles.statsCardTitle}>
+            CATATAN DI PERANGKAT INI
           </AppText>
           <View style={styles.statsGrid}>
             {[
-              ['Target', stats.targetsCount],
-              ['Tugas', stats.tasksCount],
-              ['Sesi fokus', stats.focusSessionsCount],
-              ['Agenda', stats.agendaEventsCount],
-            ].map(([label, value]) => (
-              <View key={label} style={styles.statBox}>
+              ['Target', stats.targetsCount, c.peach],
+              ['Tugas', stats.tasksCount, c.lilac],
+              ['Sesi fokus', stats.focusSessionsCount, c.sky],
+              ['Agenda', stats.agendaEventsCount, c.mint],
+            ].map(([label, value, dotBg]) => (
+              <View key={String(label)} style={styles.statBox}>
+                <View style={[styles.statAccentBar, { backgroundColor: String(dotBg) }]} />
                 <AppText
                   variant="headlineSmall"
-                  color="onPrimaryContainer"
+                  color={c.ink}
                   tabularNums
                   style={styles.statValue}
                 >
                   {value}
                 </AppText>
-                <AppText variant="labelSmall" color="onPrimaryContainer">
+                <AppText variant="labelSmall" color={c.muted}>
                   {label}
                 </AppText>
               </View>
             ))}
           </View>
-        </Card>
+        </View>
       )}
 
       {/* Backup Actions */}
@@ -835,82 +835,96 @@ export const SettingsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screenRoot: { backgroundColor: s.cream },
+  screenRoot: { backgroundColor: c.paper },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
+    marginTop: space[1],
   },
   sectionHeaderTag: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    letterSpacing: 0,
-    color: s.inkMuted,
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+    color: c.muted,
   },
-  cardGroup: { backgroundColor: s.card, borderRadius: radius.xl, paddingHorizontal: space[1], borderWidth: stroke.hairline, borderColor: colors.border, },
-  settingItemRow: { minHeight: touchTarget.comfortable, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2], borderRadius: radius.sm, },
-  pressedRow: { backgroundColor: colors.surfaceContainerLow },
+  cardGroup: {
+    backgroundColor: c.card,
+    borderRadius: 22,
+    paddingHorizontal: space[2],
+    paddingVertical: space[1],
+    borderWidth: 1,
+    borderColor: c.line,
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  settingItemRow: { minHeight: touchTarget.comfortable, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2], borderRadius: radius.md },
+  pressedRow: { backgroundColor: c.paper },
   settingItemContent: { flex: 1 },
   settingItemTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.semibold,
     fontSize: typography.bodyMedium.fontSize,
-    color: s.ink,
-    marginBottom: space[0.5],
+    color: c.ink,
+    marginBottom: 2,
   },
   iconLeaf: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: s.leafSoft,
+    borderRadius: 12,
+    backgroundColor: c.mint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconLavender: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.folderLilac,
+    borderRadius: 12,
+    backgroundColor: c.lilac,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconPeach: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: s.sunSoft,
+    borderRadius: 12,
+    backgroundColor: c.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconWarmPeach: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: s.sunSoft,
+    borderRadius: 12,
+    backgroundColor: c.peach,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconTertiary: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.successContainer,
+    borderRadius: 12,
+    backgroundColor: c.sky,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconNeutral: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: 12,
+    backgroundColor: c.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipSettingBlock: {
     padding: space[2],
-    borderTopWidth: stroke.hairline,
-    borderBottomWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: c.line,
   },
   chipSettingHeader: {
     flexDirection: 'row',
@@ -921,132 +935,154 @@ const styles = StyleSheet.create({
   chipSettingText: { flex: 1 },
   chipsRow: { flexDirection: 'row', gap: space[2], marginTop: space[1] },
   durationChip: {
-    minHeight: touchTarget.min,
+    minHeight: 40,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[1],
     paddingVertical: space[1],
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: 12,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
   },
-  durationChipActivePrimary: { backgroundColor: s.forest },
-  durationChipActiveSecondary: { backgroundColor: s.forest },
+  durationChipActivePrimary: { backgroundColor: c.ink, borderColor: c.ink },
+  durationChipActiveSecondary: { backgroundColor: c.ink, borderColor: c.ink },
   durationChipText: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: fontFamily.medium,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
   },
-  durationChipTextActive: { color: colors.surfaceContainerLowest, fontFamily: fontFamily.bold },
+  durationChipTextActive: { color: c.card, fontFamily: fontFamily.semibold },
   onDeviceBanner: {
     flexDirection: 'row',
     gap: space[3],
-    backgroundColor: s.leafSoft,
-    borderRadius: radius.xl,
+    backgroundColor: c.card,
+    borderRadius: 20,
     padding: space[3],
-    marginBottom: space[2],
     alignItems: 'flex-start',
-    borderWidth: stroke.hairline,
-    borderColor: colors.successContainer,
+    borderWidth: 1,
+    borderColor: c.line,
   },
   onDeviceBannerContent: { flex: 1 },
   onDeviceBannerTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: s.ink,
-    marginBottom: space[0.5],
+    color: c.mintInk,
+    marginBottom: 2,
   },
   onDeviceBannerDesc: {
     fontSize: typography.labelMedium.fontSize,
     lineHeight: typography.labelMedium.lineHeight,
-    color: s.inkMuted,
+    color: c.muted,
   },
-  statsCard: { marginBottom: space[2], borderRadius: radius.xl },
-  statsCardTitle: { fontFamily: fontFamily.bold, marginBottom: space[2] },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  statBox: { minWidth: 64, flexGrow: 1 },
-  statValue: { fontFamily: fontFamily.bold, fontSize: typography.titleLarge.fontSize, lineHeight: typography.titleMedium.lineHeight },
+  statsCard: { gap: space[2] },
+  statsCardTitle: {
+    fontFamily: fontFamily.semibold,
+    letterSpacing: 0.8,
+  },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  statBox: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 18,
+    padding: 12,
+    gap: 4,
+  },
+  statAccentBar: {
+    width: 24,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 2,
+  },
+  statValue: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 26 },
   actionPillPrimary: {
-    backgroundColor: s.sun,
+    backgroundColor: c.goldSoft,
+    borderWidth: 1,
+    borderColor: c.gold,
     paddingHorizontal: space[3],
-    paddingVertical: space[1],
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
   actionPillPrimaryText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.ink,
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    color: c.goldInk,
   },
   actionPillNeutral: {
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
     paddingHorizontal: space[3],
-    paddingVertical: space[1],
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
   actionPillNeutralText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.ink,
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    color: c.ink,
   },
   footerPhilosophyCard: {
-    backgroundColor: s.card,
-    borderRadius: radius.lg,
+    backgroundColor: c.card,
+    borderRadius: 22,
     padding: space[4],
     alignItems: 'center',
-    marginTop: space[2],
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
-    ...sproutShadow,
+    marginTop: space[1],
+    borderWidth: 1,
+    borderColor: c.line,
   },
   footerIconCircle: {
     width: 38,
     height: 38,
-    borderRadius: radius.md,
-    backgroundColor: s.leafSoft,
+    borderRadius: 12,
+    backgroundColor: c.mint,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space[2],
   },
   footerBadge: {
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: c.paper,
     paddingHorizontal: space[3],
     paddingVertical: space[1],
     borderRadius: radius.pill,
     marginBottom: space[2],
   },
   footerBadgeText: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
   },
   quoteBox: {
-    backgroundColor: s.cream,
+    backgroundColor: c.paper,
     padding: space[3],
-    borderRadius: radius.lg,
+    borderRadius: 16,
     width: '100%',
   },
   quoteText: {
     fontSize: typography.labelMedium.fontSize,
     lineHeight: typography.labelMedium.lineHeight,
     textAlign: 'center',
-    color: s.inkMuted,
+    color: c.muted,
   },
   durationOptions: { gap: space[2] },
   durationSheetRow: {
     minHeight: touchTarget.min,
     padding: space[3],
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: 14,
+    backgroundColor: c.paper,
     justifyContent: 'center',
   },
-  selectedDurationSheetRow: { backgroundColor: s.forest },
+  selectedDurationSheetRow: { backgroundColor: c.ink },
   confirmationInput: {
     minHeight: touchTarget.comfortable,
-    color: s.ink,
-    backgroundColor: colors.surfaceContainerLow,
+    color: c.ink,
+    backgroundColor: c.paper,
     paddingHorizontal: space[3],
-    borderRadius: radius.md,
+    borderRadius: 14,
     fontSize: typography.titleMedium.fontSize,
     fontFamily: fontFamily.bold,
     ...formInputBase,
@@ -1056,14 +1092,14 @@ const styles = StyleSheet.create({
   },
   searchCityInput: {
     minHeight: touchTarget.min,
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.lg,
+    backgroundColor: c.paper,
+    borderRadius: 14,
     paddingHorizontal: space[3],
     fontFamily: fontFamily.medium,
     fontSize: typography.bodyMedium.fontSize,
-    color: s.ink,
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    color: c.ink,
+    borderWidth: 1,
+    borderColor: c.line,
     ...formInputBase,
   },
   regionFilterRow: {
@@ -1072,24 +1108,27 @@ const styles = StyleSheet.create({
   },
   regionPill: {
     flex: 1,
-    minHeight: touchTarget.min,
+    minHeight: 38,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[2],
   },
   regionPillActive: {
-    backgroundColor: s.forest,
+    backgroundColor: c.ink,
+    borderColor: c.ink,
   },
   regionPillText: {
     fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
   },
   regionPillTextActive: {
-    fontFamily: fontFamily.bold,
-    color: colors.surfaceContainerLowest,
+    fontFamily: fontFamily.semibold,
+    color: c.card,
   },
   cityListScroll: {
     maxHeight: 220,
@@ -1103,14 +1142,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: space[3],
     paddingVertical: space[2],
-    borderRadius: radius.lg,
-    backgroundColor: s.cream,
-    borderWidth: stroke.hairline,
-    borderColor: colors.outlineVariant,
+    borderRadius: 14,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
   },
   cityRowItemSelected: {
-    backgroundColor: s.forest,
-    borderColor: s.forest,
+    backgroundColor: c.ink,
+    borderColor: c.ink,
   },
   cityRowLeft: {
     flexDirection: 'row',
@@ -1118,28 +1157,28 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   cityRowTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.semibold,
     fontSize: typography.bodyMedium.fontSize,
-    color: s.ink,
+    color: c.ink,
   },
   cityRowTitleSelected: {
-    color: colors.surfaceContainerLowest,
+    color: c.card,
   },
   cityRowCoords: {
     fontFamily: fontFamily.regular,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
   },
   cityRowCoordsSelected: {
-    color: s.leafSoft,
+    color: c.gold,
   },
   customCoordBox: {
-    backgroundColor: s.cream,
-    borderRadius: radius.lg,
+    backgroundColor: c.paper,
+    borderRadius: 18,
     padding: space[3],
     gap: space[2],
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: c.line,
   },
   customCoordHeader: {
     flexDirection: 'row',
@@ -1147,20 +1186,20 @@ const styles = StyleSheet.create({
     gap: space[1],
   },
   customCoordTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: s.ink,
+    color: c.ink,
   },
   customInput: {
     minHeight: touchTarget.min,
-    backgroundColor: s.card,
-    borderRadius: radius.md,
+    backgroundColor: c.card,
+    borderRadius: 12,
     paddingHorizontal: space[3],
     fontFamily: fontFamily.medium,
     fontSize: typography.labelMedium.fontSize,
-    color: s.ink,
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    color: c.ink,
+    borderWidth: 1,
+    borderColor: c.line,
     ...formInputBase,
   },
   customLatLngRow: {

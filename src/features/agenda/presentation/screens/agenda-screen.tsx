@@ -6,7 +6,8 @@ import {
   Plus,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { space, radius, touchTarget, fontFamily } from '@/theme/tokens';
+import { todayColors as c } from '@/theme/today';
+import { space, radius, fontFamily } from '@/theme/tokens';
 import {
   Screen,
   AppText,
@@ -136,27 +137,56 @@ export const AgendaScreen: React.FC = () => {
       scrollable
       insideTabs
       style={styles.screenBg}
-      floatingAction={viewMode === 'WEEKLY_MASTER' && (
+      floatingAction={
         <Pressable
-          onPress={() => handleOpenAddWeekly(selectedDay)}
+          onPress={() => {
+            if (viewMode === 'DAILY') {
+              router.push({ pathname: '/agenda/new', params: { date: selectedDate } });
+            } else {
+              handleOpenAddWeekly(selectedDay);
+            }
+          }}
           accessibilityRole="button"
-          accessibilityLabel="Tambah Jadwal Tetap Baru"
-          style={({ pressed }) => [styles.fabSquare, pressed && styles.fabSquarePressed]}
+          accessibilityLabel={
+            viewMode === 'DAILY' ? 'Tambah Agenda Baru' : 'Tambah Jadwal Tetap Baru'
+          }
+          style={({ pressed }) => [styles.fabSquare, pressed && styles.pressed]}
         >
-          <Plus size={space[6]} color={colors.onHighlight} />
+          <Plus size={space[6]} color={c.card} />
         </Pressable>
-      )}
+      }
     >
-      <AppText variant="displayMedium" accessibilityRole="header" style={styles.header}>Kalender</AppText>
+      <View style={styles.editorialHeader}>
+        <View style={styles.editorialCopy}>
+          <AppText variant="labelSmall" style={styles.eyebrow}>
+            JADWAL & RUTINITAS
+          </AppText>
+          <AppText variant="displayMedium" accessibilityRole="header" style={styles.header}>
+            Kalender
+          </AppText>
+        </View>
+        {viewMode === 'DAILY' && totalDayTasks > 0 && (
+          <View style={styles.dayCountBadge}>
+            <AppText
+              variant="labelSmall"
+              tabularNums
+              color={c.skyInk}
+              style={{ fontFamily: fontFamily.semibold }}
+            >
+              {totalDayTasks} jadwal
+            </AppText>
+          </View>
+        )}
+      </View>
 
       <PillTabs
-          options={[
-            { value: 'DAILY', label: 'Kalender Harian' },
-            { value: 'WEEKLY_MASTER', label: 'Jadwal Rutin' },
-          ]}
-          value={viewMode}
-          onChange={setViewMode}
-        />
+        options={[
+          { value: 'DAILY', label: 'Kalender Harian' },
+          { value: 'WEEKLY_MASTER', label: 'Jadwal Rutin' },
+        ]}
+        value={viewMode}
+        onChange={setViewMode}
+      />
 
         {viewMode === 'DAILY' && (
           <>
@@ -168,21 +198,11 @@ export const AgendaScreen: React.FC = () => {
 
             <View style={styles.agendaHeading}>
               <View style={styles.agendaCopy}>
-                <AppText variant="headlineSmall" accessibilityRole="header">
+                <AppText variant="titleLarge" accessibilityRole="header" style={styles.dateTitle}>
                   {selectedDate === todayDate ? 'Hari ini, ' : 'Agenda '}{shortDateLabel}
                 </AppText>
-                <AppText variant="labelLarge" color="onSurfaceVariant">{totalDayTasks} kegiatan</AppText>
+                <AppText variant="bodySmall" color={c.muted}>{totalDayTasks} kegiatan terjadwal</AppText>
               </View>
-              <Pressable
-                onPress={() => router.push({ pathname: '/agenda/new', params: { date: selectedDate } })}
-                accessibilityRole="button"
-                accessibilityLabel="Tambah Agenda Baru"
-                accessibilityHint={'Pada ' + shortDateLabel}
-                style={({ pressed }) => [styles.addEvent, pressed && styles.pressed]}
-              >
-                <Plus size={space[4]} color={colors.primary} />
-                <AppText variant="labelLarge" color="primary">Kegiatan</AppText>
-              </Pressable>
             </View>
 
             {!isAgendaLoading && !agendaError && conflicts.size > 0 && (
@@ -356,8 +376,27 @@ export const AgendaScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screenBg: { backgroundColor: colors.background },
-  header: { fontFamily: fontFamily.display },
+  screenBg: { backgroundColor: c.paper },
+  editorialHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
+  editorialCopy: { flex: 1, gap: 2 },
+  eyebrow: {
+    color: c.muted,
+    letterSpacing: 0.9,
+    fontFamily: fontFamily.semibold,
+  },
+  header: { fontFamily: fontFamily.display, color: c.ink },
+  dayCountBadge: {
+    backgroundColor: c.sky,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  dateTitle: { fontFamily: fontFamily.display, color: c.ink },
   agendaHeading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -369,12 +408,22 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   agendaCopy: { flexShrink: 1 },
-  addEvent: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[2], borderRadius: radius.sm },
-  pressed: { backgroundColor: colors.surfaceContainer },
+  pressed: { opacity: 0.78 },
   notice: { marginVertical: space[1] },
   loading: { alignItems: 'flex-start', gap: space[3], paddingVertical: space[4] },
-  placeholder: { width: '65%', height: space[3], backgroundColor: colors.surfaceContainer },
+  placeholder: { width: '65%', height: space[3], backgroundColor: c.line },
   groupSection: { marginTop: space[1] },
-  fabSquare: { width: touchTarget.min, height: touchTarget.min, borderRadius: radius.md, backgroundColor: colors.highlight, alignItems: 'center', justifyContent: 'center' },
-  fabSquarePressed: { backgroundColor: colors.sprout.sunDeep },
+  fabSquare: {
+    width: 56,
+    height: 56,
+    borderRadius: 20,
+    backgroundColor: c.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 5,
+  },
 });
