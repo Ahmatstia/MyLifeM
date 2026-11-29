@@ -1,11 +1,11 @@
 import React, { useCallback, useState, useRef } from 'react';
 import { View, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { SlidersHorizontal } from 'lucide-react-native';
+import { SlidersHorizontal, ChevronRight } from 'lucide-react-native';
 import { AppText, Button, Banner, AppBottomSheet } from '@/shared/ui';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { todayColors as c } from '@/theme/today';
-import { radius, space, touchTarget } from '@/theme/tokens';
+import { fontFamily, radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { formatLocalDate } from '@/shared/utils/local-date';
 
@@ -40,6 +40,7 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
   const known = pending.reduce((sum, t) => sum + (t.estimate ?? 0), 0);
   const unknown = pending.filter((t) => t.estimate === null).length;
   const overCapacity = known > available;
+  const fillPercent = available > 0 ? Math.min(100, Math.round((known / available) * 100)) : 0;
 
   const suggestions = items
     .filter(
@@ -74,27 +75,52 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
 
   return (
     <>
-      <View style={[styles.bar, overCapacity && styles.barOver]}>
-        <View style={styles.barCopy}>
-          <AppText variant="labelLarge" color={overCapacity ? c.peachInk : c.mintInk} numberOfLines={1}>
-            Kapasitas hari ini · {known}/{available} mnt
-          </AppText>
-          <AppText variant="bodySmall" color={overCapacity ? c.peachInk : c.muted} numberOfLines={1}>
-            {overCapacity
-              ? 'Melebihi waktu tersedia — sesuaikan agar realistis'
-              : `${pending.length} tugas aktif${unknown ? ` · ${unknown} belum diestimasi` : ''}`}
-          </AppText>
+      <Pressable
+        onPress={() => setSheetVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Atur rencana hari ini, kapasitas ${known} dari ${available} menit`}
+        style={({ pressed }) => [styles.tile, overCapacity && styles.tileOver, pressed && styles.pressed]}
+      >
+        <View style={styles.tileHeader}>
+          <View style={styles.tileHeaderLeft}>
+            <View style={[styles.iconBadge, overCapacity && styles.iconBadgeOver]}>
+              <SlidersHorizontal size={13} color={overCapacity ? c.peachInk : c.mintInk} strokeWidth={2.2} />
+            </View>
+            <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
+              KAPASITAS
+            </AppText>
+          </View>
+          <ChevronRight size={14} color={c.muted} />
         </View>
-        <Pressable
-          onPress={() => setSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Atur rencana hari ini"
-          style={({ pressed }) => [styles.configBtn, pressed && { opacity: 0.72 }]}
+
+        <View style={styles.tileBody}>
+          <AppText variant="headlineSmall" tabularNums style={styles.metricValue} numberOfLines={1}>
+            {known}
+            <AppText variant="labelMedium" color={c.muted} tabularNums>
+              /{available}m
+            </AppText>
+          </AppText>
+          <View style={styles.meterTrack}>
+            <View
+              style={[
+                styles.meterFill,
+                { width: `${fillPercent}%`, backgroundColor: overCapacity ? c.peachInk : c.mintInk },
+              ]}
+            />
+          </View>
+        </View>
+
+        <AppText
+          variant="bodySmall"
+          color={overCapacity ? c.peachInk : c.muted}
+          numberOfLines={1}
+          style={styles.metaText}
         >
-          <SlidersHorizontal size={14} color={c.ink} />
-          <AppText variant="labelMedium" color={c.ink}>Atur</AppText>
-        </Pressable>
-      </View>
+          {overCapacity
+            ? 'Melebihi waktu tersedia'
+            : `${pending.length} tugas aktif${unknown ? ` · +${unknown}` : ''}`}
+        </AppText>
+      </Pressable>
 
       <AppBottomSheet
         visible={sheetVisible}
@@ -124,11 +150,15 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
 
           {suggestions.length > 0 && (
             <View style={styles.suggestionGroup}>
-              <AppText variant="titleSmall" color={c.ink}>Saran tugas untuk hari ini</AppText>
+              <AppText variant="titleSmall" color={c.ink}>
+                Saran tugas untuk hari ini
+              </AppText>
               {suggestions.map((item) => (
                 <View key={item.id} style={styles.suggestionCard}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="titleSmall" numberOfLines={1}>{item.title}</AppText>
+                    <AppText variant="titleSmall" numberOfLines={1}>
+                      {item.title}
+                    </AppText>
                     <AppText variant="bodySmall" color={c.muted}>
                       {item.selectedDates.some((d) => d < today)
                         ? 'Pernah dipilih sebelumnya'
@@ -172,39 +202,77 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[2],
-    backgroundColor: c.mint,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: radius.xl,
-    paddingVertical: space[2],
-    paddingHorizontal: space[3],
-  },
-  barOver: {
-    backgroundColor: c.peach,
-    borderColor: c.peach,
-  },
-  barCopy: {
+  tile: {
     flex: 1,
-    gap: 2,
     minWidth: 0,
-  },
-  configBtn: {
-    minHeight: 38,
-    minWidth: touchTarget.min,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[1],
-    paddingHorizontal: space[3],
-    borderRadius: radius.full,
+    minHeight: 118,
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,
+    borderRadius: 22,
+    padding: 14,
+    justifyContent: 'space-between',
+    gap: space[2],
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  tileOver: {
+    borderColor: c.peachInk,
+  },
+  tileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[1],
+  },
+  tileHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    backgroundColor: c.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBadgeOver: {
+    backgroundColor: c.peach,
+  },
+  eyebrow: {
+    letterSpacing: 0.6,
+    fontFamily: fontFamily.semibold,
+  },
+  tileBody: {
+    gap: 6,
+  },
+  metricValue: {
+    fontFamily: fontFamily.display,
+    fontSize: 22,
+    lineHeight: 26,
+    color: c.ink,
+  },
+  meterTrack: {
+    height: 5,
+    borderRadius: radius.pill,
+    backgroundColor: c.paper,
+    overflow: 'hidden',
+  },
+  meterFill: {
+    height: '100%',
+    borderRadius: radius.pill,
+  },
+  metaText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   sheetContent: {
     gap: space[3],

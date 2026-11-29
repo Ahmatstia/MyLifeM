@@ -19,6 +19,7 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
   const [sheetVisible, setSheetVisible] = useState(false);
   const { prayers, nextPrayer, remainingText, cityName } = schedule;
   const NextIcon = nextPrayer ? prayerIcons[nextPrayer.key] : Sun;
+  const shortCity = cityName.split(' (')[0];
 
   const handleLocationPress = () => {
     setSheetVisible(false);
@@ -39,34 +40,32 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
             ? `Jadwal azan: ${nextPrayer.name} pukul ${nextPrayer.formattedTime}${remainingText ? `, ${remainingText}` : ''}, lokasi ${cityName}. Ketuk untuk lihat semua jadwal.`
             : `Jadwal azan, lokasi ${cityName}`
         }
-        style={({ pressed }) => [styles.strip, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
       >
-        <View style={styles.stripLeft}>
-          <View style={styles.iconBadge}>
-            <NextIcon size={16} color={c.goldInk} strokeWidth={2.2} />
+        <View style={styles.tileHeader}>
+          <View style={styles.tileHeaderLeft}>
+            <View style={styles.iconBadge}>
+              <NextIcon size={14} color={c.goldInk} strokeWidth={2.2} />
+            </View>
+            <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
+              AZAN
+            </AppText>
           </View>
-          <View style={styles.stripTextWrap}>
-            {nextPrayer ? (
-              <AppText variant="labelLarge" style={styles.stripTitle} numberOfLines={1}>
-                {nextPrayer.name}{' '}
-                <AppText variant="titleSmall" tabularNums style={styles.stripTime}>
-                  {nextPrayer.formattedTime}
-                </AppText>
-                {remainingText ? (
-                  <AppText variant="bodySmall" color={c.goldInk}> · {remainingText}</AppText>
-                ) : null}
-              </AppText>
-            ) : (
-              <AppText variant="labelLarge" style={styles.stripTitle}>Jadwal azan</AppText>
-            )}
-          </View>
+          <ChevronRight size={14} color={c.muted} />
         </View>
-        <View style={styles.stripRight}>
-          <AppText variant="labelSmall" color={c.goldInk} numberOfLines={1} style={styles.cityChipText}>
-            {cityName}
+
+        <View style={styles.tileBody}>
+          <AppText variant="labelMedium" color={c.goldInk} numberOfLines={1}>
+            {nextPrayer ? nextPrayer.name : 'Jadwal salat'}
           </AppText>
-          <ChevronRight size={16} color={c.goldInk} />
+          <AppText variant="headlineSmall" tabularNums style={styles.timeValue} numberOfLines={1}>
+            {nextPrayer ? nextPrayer.formattedTime : '--:--'}
+          </AppText>
         </View>
+
+        <AppText variant="bodySmall" color={c.muted} numberOfLines={1} style={styles.metaText}>
+          {remainingText ? `${remainingText} · ${shortCity}` : shortCity}
+        </AppText>
       </Pressable>
 
       <AppBottomSheet
@@ -113,54 +112,58 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
 };
 
 const styles = StyleSheet.create({
-  strip: {
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 118,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 22,
+    padding: 14,
+    justifyContent: 'space-between',
+    gap: space[2],
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  tileHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[2],
-    backgroundColor: c.goldSoft,
-    borderWidth: 1,
-    borderColor: c.gold,
-    borderRadius: radius.xl,
-    paddingVertical: space[2],
-    paddingHorizontal: space[3],
-    minHeight: touchTarget.min,
+    gap: space[1],
   },
-  stripLeft: {
-    flex: 1,
+  tileHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    minWidth: 0,
+    gap: 6,
   },
   iconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.md,
-    backgroundColor: c.gold,
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    backgroundColor: c.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stripTextWrap: {
-    flex: 1,
-    minWidth: 0,
+  eyebrow: {
+    letterSpacing: 0.6,
+    fontFamily: fontFamily.semibold,
   },
-  stripTitle: {
-    color: c.ink,
+  tileBody: {
+    gap: 1,
   },
-  stripTime: {
+  timeValue: {
     fontFamily: fontFamily.display,
+    fontSize: 22,
+    lineHeight: 26,
     color: c.ink,
   },
-  stripRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[1],
-    flexShrink: 0,
-    maxWidth: '40%',
-  },
-  cityChipText: {
-    flexShrink: 1,
+  metaText: {
+    fontSize: 11,
+    lineHeight: 15,
   },
   pressed: {
     opacity: 0.72,

@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
+  Clock,
   ListChecks,
   Pause,
   Play,
@@ -90,7 +91,7 @@ export const TodayFocusScreen: React.FC = () => {
   const progressPercent =
     focusItems.length > 0 ? Math.round((completedCount / focusItems.length) * 100) : 0;
 
-  // Ringkasan jadwal terdekat hari ini untuk strip kalender kompak
+  // Ringkasan jadwal terdekat hari ini
   const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
   const openEvents = events.filter((ev) => !ev.isCompleted);
   const openRoutines = activeOccurrences.filter((occ) => !occ.isCompleted);
@@ -133,9 +134,15 @@ export const TodayFocusScreen: React.FC = () => {
     ? new Date(`${todayDate}T12:00:00`).toLocaleDateString('id-ID', {
         weekday: 'long',
         day: 'numeric',
-        month: 'long',
+        month: 'short',
       })
     : '';
+
+  const statusTone = timer.isRunning
+    ? { bg: c.goldSoft, dot: c.goldInk, text: c.goldInk }
+    : timer.hasSession
+      ? { bg: c.peach, dot: c.peachInk, text: c.peachInk }
+      : { bg: c.sky, dot: c.skyInk, text: c.skyInk };
 
   const handleHeroPress = () => {
     if (!focusTask && !timer.hasSession) {
@@ -181,21 +188,30 @@ export const TodayFocusScreen: React.FC = () => {
         </>
       }
     >
+      {/* Editorial Header */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
+          {dateLabel ? (
+            <AppText variant="labelSmall" style={styles.dateEyebrow}>
+              {dateLabel.toUpperCase()}
+            </AppText>
+          ) : null}
           <AppText variant="displayMedium" accessibilityRole="header" style={styles.greetingTitle}>
             Hari ini
           </AppText>
-          {dateLabel ? (
-            <AppText variant="labelLarge" style={styles.greetingSubtext}>
-              {dateLabel}
-            </AppText>
-          ) : null}
         </View>
-        <NotificationButton />
+        <View style={styles.headerRight}>
+          {completedMinutes > 0 && (
+            <View style={styles.focusMinutesBadge}>
+              <Clock size={12} color={c.mintInk} />
+              <AppText variant="labelSmall" tabularNums color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
+                {completedMinutes}m
+              </AppText>
+            </View>
+          )}
+          <NotificationButton />
+        </View>
       </View>
-
-      <PrayerTimesWidget schedule={prayerSchedule} />
 
       {timer.error && (
         <Banner
@@ -225,51 +241,63 @@ export const TodayFocusScreen: React.FC = () => {
       ) : (
         !error && (
           <>
-            {!isTimerExpanded && (
-              <View style={styles.clockCase}>
-                <View style={[styles.clockFace, largeText && styles.clockFaceLarge]}>
+            {/* Hero Focus Command Card */}
+            {!isTimerExpanded ? (
+              <View style={styles.heroCard}>
+                <View style={styles.heroTopRow}>
+                  <View style={[styles.statusPill, { backgroundColor: statusTone.bg }]}>
+                    <View style={[styles.statusDot, { backgroundColor: statusTone.dot }]} />
+                    <AppText variant="labelSmall" color={statusTone.text} style={styles.statusText}>
+                      {focusState}
+                    </AppText>
+                  </View>
+                  {timer.hasSession || hasEstimate ? (
+                    <View style={styles.timePill}>
+                      <AppText variant="labelMedium" tabularNums color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+                        {timer.hasSession ? timer.formattedTime : `${estimate} mnt`}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={[styles.heroBody, largeText && styles.heroBodyLarge]}>
                   <MinuteDial
-                    size={60}
+                    size={50}
                     minutes={timer.hasSession ? timer.secondsLeft / 60 : hasEstimate ? estimate : undefined}
                   />
                   <View
-                    style={styles.clockCopy}
+                    style={styles.heroCopy}
                     accessibilityLiveRegion={timer.hasSession ? 'none' : 'polite'}
                   >
-                    <AppText variant="labelMedium" color={c.skyInk}>
-                      {focusState}
-                    </AppText>
-                    <AppText variant="headlineSmall" style={styles.clockTitle}>
+                    <AppText variant="titleLarge" style={styles.heroTitle} numberOfLines={largeText ? undefined : 2}>
                       {focusTitle}
                     </AppText>
-                    {timer.hasSession || hasEstimate ? (
-                      <AppText variant="labelMedium" color="onSurfaceVariant">
-                        {timer.hasSession
-                          ? timer.mode === 'STOPWATCH'
-                            ? 'Waktu berjalan '
-                            : 'Sisa waktu '
-                          : 'Perkiraan '}
-                        <AppText variant="titleSmall" tabularNums color={c.skyInk}>
-                          {timer.hasSession ? timer.formattedTime : `${estimate} menit`}
-                        </AppText>
-                      </AppText>
-                    ) : null}
+                    <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+                      {timer.hasSession
+                        ? timer.mode === 'STOPWATCH'
+                          ? 'Stopwatch sedang aktif'
+                          : 'Sesi fokus sedang aktif'
+                        : focusTask
+                          ? 'Ketuk tombol di bawah untuk mulai fokus'
+                          : 'Tambahkan satu tugas untuk memulai'}
+                    </AppText>
                   </View>
                 </View>
-                <View style={styles.clockKeys}>
+
+                <View style={styles.heroActions}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={focusAction}
                     accessibilityHint={focusTitle}
                     onPress={handleHeroPress}
-                    style={({ pressed }) => [styles.startKey, pressed && styles.keyPressed]}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && styles.keyPressed]}
                   >
                     {focusTask || timer.hasSession ? (
-                      <Play size={space[4]} color={c.card} fill={colors.onPrimary} />
+                      <Play size={15} color={c.card} fill={colors.onPrimary} />
                     ) : (
-                      <Plus size={space[5]} color={c.card} />
+                      <Plus size={17} color={c.card} />
                     )}
-                    <AppText variant="titleSmall" color={c.card}>
+                    <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
                       {focusAction}
                     </AppText>
                   </Pressable>
@@ -279,19 +307,17 @@ export const TodayFocusScreen: React.FC = () => {
                       accessibilityLabel="Ganti tugas fokus"
                       accessibilityHint={followingTask.title}
                       onPress={() => timer.setActiveTask(followingTask)}
-                      style={({ pressed }) => [styles.nextKey, pressed && styles.keyPressed]}
+                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.keyPressed]}
                     >
-                      <SkipForward size={space[4]} color={c.skyInk} />
-                      <AppText variant="labelLarge" color={c.skyInk}>
-                        Ganti tugas
+                      <SkipForward size={15} color={c.ink} />
+                      <AppText variant="labelMedium" color={c.ink}>
+                        Ganti
                       </AppText>
                     </Pressable>
                   ) : null}
                 </View>
               </View>
-            )}
-
-            {isTimerExpanded && (
+            ) : (
               <FocusTimerWidget
                 mode={timer.mode}
                 formattedTime={timer.formattedTime}
@@ -313,52 +339,53 @@ export const TodayFocusScreen: React.FC = () => {
               />
             )}
 
-            <DayPlanPanel
-              revision={focusItems.map((item) => item.taskId + item.isCompleted).join(',')}
-              onChange={refresh}
-            />
+            {/* 2-Column Bento Grid: Azan + Kapasitas */}
+            <View style={[styles.bentoGrid, largeText && styles.bentoGridStacked]}>
+              <PrayerTimesWidget schedule={prayerSchedule} />
+              <DayPlanPanel
+                revision={focusItems.map((item) => item.taskId + item.isCompleted).join(',')}
+                onChange={refresh}
+              />
+            </View>
 
+            {/* Slim Upcoming Schedule Pill */}
             {nextScheduleLabel && (
               <Pressable
                 onPress={() => router.push('/(tabs)/agenda')}
                 accessibilityRole="button"
                 accessibilityLabel={`Jadwal terdekat hari ini: ${nextScheduleLabel}. Buka kalender.`}
-                style={({ pressed }) => [styles.scheduleStrip, pressed && styles.keyPressed]}
+                style={({ pressed }) => [styles.schedulePill, pressed && styles.keyPressed]}
               >
-                <View style={styles.scheduleBadge}>
-                  <CalendarDays size={15} color={c.peachInk} />
+                <View style={styles.scheduleIconWrap}>
+                  <CalendarDays size={14} color={c.peachInk} />
                 </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AppText variant="labelMedium" color={c.ink} numberOfLines={1}>
-                    {nextScheduleLabel}
-                  </AppText>
-                  {totalOpenSchedule > 1 ? (
-                    <AppText variant="bodySmall" color={c.muted}>
-                      +{totalOpenSchedule - 1} jadwal lain di kalender hari ini
+                <AppText variant="labelMedium" color={c.ink} numberOfLines={1} style={{ flex: 1 }}>
+                  {nextScheduleLabel}
+                </AppText>
+                {totalOpenSchedule > 1 && (
+                  <View style={styles.scheduleCountPill}>
+                    <AppText variant="labelSmall" color={c.peachInk} tabularNums>
+                      +{totalOpenSchedule - 1}
                     </AppText>
-                  ) : (
-                    <AppText variant="bodySmall" color={c.muted}>
-                      Lihat di Kalender
-                    </AppText>
-                  )}
-                </View>
-                <ChevronRight size={16} color={c.muted} />
+                  </View>
+                )}
+                <ChevronRight size={15} color={c.muted} />
               </Pressable>
             )}
 
+            {/* Task Section Header + Progress */}
             <View style={styles.sectionHeaderBlock}>
-              <View style={styles.sectionHeaderTop}>
-                <View style={styles.sectionTitleGroup}>
-                  <AppText variant="titleLarge" accessibilityRole="header" style={styles.sectionHeading}>
-                    Tugas hari ini
-                  </AppText>
-                  {(focusItems.length > 0 || completedMinutes > 0) && (
-                    <AppText variant="bodySmall" style={styles.sectionProgressLabel} tabularNums>
-                      {`${completedCount} dari ${focusItems.length} tuntas`}
-                      {completedMinutes > 0 ? `, ${completedMinutes} menit fokus` : ''}
+              <View style={styles.sectionHeaderRow}>
+                <AppText variant="titleLarge" accessibilityRole="header" style={styles.sectionHeading}>
+                  Tugas hari ini
+                </AppText>
+                {focusItems.length > 0 && (
+                  <View style={styles.progressBadge}>
+                    <AppText variant="labelSmall" color={c.mintInk} tabularNums style={{ fontFamily: fontFamily.semibold }}>
+                      {completedCount}/{focusItems.length} tuntas
                     </AppText>
-                  )}
-                </View>
+                  </View>
+                )}
               </View>
               {focusItems.length > 0 && (
                 <View style={styles.headerProgressTrack}>
@@ -372,53 +399,60 @@ export const TodayFocusScreen: React.FC = () => {
               )}
             </View>
 
-            <View style={styles.filterRow}>
+            {/* Recessed Segmented Filter Control */}
+            <View style={styles.segmentedTray}>
               {(
                 [
                   ['ALL', 'Semua'],
                   ['OPEN', 'Belum selesai'],
                   ['DONE', 'Selesai'],
                 ] as const
-              ).map(([value, label]) => (
-                <Pressable
-                  key={value}
-                  onPress={() => setPlanFilter(value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: planFilter === value }}
-                  style={({ pressed }) => [
-                    styles.filter,
-                    planFilter === value && styles.selectedFilter,
-                    pressed && styles.keyPressed,
-                  ]}
-                >
-                  {value === 'DONE' && (
-                    <Check size={14} color={planFilter === value ? c.card : c.muted} />
-                  )}
-                  <AppText variant="labelMedium" color={planFilter === value ? c.card : c.muted}>
-                    {label}
-                  </AppText>
-                </Pressable>
-              ))}
+              ).map(([value, label]) => {
+                const selected = planFilter === value;
+                return (
+                  <Pressable
+                    key={value}
+                    onPress={() => setPlanFilter(value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.segmentItem,
+                      selected && styles.segmentItemActive,
+                      pressed && styles.keyPressed,
+                    ]}
+                  >
+                    <AppText
+                      variant="labelMedium"
+                      color={selected ? c.ink : c.muted}
+                      style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                      numberOfLines={1}
+                    >
+                      {label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
             </View>
 
+            {/* Task List / Empty State */}
             {visibleTasks.length === 0 ? (
               <View style={styles.emptyPlan}>
                 <View style={styles.emptyIcon}>
-                  <Check size={24} color={c.mintInk} />
+                  <Check size={22} color={c.mintInk} />
                 </View>
                 <AppText variant="titleMedium" color={c.ink}>
                   {focusItems.length === 0
                     ? 'Hari ini masih terbuka'
                     : planFilter === 'DONE'
-                      ? 'Satu langkah dulu, yuk'
+                      ? 'Belum ada yang selesai'
                       : 'Semua tugas hari ini tuntas'}
                 </AppText>
-                <AppText color={c.muted} align="center">
+                <AppText variant="bodySmall" color={c.muted} align="center">
                   {focusItems.length === 0
                     ? 'Pilih tugas yang sudah ada atau catat satu hal yang ingin kamu selesaikan hari ini.'
                     : planFilter === 'DONE'
-                      ? 'Tugas yang selesai akan terkumpul di sini.'
-                      : 'Ada ruang untuk istirahat atau memilih tugas berikutnya.'}
+                      ? 'Tugas yang kamu centang akan terkumpul di sini.'
+                      : 'Waktunya istirahat sejenak atau tambah rencana baru.'}
                 </AppText>
                 {focusItems.length === 0 && (
                   <View style={styles.emptyActionsRow}>
@@ -427,8 +461,8 @@ export const TodayFocusScreen: React.FC = () => {
                       onPress={() => setIsAddModalVisible(true)}
                       style={({ pressed }) => [styles.emptyAction, pressed && styles.keyPressed]}
                     >
-                      <ListChecks size={18} color={c.ink} />
-                      <AppText variant="titleSmall" color={c.ink}>
+                      <ListChecks size={16} color={c.card} />
+                      <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
                         Pilih tugas
                       </AppText>
                     </Pressable>
@@ -437,8 +471,8 @@ export const TodayFocusScreen: React.FC = () => {
                       onPress={() => router.push('/today/new')}
                       style={({ pressed }) => [styles.emptyActionSecondary, pressed && styles.keyPressed]}
                     >
-                      <Plus size={18} color={c.ink} />
-                      <AppText variant="titleSmall" color={c.ink}>
+                      <Plus size={16} color={c.ink} />
+                      <AppText variant="labelLarge" color={c.ink}>
                         Buat baru
                       </AppText>
                     </Pressable>
@@ -456,20 +490,20 @@ export const TodayFocusScreen: React.FC = () => {
                     ? ''
                     : item.task.estimatedMinutes >= 60 && item.task.estimatedMinutes % 60 === 0
                       ? `${item.task.estimatedMinutes / 60} jam`
-                      : `${item.task.estimatedMinutes} menit`;
+                      : `${item.task.estimatedMinutes} mnt`;
 
-                  let detail = item.task.description
-                    ? [durationLabel, item.task.description].filter(Boolean).join(', ')
-                    : durationLabel
-                      ? `Estimasi fokus ${durationLabel}`
-                      : '';
+                  let detail = durationLabel;
                   if (isCancelled) detail = 'Dibatalkan';
                   else if (isCompleted) detail = 'Selesai dikerjakan';
-                  else if (isActive && timer.isRunning) detail = 'Sesi fokus berjalan';
+                  else if (isActive && timer.isRunning) detail = 'Fokus berjalan';
 
                   const isFromManagedTask =
                     !item.task.targetId && item.task.id.startsWith('mtask-');
-                  const accentColor = c.lilacInk;
+                  const dotColor = item.task.targetId
+                    ? c.goldInk
+                    : isFromManagedTask
+                      ? c.skyInk
+                      : c.lilacInk;
 
                   const originKicker = item.task.targetId
                     ? item.task.targetTitle
@@ -497,100 +531,87 @@ export const TodayFocusScreen: React.FC = () => {
                     <View
                       key={item.id}
                       style={[
-                        styles.planCard,
                         styles.taskCard,
+                        isActive && timer.isRunning && styles.taskCardRunning,
                         (isCompleted || isCancelled) && styles.completedCard,
                       ]}
                     >
-                      <View style={styles.checkRail}>
-                        <View style={styles.checkNodeWrap}>
-                          <SproutCheck
-                            checked={isCompleted}
-                            onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
-                            accessibilityLabel={
-                              (isCompleted || isCancelled ? 'Buka kembali ' : 'Selesaikan ') +
-                              item.task.title
-                            }
-                            size={space[6]}
-                          />
-                        </View>
+                      <View style={styles.checkWrap}>
+                        <SproutCheck
+                          checked={isCompleted}
+                          onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
+                          accessibilityLabel={
+                            (isCompleted || isCancelled ? 'Buka kembali ' : 'Selesaikan ') +
+                            item.task.title
+                          }
+                          size={22}
+                        />
                       </View>
-                      <View style={styles.planBody}>
-                        <View style={styles.planMain}>
-                          <Pressable
-                            onPress={handleRowPress}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Buka ${originKicker}: ${item.task.title}`}
-                            style={({ pressed }) => [styles.planText, pressed && styles.keyPressed]}
-                          >
-                            <View style={styles.categoryRow}>
-                              <AppText
-                                variant="labelMedium"
-                                style={[styles.categoryText, { color: accentColor }]}
-                                numberOfLines={largeText ? undefined : 1}
-                              >
-                                {originKicker}
-                              </AppText>
-                            </View>
-                            <AppText
-                              style={[
-                                styles.planTitle,
-                                isCompleted && styles.planTitleDone,
-                                isCancelled && styles.planTitleCancelled,
-                              ]}
-                              numberOfLines={largeText ? undefined : 2}
-                            >
-                              {item.task.title}
-                            </AppText>
-                            {detail ? (
-                              <AppText style={styles.planDetail} numberOfLines={largeText ? undefined : 2}>
-                                {detail}
-                              </AppText>
-                            ) : null}
-                          </Pressable>
-                          <View style={styles.planActions}>
-                            {isCompleted || isCancelled ? null : isActive && timer.isRunning ? (
-                              <Pressable
-                                onPress={timer.pauseTimer}
-                                accessibilityRole="button"
-                                accessibilityLabel={'Jeda fokus ' + item.task.title}
-                                hitSlop={0}
-                                style={[styles.focusOrbBtn, styles.focusOrbBtnActive]}
-                              >
-                                <Pause size={space[4]} color={c.ink} strokeWidth={2.6} />
-                                <AppText variant="labelMedium" color={c.ink}>
-                                  Jeda
-                                </AppText>
-                              </Pressable>
-                            ) : (
-                              <Pressable
-                                onPress={() => {
-                                  if (!timer.hasSession) timer.setActiveTask(item.task);
-                                  setIsTimerExpanded(true);
-                                }}
-                                accessibilityRole="button"
-                                accessibilityLabel={'Mulai fokus ' + item.task.title}
-                                hitSlop={0}
-                                style={({ pressed }) => [styles.focusOrbBtn, pressed && styles.keyPressed]}
-                              >
-                                <Play size={space[4]} color={c.ink} fill={c.ink} strokeWidth={2.2} />
-                                <AppText variant="labelMedium" color={c.ink}>
-                                  Fokus
-                                </AppText>
-                              </Pressable>
-                            )}
 
-                            <Pressable
-                              onPress={() => removeFromToday(item.id)}
-                              accessibilityRole="button"
-                              accessibilityLabel={'Hapus ' + item.task.title}
-                              hitSlop={0}
-                              style={styles.dismissBtn}
-                            >
-                              <X size={space[4]} color={s.inkSubtle} />
-                            </Pressable>
-                          </View>
+                      <Pressable
+                        onPress={handleRowPress}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Buka ${originKicker}: ${item.task.title}`}
+                        style={({ pressed }) => [styles.taskCopy, pressed && styles.keyPressed]}
+                      >
+                        <AppText
+                          style={[
+                            styles.taskTitle,
+                            isCompleted && styles.taskTitleDone,
+                            isCancelled && styles.taskTitleCancelled,
+                          ]}
+                          numberOfLines={largeText ? undefined : 2}
+                        >
+                          {item.task.title}
+                        </AppText>
+                        <View style={styles.metaRow}>
+                          <View style={[styles.originDot, { backgroundColor: dotColor }]} />
+                          <AppText
+                            variant="bodySmall"
+                            color={c.muted}
+                            style={styles.metaCaption}
+                            numberOfLines={1}
+                          >
+                            {detail ? `${originKicker} · ${detail}` : originKicker}
+                          </AppText>
                         </View>
+                      </Pressable>
+
+                      <View style={styles.taskActions}>
+                        {isCompleted || isCancelled ? null : isActive && timer.isRunning ? (
+                          <Pressable
+                            onPress={timer.pauseTimer}
+                            accessibilityRole="button"
+                            accessibilityLabel={'Jeda fokus ' + item.task.title}
+                            hitSlop={4}
+                            style={[styles.iconActionBtn, styles.iconActionBtnActive]}
+                          >
+                            <Pause size={15} color={c.ink} strokeWidth={2.5} />
+                          </Pressable>
+                        ) : (
+                          <Pressable
+                            onPress={() => {
+                              if (!timer.hasSession) timer.setActiveTask(item.task);
+                              setIsTimerExpanded(true);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={'Mulai fokus ' + item.task.title}
+                            hitSlop={4}
+                            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.keyPressed]}
+                          >
+                            <Play size={14} color={c.ink} fill={c.ink} strokeWidth={2} />
+                          </Pressable>
+                        )}
+
+                        <Pressable
+                          onPress={() => removeFromToday(item.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={'Hapus ' + item.task.title}
+                          hitSlop={4}
+                          style={({ pressed }) => [styles.dismissBtn, pressed && styles.keyPressed]}
+                        >
+                          <X size={15} color={s.inkSubtle} />
+                        </Pressable>
                       </View>
                     </View>
                   );
@@ -598,6 +619,7 @@ export const TodayFocusScreen: React.FC = () => {
               </View>
             )}
 
+            {/* Quiet Review Footer */}
             {(focusItems.length > 0 || completedMinutes > 0) && (
               <Pressable
                 onPress={() => router.push('/review')}
@@ -605,10 +627,10 @@ export const TodayFocusScreen: React.FC = () => {
                 accessibilityLabel="Tinjau hari ini dan minggu ini"
                 style={({ pressed }) => [styles.reviewFooterBtn, pressed && styles.keyPressed]}
               >
-                <AppText variant="labelLarge" color={c.muted}>
+                <AppText variant="labelMedium" color={c.muted}>
                   Tinjau hari ini & minggu ini
                 </AppText>
-                <ChevronRight size={16} color={c.muted} />
+                <ChevronRight size={15} color={c.muted} />
               </Pressable>
             )}
           </>
@@ -620,83 +642,374 @@ export const TodayFocusScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screenBg: { backgroundColor: c.paper },
-  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space[3] },
-  headerCopy: { flex: 1, gap: space[1] },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
+  headerCopy: { flex: 1, gap: 2 },
+  dateEyebrow: {
+    color: c.muted,
+    letterSpacing: 0.9,
+    fontFamily: fontFamily.semibold,
+  },
   greetingTitle: { fontFamily: fontFamily.display, color: c.ink },
-  greetingSubtext: { color: c.muted },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  focusMinutesBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: c.mint,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
   notice: { marginBottom: space[2] },
   loading: { gap: space[3], paddingVertical: space[4] },
   skeletonLong: { width: '75%', height: space[3], borderRadius: radius.sm, backgroundColor: c.line },
   skeletonShort: { width: '50%', height: space[3], borderRadius: radius.sm, backgroundColor: c.line },
-  clockCase: { backgroundColor: c.sky, padding: space[3], gap: space[3], borderRadius: radius.xxl },
-  clockFace: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  clockFaceLarge: { flexDirection: 'column', alignItems: 'flex-start' },
-  clockCopy: { flexShrink: 1, minWidth: 0, gap: space[1] },
-  clockTitle: { fontFamily: fontFamily.display, color: c.ink },
-  clockKeys: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  startKey: { flexGrow: 1, minHeight: touchTarget.min, borderRadius: radius.pill, paddingHorizontal: space[3], paddingVertical: space[2], backgroundColor: c.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
-  nextKey: { minHeight: touchTarget.min, paddingHorizontal: space[3], borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], backgroundColor: '#EAF5F7' },
+
+  // Hero Focus Card
+  heroCard: {
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 24,
+    padding: 16,
+    gap: space[3],
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    fontFamily: fontFamily.semibold,
+    letterSpacing: 0.3,
+  },
+  timePill: {
+    backgroundColor: c.paper,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  heroBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+  },
+  heroBodyLarge: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  heroTitle: {
+    fontFamily: fontFamily.display,
+    color: c.ink,
+  },
+  heroActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  primaryBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    paddingHorizontal: space[4],
+    backgroundColor: c.ink,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+  },
+  secondaryBtn: {
+    minHeight: 44,
+    paddingHorizontal: space[3],
+    borderRadius: radius.pill,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   keyPressed: { opacity: 0.72 },
-  scheduleStrip: {
+
+  // 2-Column Bento Grid
+  bentoGrid: {
+    flexDirection: 'row',
+    gap: space[3],
+    alignItems: 'stretch',
+  },
+  bentoGridStacked: {
+    flexDirection: 'column',
+  },
+
+  // Slim Schedule Pill
+  schedulePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: radius.xl,
-    paddingVertical: space[2],
-    paddingHorizontal: space[3],
-    minHeight: touchTarget.min,
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minHeight: 44,
   },
-  scheduleBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.md,
+  scheduleIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     backgroundColor: c.peach,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionHeaderBlock: { gap: space[2], marginTop: space[1] },
-  sectionHeaderTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] },
-  sectionTitleGroup: { flex: 1, gap: space[1] },
-  sectionHeading: { color: c.ink, fontFamily: fontFamily.display },
-  sectionProgressLabel: { color: c.muted },
-  headerProgressTrack: { height: 6, borderRadius: radius.pill, backgroundColor: c.line, overflow: 'hidden' },
-  headerProgressFill: { height: '100%', borderRadius: radius.pill, backgroundColor: c.mintInk },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
-  filter: { minHeight: touchTarget.min, paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.pill, justifyContent: 'center', alignItems: 'center', gap: space[1], flexDirection: 'row' },
-  selectedFilter: { backgroundColor: c.ink },
-  emptyPlan: { padding: space[5], borderRadius: radius.xxl, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, alignItems: 'center', gap: space[2] },
-  emptyIcon: { backgroundColor: c.mint, borderRadius: radius.full, width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
-  emptyActionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space[2], marginTop: space[2] },
-  emptyAction: { minHeight: touchTarget.min, borderRadius: radius.pill, backgroundColor: c.gold, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
-  emptyActionSecondary: { minHeight: touchTarget.min, borderRadius: radius.pill, backgroundColor: c.paper, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
-  planList: { gap: space[3] },
-  planCard: { flexDirection: 'row', alignItems: 'flex-start', padding: space[3], gap: space[2], borderRadius: radius.xl },
-  taskCard: { backgroundColor: c.lilac },
-  completedCard: { backgroundColor: c.completed },
-  checkRail: { width: touchTarget.min, alignItems: 'center' },
-  checkNodeWrap: { minHeight: touchTarget.min, width: touchTarget.min, alignItems: 'center', justifyContent: 'center' },
-  planBody: { flex: 1, minWidth: 0 },
-  planMain: { gap: space[2] },
-  planText: { minHeight: touchTarget.min, justifyContent: 'center', gap: space[1] },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  categoryText: { fontFamily: fontFamily.medium, flexShrink: 1 },
-  planTitle: { fontFamily: fontFamily.display, fontSize: 18, lineHeight: 24, color: c.ink },
-  planTitleDone: { textDecorationLine: 'line-through', color: c.muted },
-  planTitleCancelled: { textDecorationLine: 'line-through', color: c.muted },
-  planDetail: { color: c.muted, fontSize: 12, lineHeight: 18 },
-  planActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
-  focusOrbBtn: { minHeight: touchTarget.min, paddingHorizontal: space[3], borderRadius: radius.pill, gap: space[2], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: c.card },
-  focusOrbBtnActive: { backgroundColor: c.gold },
-  dismissBtn: { width: touchTarget.min, height: touchTarget.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  scheduleCountPill: {
+    backgroundColor: c.peach,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+
+  // Task Section Header
+  sectionHeaderBlock: {
+    gap: space[2],
+    marginTop: space[1],
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  sectionHeading: {
+    color: c.ink,
+    fontFamily: fontFamily.display,
+  },
+  progressBadge: {
+    backgroundColor: c.mint,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  headerProgressTrack: {
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: c.line,
+    overflow: 'hidden',
+  },
+  headerProgressFill: {
+    height: '100%',
+    borderRadius: radius.pill,
+    backgroundColor: c.mintInk,
+  },
+
+  // Recessed Segmented Control
+  segmentedTray: {
+    flexDirection: 'row',
+    backgroundColor: '#EFE6D5',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[2],
+  },
+  segmentItemActive: {
+    backgroundColor: c.card,
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+
+  // Empty State
+  emptyPlan: {
+    padding: space[5],
+    borderRadius: 22,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    gap: space[2],
+  },
+  emptyIcon: {
+    backgroundColor: c.mint,
+    borderRadius: radius.full,
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space[2],
+    marginTop: space[2],
+  },
+  emptyAction: {
+    minHeight: 42,
+    borderRadius: radius.pill,
+    backgroundColor: c.ink,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space[4],
+  },
+  emptyActionSecondary: {
+    minHeight: 42,
+    borderRadius: radius.pill,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space[4],
+  },
+
+  // Unified Crisp Task Cards
+  planList: { gap: space[2] },
+  taskCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: space[2],
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  taskCardRunning: {
+    borderColor: c.gold,
+    backgroundColor: '#FFFDF7',
+  },
+  completedCard: {
+    backgroundColor: c.completed,
+    borderColor: 'transparent',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  checkWrap: {
+    width: 36,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskCopy: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    justifyContent: 'center',
+    gap: 3,
+  },
+  taskTitle: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: c.ink,
+  },
+  taskTitleDone: {
+    textDecorationLine: 'line-through',
+    color: c.muted,
+  },
+  taskTitleCancelled: {
+    textDecorationLine: 'line-through',
+    color: c.muted,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  originDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    flexShrink: 0,
+  },
+  metaCaption: {
+    fontSize: 12,
+    lineHeight: 16,
+    flexShrink: 1,
+  },
+  taskActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  iconActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconActionBtnActive: {
+    backgroundColor: c.gold,
+    borderColor: c.gold,
+  },
+  dismissBtn: {
+    width: 32,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
   reviewFooterBtn: {
     minHeight: touchTarget.min,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[1],
+    gap: 4,
     paddingVertical: space[2],
     marginTop: space[1],
   },
