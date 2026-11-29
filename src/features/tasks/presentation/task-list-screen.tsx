@@ -22,8 +22,20 @@ export function TaskListScreen() {
   const matches=filter==='ALL'?active:filter==='DONE'?item.status==='COMPLETED':filter==='CANCELLED'?item.status==='CANCELLED':filter==='TODAY'?active&&item.selectedDates.includes(today):active&&item.planningState===filter;
   return matches&&item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase());
  });
- return <Screen insideTabs>
-  <View style={styles.heading}><AppText accessibilityRole="header" variant="displayMedium" style={{fontFamily:fontFamily.display,flex:1}}>Tugas</AppText><Pressable accessibilityRole="button" accessibilityLabel="Tambah tugas" onPress={()=>router.push('/tasks/new')} style={styles.add}><Plus size={22} color={c.ink}/></Pressable></View>
+ return <Screen
+  insideTabs
+  floatingAction={
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Tambah tugas"
+      onPress={() => router.push('/tasks/new')}
+      style={({ pressed }) => [styles.fabSquare, pressed && { opacity: 0.78 }]}
+    >
+      <Plus size={24} color={c.card} />
+    </Pressable>
+  }
+ >
+  <View style={styles.heading}><AppText accessibilityRole="header" variant="displayMedium" style={{fontFamily:fontFamily.display,flex:1}}>Tugas</AppText></View>
   <View style={styles.capture}><TextInput accessibilityLabel="Catat tugas cepat" placeholder="Apa yang perlu kamu lakukan?" value={title} onChangeText={setTitle} style={[formInputBase,{flex:1}]} editable={!busy} onSubmitEditing={()=>void act(async()=>{await taskService.create({title});setTitle('');setFilter('INBOX');})}/><Button title="Simpan" disabled={busy||!title.trim()} onPress={()=>void act(async()=>{await taskService.create({title});setTitle('');setFilter('INBOX');})}/></View>
   <PillTabs options={[{value:'INBOX',label:'Kotak masuk'},{value:'TODAY',label:'Hari ini'},{value:'ALL',label:'Aktif'}]} value={filter} onChange={setFilter}/>
   <PillTabs options={[{value:'SOMEDAY',label:'Nanti'},{value:'WAITING',label:'Menunggu'},{value:'DONE',label:'Selesai'}]} value={filter} onChange={setFilter}/>
@@ -36,4 +48,4 @@ export function TaskListScreen() {
   </View>)}
  </Screen>;
 }
-const styles=StyleSheet.create({heading:{flexDirection:'row',alignItems:'center',gap:12},add:{width:48,height:48,borderRadius:18,backgroundColor:c.gold,alignItems:'center',justifyContent:'center'},capture:{gap:8},card:{backgroundColor:c.card,borderRadius:24,padding:12,gap:8,borderWidth:1,borderColor:c.line},row:{flexDirection:'row',alignItems:'center',gap:8},copy:{flex:1,minHeight:48,justifyContent:'center',gap:4},empty:{padding:24,alignItems:'center',gap:12}});
+const styles=StyleSheet.create({heading:{flexDirection:'row',alignItems:'center',gap:12},fabSquare:{width:56,height:56,borderRadius:20,backgroundColor:c.ink,alignItems:'center',justifyContent:'center',shadowColor:c.ink,shadowOffset:{width:0,height:6},shadowOpacity:0.22,shadowRadius:12,elevation:5},capture:{gap:8},card:{backgroundColor:c.card,borderRadius:24,padding:12,gap:8,borderWidth:1,borderColor:c.line},row:{flexDirection:'row',alignItems:'center',gap:8},copy:{flex:1,minHeight:48,justifyContent:'center',gap:4},empty:{padding:24,alignItems:'center',gap:12}});

@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { Tabs, router } from 'expo-router';
-import { Home, ListTodo, CalendarDays, Menu } from 'lucide-react-native';
+import { Tabs } from 'expo-router';
+import { Flag, ListTodo, Home, CalendarDays, Menu } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fontFamily, typography, space, layout } from '@/theme/tokens';
 import { todayColors as c } from '@/theme/today';
 import { BottomNavButton, BottomNavIcon } from '@/shared/ui/bottom-nav-button';
-import { TabFabButton } from '@/shared/ui/tab-fab-button';
 import {
   AppSidebarDrawer,
   registerSidebarOpener,
 } from '@/shared/ui/app-sidebar-drawer';
+
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -67,11 +70,11 @@ export default function TabLayout() {
         }}
       >
         <Tabs.Screen
-          name="index"
+          name="targets"
           options={{
-            title: 'Hari Ini',
+            title: 'Target',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={Home} focused={focused} tint={c.gold} />
+              <BottomNavIcon icon={Flag} focused={focused} tint={c.peach} />
             ),
           }}
         />
@@ -85,11 +88,11 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="add"
+          name="index"
           options={{
-            title: 'Tambah',
-            tabBarButton: () => (
-              <TabFabButton onPress={() => router.push('/quick-add' as any)} />
+            title: 'Hari Ini',
+            tabBarIcon: ({ focused }) => (
+              <BottomNavIcon icon={Home} focused={focused} tint={c.gold} />
             ),
           }}
         />

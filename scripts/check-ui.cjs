@@ -650,7 +650,9 @@ function checkTargetNavigation() {
   verify('Menu tab opens the drawer', () => {
     reset(); const TabLayout = navLoader('src/app/(tabs)/_layout.tsx').default;
     let shell = TabLayout(), prevented = false;
-    assert.equal(descendants(shell).filter(element => element.type === Tabs.Screen)[0].props.name, 'index');
+    const tabScreens = descendants(shell).filter(element => element.type === Tabs.Screen);
+    assert.equal(tabScreens[0].props.name, 'targets');
+    assert.equal(tabScreens[2].props.name, 'index');
     descendants(shell).find(element => element.props?.options?.title === 'Menu').props.listeners.tabPress({ preventDefault() { prevented = true; } });
     stateIndex = 0; effectIndex = 0; shell = TabLayout();
     assert.equal(prevented, true); assert.equal(descendants(shell).find(element => element.props?.onClose).props.visible, true);

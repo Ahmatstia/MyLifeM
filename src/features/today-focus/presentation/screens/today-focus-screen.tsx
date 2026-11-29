@@ -440,6 +440,16 @@ export const TodayFocusScreen: React.FC = () => {
       scrollable
       insideTabs
       style={styles.screenBg}
+      floatingAction={
+        <Pressable
+          onPress={() => router.push('/today/new')}
+          accessibilityRole="button"
+          accessibilityLabel="Tambah Tugas Hari Ini"
+          style={({ pressed }) => [styles.fabSquare, pressed && styles.keyPressed]}
+        >
+          <Plus size={space[6]} color={c.card} />
+        </Pressable>
+      }
       overlay={
         <>
           <AddPriorityModal
@@ -1560,5 +1570,18 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: space[2],
     marginTop: space[1],
+  },
+  fabSquare: {
+    width: 56,
+    height: 56,
+    borderRadius: 20,
+    backgroundColor: c.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 5,
   },
 });
