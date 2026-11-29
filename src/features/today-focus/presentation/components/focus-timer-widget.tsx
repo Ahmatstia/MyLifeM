@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
+  Animated,
+  Easing,
   View,
   Pressable,
   StyleSheet,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react-native';
 import { todayColors as c } from '@/theme/today';
 import { space, fontFamily, radius, touchTarget } from '@/theme/tokens';
+import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import type { UserSettingsEntity } from '@/features/settings/domain/entities/settings.entity';
 import { DEFAULT_SETTINGS } from '@/features/settings/domain/entities/settings.entity';
 import { AppText } from '@/shared/ui/app-text';
@@ -43,6 +47,7 @@ export interface FocusTimerWidgetProps {
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
+  onCancel?: () => void;
   onClearActiveTask?: () => void;
   onMinimize?: () => void;
   style?: ViewStyle;
@@ -88,12 +93,72 @@ export const FocusTimerWidget: React.FC<FocusTimerWidgetProps> = ({
   onStart,
   onPause,
   onReset,
+  onCancel,
   onClearActiveTask,
   onMinimize,
   style,
 }) => {
   const { width, fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
+  const reducedMotion = useReducedMotion();
+
+  const [pulseAnim] = useState(() => new Animated.Value(0));
+  const [orbitAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!isRunning || reducedMotion) {
+      pulseAnim.setValue(0);
+      orbitAnim.setValue(0);
+      return;
+    }
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0,
+          duration: 1600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    const orbitLoop = Animated.loop(
+      Animated.timing(orbitAnim, {
+        toValue: 1,
+        duration: 12000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    pulseLoop.start();
+    orbitLoop.start();
+
+    return () => {
+      pulseLoop.stop();
+      orbitLoop.stop();
+    };
+  }, [isRunning, reducedMotion, pulseAnim, orbitAnim]);
+
+  const auraScale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1.07],
+  });
+  const auraOpacity = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.22, 0.55],
+  });
+  const orbitRotate = orbitAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
   const pomodoroMins =
     mode === 'POMODORO' && selectedMinutes !== undefined
@@ -174,6 +239,31 @@ export const FocusTimerWidget: React.FC<FocusTimerWidgetProps> = ({
       {/* Studio Focus Dial Centerpiece */}
       <View style={styles.dialStage}>
         <View style={styles.dialFrame}>
+          {isRunning && !reducedMotion && (
+            <>
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.pulseAuraRing,
+                  {
+                    transform: [{ scale: auraScale }],
+                    opacity: auraOpacity,
+                  },
+                ]}
+              />
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.orbitRing,
+                  {
+                    transform: [{ rotate: orbitRotate }],
+                  },
+                ]}
+              >
+                <View style={styles.orbitBead} />
+              </Animated.View>
+            </>
+          )}
           <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
             <Svg
               width={DIAL_SIZE}
@@ -404,22 +494,50 @@ export const FocusTimerWidget: React.FC<FocusTimerWidgetProps> = ({
                 </AppText>
               </Pressable>
             )}
-            <Pressable
-              onPress={onReset}
-              disabled={!ready}
-              accessibilityRole="button"
-              accessibilityLabel="Atur ulang timer"
-              style={({ pressed }) => [
-                styles.resetPillBtn,
-                !ready && styles.disabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <RotateCcw size={15} color={c.muted} />
-              <AppText variant="labelMedium" color={c.muted}>
-                Reset
-              </AppText>
-            </Pressable>
+            {hasSession && onCancel ? (
+              <Pressable
+                onPress={() =>
+                  Alert.alert(
+                    'Batalkan sesi fokus?',
+                    'Waktu fokus pada sesi ini tidak akan dicatat.',
+                    [
+                      { text: 'Lanjut fokus', style: 'cancel' },
+                      { text: 'Batalkan sesi', style: 'destructive', onPress: onCancel },
+                    ]
+                  )
+                }
+                disabled={!ready}
+                accessibilityRole="button"
+                accessibilityLabel="Batalkan sesi fokus"
+                style={({ pressed }) => [
+                  styles.cancelPillBtn,
+                  !ready && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <X size={15} color="#C25B3B" strokeWidth={2.3} />
+                <AppText variant="labelMedium" color="#C25B3B" style={{ fontFamily: fontFamily.semibold }}>
+                  Batalkan
+                </AppText>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={onReset}
+                disabled={!ready}
+                accessibilityRole="button"
+                accessibilityLabel="Atur ulang timer"
+                style={({ pressed }) => [
+                  styles.resetPillBtn,
+                  !ready && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <RotateCcw size={15} color={c.muted} />
+                <AppText variant="labelMedium" color={c.muted}>
+                  Reset
+                </AppText>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
@@ -493,6 +611,28 @@ const styles = StyleSheet.create({
     height: DIAL_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pulseAuraRing: {
+    position: 'absolute',
+    width: DIAL_SIZE + 12,
+    height: DIAL_SIZE + 12,
+    borderRadius: (DIAL_SIZE + 12) / 2,
+    backgroundColor: c.goldSoft,
+    borderWidth: 1.5,
+    borderColor: c.gold,
+  },
+  orbitRing: {
+    position: 'absolute',
+    width: DIAL_SIZE + 6,
+    height: DIAL_SIZE + 6,
+    alignItems: 'center',
+  },
+  orbitBead: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: c.goldInk,
+    marginTop: -4,
   },
   dialCenterOverlay: {
     position: 'absolute',
@@ -616,6 +756,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: space[4],
+  },
+  cancelPillBtn: {
+    minHeight: touchTarget.min,
+    borderRadius: radius.pill,
+    backgroundColor: c.peach,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
     paddingHorizontal: space[4],
   },
   disabled: {

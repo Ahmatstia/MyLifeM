@@ -39,7 +39,6 @@ import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-p
 import { shiftDate, formatLocalDate } from '@/shared/utils/local-date';
 import { AddPriorityModal } from '../components/add-priority-modal';
 import { MinuteDial } from '../components/minute-dial';
-import { FocusTimerWidget } from '../components/focus-timer-widget';
 import { SessionReflectionModal } from '../components/session-reflection-modal';
 import { useFocusTimer } from '../hooks/use-focus-timer';
 import { useTodayFocus } from '../hooks/use-today-focus';
@@ -130,7 +129,6 @@ export const TodayFocusScreen: React.FC = () => {
 
   const prayerSchedule = usePrayerTimes();
   const [planFilter, setPlanFilter] = useState<'ALL' | 'OPEN' | 'DONE'>('ALL');
-  const [isTimerExpanded, setIsTimerExpanded] = useState(false);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
   const [scheduleBusy, setScheduleBusy] = useState(false);
@@ -145,8 +143,11 @@ export const TodayFocusScreen: React.FC = () => {
     const chosen = focusItems.find((item) => item.taskId === requestedTask);
     if (chosen) {
       timer.setActiveTask(chosen.task);
-      setIsTimerExpanded(true);
       router.setParams({ focusTask: undefined });
+      router.push({
+        pathname: '/focus',
+        params: { taskId: chosen.task.id, taskTitle: chosen.task.title },
+      });
     }
   }, [requestedTask, focusItems, timer]);
 
@@ -214,10 +215,14 @@ export const TodayFocusScreen: React.FC = () => {
       setIsAddModalVisible(true);
       return;
     }
-    if (!timer.hasSession && focusTask && timer.activeTask?.id !== focusTask.id) {
-      timer.setActiveTask(focusTask);
+    const targetTask = timer.hasSession ? timer.activeTask : focusTask;
+    if (!timer.hasSession && targetTask && timer.activeTask?.id !== targetTask.id) {
+      timer.setActiveTask(targetTask);
     }
-    setIsTimerExpanded(true);
+    router.push({
+      pathname: '/focus',
+      params: targetTask ? { taskId: targetTask.id, taskTitle: targetTask.title } : undefined,
+    });
   };
 
   const handleSaveTaskTime = async () => {
@@ -626,103 +631,81 @@ export const TodayFocusScreen: React.FC = () => {
       ) : (
         !error && (
           <>
-            {/* Hero Focus Command Card */}
-            {!isTimerExpanded ? (
-              <View style={styles.heroCard}>
-                <View style={styles.heroTopRow}>
-                  <View style={[styles.statusPill, { backgroundColor: statusTone.bg }]}>
-                    <View style={[styles.statusDot, { backgroundColor: statusTone.dot }]} />
-                    <AppText variant="labelSmall" color={statusTone.text} style={styles.statusText}>
-                      {focusState}
+            {/* Hero Focus Command Card (Compact — Full Timer opens on /focus) */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroTopRow}>
+                <View style={[styles.statusPill, { backgroundColor: statusTone.bg }]}>
+                  <View style={[styles.statusDot, { backgroundColor: statusTone.dot }]} />
+                  <AppText variant="labelSmall" color={statusTone.text} style={styles.statusText}>
+                    {focusState}
+                  </AppText>
+                </View>
+                {timer.hasSession || hasEstimate ? (
+                  <View style={styles.timePill}>
+                    <AppText variant="labelMedium" tabularNums color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+                      {timer.hasSession ? timer.formattedTime : `${estimate} mnt`}
                     </AppText>
                   </View>
-                  {timer.hasSession || hasEstimate ? (
-                    <View style={styles.timePill}>
-                      <AppText variant="labelMedium" tabularNums color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
-                        {timer.hasSession ? timer.formattedTime : `${estimate} mnt`}
-                      </AppText>
-                    </View>
-                  ) : null}
-                </View>
+                ) : null}
+              </View>
 
-                <View style={[styles.heroBody, largeText && styles.heroBodyLarge]}>
-                  <MinuteDial
-                    size={50}
-                    minutes={timer.hasSession ? timer.secondsLeft / 60 : hasEstimate ? estimate : undefined}
-                  />
-                  <View
-                    style={styles.heroCopy}
-                    accessibilityLiveRegion={timer.hasSession ? 'none' : 'polite'}
-                  >
-                    <AppText variant="titleLarge" style={styles.heroTitle} numberOfLines={largeText ? undefined : 2}>
-                      {focusTitle}
-                    </AppText>
-                    <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
-                      {timer.hasSession
-                        ? timer.mode === 'STOPWATCH'
-                          ? 'Stopwatch sedang aktif'
-                          : 'Sesi fokus sedang aktif'
-                        : focusTask
-                          ? 'Ketuk tombol di bawah untuk mulai fokus'
-                          : 'Tambahkan satu tugas untuk memulai'}
-                    </AppText>
-                  </View>
-                </View>
-
-                <View style={styles.heroActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={focusAction}
-                    accessibilityHint={focusTitle}
-                    onPress={handleHeroPress}
-                    style={({ pressed }) => [styles.primaryBtn, pressed && styles.keyPressed]}
-                  >
-                    {focusTask || timer.hasSession ? (
-                      <Play size={15} color={c.card} fill={colors.onPrimary} />
-                    ) : (
-                      <Plus size={17} color={c.card} />
-                    )}
-                    <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
-                      {focusAction}
-                    </AppText>
-                  </Pressable>
-                  {!timer.hasSession && followingTask ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Ganti tugas fokus"
-                      accessibilityHint={followingTask.title}
-                      onPress={() => timer.setActiveTask(followingTask)}
-                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.keyPressed]}
-                    >
-                      <SkipForward size={15} color={c.ink} />
-                      <AppText variant="labelMedium" color={c.ink}>
-                        Ganti
-                      </AppText>
-                    </Pressable>
-                  ) : null}
+              <View style={[styles.heroBody, largeText && styles.heroBodyLarge]}>
+                <MinuteDial
+                  size={50}
+                  minutes={timer.hasSession ? timer.secondsLeft / 60 : hasEstimate ? estimate : undefined}
+                />
+                <View
+                  style={styles.heroCopy}
+                  accessibilityLiveRegion={timer.hasSession ? 'none' : 'polite'}
+                >
+                  <AppText variant="titleLarge" style={styles.heroTitle} numberOfLines={largeText ? undefined : 2}>
+                    {focusTitle}
+                  </AppText>
+                  <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+                    {timer.hasSession
+                      ? timer.mode === 'STOPWATCH'
+                        ? 'Stopwatch sedang aktif'
+                        : 'Sesi fokus sedang aktif'
+                      : focusTask
+                        ? 'Ketuk tombol di bawah untuk mulai fokus'
+                        : 'Tambahkan satu tugas untuk memulai'}
+                  </AppText>
                 </View>
               </View>
-            ) : (
-              <FocusTimerWidget
-                mode={timer.mode}
-                formattedTime={timer.formattedTime}
-                seconds={timer.secondsLeft}
-                ready={timer.ready}
-                hasSession={timer.hasSession}
-                preferences={timer.preferences}
-                selectedMinutes={timer.selectedMinutes}
-                onFinish={timer.finishTimer}
-                isRunning={timer.isRunning}
-                activeTask={timer.activeTask}
-                progressRatio={timer.progressRatio}
-                onChangeMode={timer.changeMode}
-                onStart={timer.startTimer}
-                onPause={timer.pauseTimer}
-                onReset={timer.resetTimer}
-                onClearActiveTask={() => timer.setActiveTask(null)}
-                onMinimize={() => setIsTimerExpanded(false)}
-              />
-            )}
+
+              <View style={styles.heroActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={focusAction}
+                  accessibilityHint={focusTitle}
+                  onPress={handleHeroPress}
+                  style={({ pressed }) => [styles.primaryBtn, pressed && styles.keyPressed]}
+                >
+                  {focusTask || timer.hasSession ? (
+                    <Play size={15} color={c.card} fill={colors.onPrimary} />
+                  ) : (
+                    <Plus size={17} color={c.card} />
+                  )}
+                  <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+                    {focusAction}
+                  </AppText>
+                </Pressable>
+                {!timer.hasSession && followingTask ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ganti tugas fokus"
+                    accessibilityHint={followingTask.title}
+                    onPress={() => timer.setActiveTask(followingTask)}
+                    style={({ pressed }) => [styles.secondaryBtn, pressed && styles.keyPressed]}
+                  >
+                    <SkipForward size={15} color={c.ink} />
+                    <AppText variant="labelMedium" color={c.ink}>
+                      Ganti
+                    </AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
 
             {/* 2-Column Bento Grid: Azan + Kapasitas */}
             <View style={[styles.bentoGrid, largeText && styles.bentoGridStacked]}>
@@ -947,7 +930,6 @@ export const TodayFocusScreen: React.FC = () => {
                         router.push('/task-manager' as any);
                       } else if (!isCompleted && !isCancelled) {
                         if (!timer.hasSession) timer.setActiveTask(item.task);
-                        setIsTimerExpanded(true);
                       }
                     };
 
@@ -1088,7 +1070,10 @@ export const TodayFocusScreen: React.FC = () => {
                                   <Pressable
                                     onPress={() => {
                                       if (!timer.hasSession) timer.setActiveTask(item.task);
-                                      setIsTimerExpanded(true);
+                                      router.push({
+                                        pathname: '/focus',
+                                        params: { taskId: item.task.id, taskTitle: item.task.title },
+                                      });
                                     }}
                                     accessibilityRole="button"
                                     accessibilityLabel={'Mulai fokus ' + item.task.title}

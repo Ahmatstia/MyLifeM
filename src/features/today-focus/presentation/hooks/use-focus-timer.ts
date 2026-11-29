@@ -93,6 +93,17 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     if (current.current) { setError('Gunakan Akhiri & catat agar aktivitas tidak hilang.'); return; }
     setError(null);
   };
+  const cancelTimer = () => {
+    try {
+      if (current.current && current.current.status !== 'COMPLETED') {
+        focusTimerRepository.cancel(current.current.id);
+        haptic();
+      }
+      accept(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sesi belum dapat dibatalkan.');
+    }
+  };
   const dismissReflection = () => {
     try { if (current.current) focusTimerRepository.dismiss(current.current.id); accept(null); setSelectedTask(null); }
     catch (err) { setError(err instanceof Error ? err.message : 'Refleksi belum dapat ditutup.'); }
@@ -109,6 +120,6 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     isRunning: state?.status === 'RUNNING', hasSession: state !== null, activeTask,
     progressRatio: selectedMinutes ? Math.min(1, elapsed / (selectedMinutes * 60_000)) : 0,
     preferences, ready: ready && settingsReady, error, retry: () => { reload(); void settingsRepository.getSettings().then(value => { setPreferences(value); setSettingsReady(true); }).catch(() => setError('Pengaturan timer belum dapat dimuat. Coba lagi.')); }, reflection: state?.status === 'COMPLETED' ? state : null,
-    changeMode, setActiveTask, startTimer, pauseTimer: () => transition('pause'), finishTimer: () => transition('finish'), resetTimer,
+    changeMode, setActiveTask, startTimer, pauseTimer: () => transition('pause'), finishTimer: () => transition('finish'), resetTimer, cancelTimer,
     dismissReflection, saveReflection };
 }

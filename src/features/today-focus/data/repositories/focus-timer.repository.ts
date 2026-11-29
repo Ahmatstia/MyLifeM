@@ -71,4 +71,11 @@ export const focusTimerRepository = {
       tx.delete(userSettings).where(eq(userSettings.key, TIMER_KEY)).run();
     });
   },
+  cancel(id: string): void {
+    db.transaction(tx => {
+      const state = read(tx);
+      if (!state || state.id !== id || state.status === 'COMPLETED') return;
+      tx.delete(userSettings).where(eq(userSettings.key, TIMER_KEY)).run();
+    });
+  },
 };
