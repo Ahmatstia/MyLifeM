@@ -546,6 +546,20 @@ export function TaskDetailScreen() {
                   </AppText>
                 </Pressable>
 
+                {(task.profile?.planningState === 'SOMEDAY' ||
+                  task.profile?.planningState === 'WAITING') && (
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => void act(() => taskService.park(id, 'READY'))}
+                    accessibilityRole="button"
+                    style={[styles.quickChip, { backgroundColor: c.mint, borderColor: c.mint }]}
+                  >
+                    <AppText variant="labelSmall" color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
+                      Aktifkan kembali
+                    </AppText>
+                  </Pressable>
+                )}
+
                 <Pressable
                   disabled={busy}
                   onPress={() => void act(() => taskService.park(id, 'SOMEDAY'))}

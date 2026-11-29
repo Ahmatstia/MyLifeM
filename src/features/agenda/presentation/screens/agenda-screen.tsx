@@ -92,9 +92,11 @@ export const AgendaScreen: React.FC = () => {
     }
   });
 
-  const allDay = events.filter((event) => event.isAllDay);
-  const timed = events.filter((event) => !event.isAllDay);
-  const conflicts = conflictingEventIds(events);
+  // Kalender fokus pada Agenda/Acara & Jadwal Rutin lintas tanggal (tugas dikelola di Hari Ini & Tugas)
+  const calendarEvents = events.filter((event) => !event.taskId);
+  const allDay = calendarEvents.filter((event) => event.isAllDay);
+  const timed = calendarEvents.filter((event) => !event.isAllDay);
+  const conflicts = conflictingEventIds(calendarEvents);
 
   const handleDeleteAgenda = (id: string, title: string) => {
     Alert.alert('Hapus agenda?', title, [
@@ -130,7 +132,7 @@ export const AgendaScreen: React.FC = () => {
     day: 'numeric',
     month: 'short',
   });
-  const totalDayTasks = events.length + activeOccurrences.length;
+  const totalDayTasks = calendarEvents.length + activeOccurrences.length;
 
   return (
     <Screen

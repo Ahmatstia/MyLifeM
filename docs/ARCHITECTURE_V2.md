@@ -9,7 +9,7 @@
 - **Framework**: Expo `~58.0.19` (`expo-router ~58.0.32`), React `19.3.0`, React Native `0.88.1`, TypeScript `~6.0.3`.
 - **Database & ORM**: `expo-sqlite ~58.0.18` + `drizzle-orm ^0.45.4` (mode Web menggunakan output `"server"` dengan header COEP `credentialless` & COOP `same-origin` di `app.json` untuk SQLite WASM/OPFS worker).
 - **State & UI**: `zustand ^5.0.16` (untuk store notifikasi), `nativewind ^4.2.7`, `lucide-react-native ^1.61.0`, `react-native-reanimated 4.7.1`, `@expo-google-fonts/fredoka`, `@expo-google-fonts/plus-jakarta-sans`.
-- **Perangkat & Layanan**: `expo-notifications ~58.1.9`, `expo-audio ~58.0.12`, `expo-file-system ~58.0.11`, `expo-sharing ~58.0.23`, `expo-haptics ~58.0.8`, `expo-keep-awake ~58.0.3`, `adhan ^4.4.6`.
+- **Perangkat & Layanan**: `expo-notifications ~58.1.9`, `expo-audio ~58.0.12`, `expo-file-system ~58.0.11`, `expo-sharing ~58.0.23`, `expo-haptics ~58.0.8`, `expo-keep-awake ~58.0.3`, `@react-native-community/datetimepicker`, `adhan ^4.4.6`.
 
 ---
 
@@ -28,13 +28,13 @@ src/
 
 ### 2.1 Routing Layer (`src/app/`)
 - **`_layout.tsx` (`RootLayout`)**: Menahan `SplashScreen`, memanggil `initDatabase()` dengan UI pemulihan bila gagal, merender `<Stack key={dataRevision}>` bersama 3 komponen global: `<AlarmRingingModal />`, `<CalendarReminderSync />`, dan `<ManagedAlarmSync />`.
-- **`(tabs)/_layout.tsx` (`TabLayout`)**: Floating pill bottom bar dengan 5 slot (`index` -> Hari Ini, `tasks` -> Tugas, `add` -> `<TabFabButton />` ke `/quick-add`, `agenda` -> Kalender, `menu` -> membuka `<AppSidebarDrawer />`) plus tab tersembunyi `projects` (`href: null`).
+- **`(tabs)/_layout.tsx` (`TabLayout`)**: Floating pill bottom bar dengan 5 slot simetris (`targets` -> Target, `tasks` -> Tugas, **`index` di tengah** -> Hari Ini, `agenda` -> Kalender, `menu` -> membuka `<AppSidebarDrawer />`) plus tab tersembunyi `projects` (`href: null`). Setiap tab utama memiliki FAB `+` kanan-bawah yang seragam.
 - **Rute Stack & Modal**:
-  - `quick-add.tsx` (`transparentModal`) -> `QuickAddScreen`
+  - `focus.tsx` -> `FocusModeScreen` (layar penuh Ruang Fokus dengan animasi jam interaktif & tombol Batalkan)
   - `tasks/new.tsx`, `tasks/[id].tsx`, `task-manager/new.tsx` -> `TaskEditorScreen` / `TaskDetailScreen`
-  - `targets/index.tsx`, `targets/new.tsx`, `targets/[id].tsx` -> `TargetListScreen` / `CreateTargetScreen` / `TargetDetailScreen`
+  - `targets/new.tsx`, `targets/[id].tsx` -> `CreateTargetScreen` / `TargetDetailScreen`
   - `agenda/new.tsx` -> `CreateAgendaScreen`
-  - `review.tsx`, `settings.tsx`, `notifications.tsx`, `reminders.tsx`
+  - `review.tsx`, `settings.tsx`, `notifications.tsx`, `reminders.tsx`, `quick-add.tsx`
   - Redirect kompatibilitas: `task-manager.tsx` -> `/(tabs)/tasks`; `today/new.tsx` -> `/tasks/new?today=1`; `(tabs)/projects.tsx` & `projects/new.tsx` -> `/targets*`; `projects/[id].tsx` -> `/targets/[id]` via `getConvertedProjectTarget`.
 
 ### 2.2 Feature Modules (`src/features/`)

@@ -9,9 +9,13 @@ Panduan utama dan indeks dokumentasi resmi **MyLife** — aplikasi mobile produk
 - **Model Pekerjaan Utama**: `Kategori -> Target -> Tahapan (Stages) -> Tugas (Tasks) -> Hari Ini (Daily Focus) & Kalender (Agenda)`.
 - **Fitur Proyek Dihapus**: Modul Proyek telah dikonsolidasi ke dalam **Target** (`src/db/project-consolidation.ts`). Rute lama `/projects/*` hanya dipertahankan sebagai adapter `<Redirect>` ke `/targets`.
 - **Navigasi Utama (`src/app/(tabs)/_layout.tsx`)**:
-  - **Bottom Tab Bar (Floating Pill 5 Slot)**: `Hari Ini` (`/(tabs)`), `Tugas` (`/(tabs)/tasks`), tombol tengah `Tambah` (`/quick-add`), `Kalender` (`/(tabs)/agenda`), dan `Menu` (membuka `AppSidebarDrawer`).
-  - **Menu Sidebar (`AppSidebarDrawer`)**: `Semua Tugas` (`/(tabs)/tasks`), `Target & Peta Jalan` (`/targets`), `Kalender & Jadwal Rutin` (`/(tabs)/agenda`), `Tinjauan` (`/review`), dan `Pengaturan` (`/settings`).
-  - **Pusat Notifikasi**: Tombol lonceng hanya di layar `Hari Ini`, membuka `/notifications` dan `/reminders`.
+  - **Bottom Tab Bar (Floating Pill 5 Slot)**: `Target` (`/(tabs)/targets`), `Tugas` (`/(tabs)/tasks`), **`Hari Ini` di tengah** (`/(tabs)`), `Kalender` (`/(tabs)/agenda`), dan `Menu` (membuka `AppSidebarDrawer`).
+  - **Pemisahan Peran (Zero Overlap)**:
+    - `Hari Ini`: Meja eksekusi hari ini (Hero Focus -> layar penuh `/focus`, Bento Azan & Kapasitas, serta `Rutinitas & Timeline` gabungan khusus hari ini).
+    - `Tugas`: Gudang & penyortiran semua pekerjaan (`Semua aktif`, `Terjadwal`, `Kotak masuk`, `Selesai`, `Nanti`, `Menunggu`, `Dibatalkan`).
+    - `Target`: Visi jangka menengah/panjang, tahapan peta jalan, dan progres tugas.
+    - `Kalender`: Agenda/acara lintas tanggal (besok, minggu depan, bulanan) + Master Jadwal Rutin Mingguan (tanpa mencampur daftar tugas).
+  - **Menu Sidebar (`AppSidebarDrawer`)**: Navigasi ringkas tanpa deskripsi ke `Hari Ini`, `Semua Tugas`, `Target & Peta Jalan`, `Kalender & Jadwal Rutin`, `Tinjauan` (`/review`), `Notifikasi` (`/notifications`), dan `Pengaturan` (`/settings`).
 - **Arah Visual Aktif**: **Kertas Hangat MyLife** (`src/theme/today.ts`, `src/theme/colors.ts`, `src/theme/tokens.ts`) dengan tipografi **Fredoka Medium** + **Plus Jakarta Sans**.
 
 ---

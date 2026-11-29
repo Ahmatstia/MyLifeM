@@ -35,11 +35,11 @@ Kategori ──▶ Target ──▶ Tahapan (Stages) ──▶ Tugas (Tasks)
 ## 3. Struktur Navigasi Aktif
 
 1. **Bottom Tab Bar (Floating Pill 5 Slot — `src/app/(tabs)/_layout.tsx`)**:
-   - **Hari Ini** (`/(tabs)`): Jadwal salat (`PrayerTimesWidget`), ringkasan & widget Focus Timer, panel kapasitas harian (`DayPlanPanel`), daftar prioritas & jadwal hari ini, serta tombol lonceng notifikasi (`/notifications`).
-   - **Tugas** (`/(tabs)/tasks`): Quick-capture ke `INBOX`, pencarian, filter status/perencanaan (`INBOX`, `TODAY`, `ALL`, `SOMEDAY`, `WAITING`, `DONE`, `CANCELLED`), dan navigasi ke rincian tugas (`/tasks/[id]`).
-   - **Tambah** (`/quick-add` modal): Pintu masuk cepat memilih **Catat Tugas** (`/tasks/new`), **Target Hidup** (`/targets/new`), atau **Agenda & Kalender** (`/agenda/new`).
-   - **Kalender** (`/(tabs)/agenda`): Mode *Kalender Harian* (strip kalender, deteksi bentrok waktu, rutinitas harian, jadwal rutin mingguan, agenda berjam/sepanjang hari) dan mode *Jadwal Rutin* (master jadwal Senin–Minggu).
-   - **Menu** (`AppSidebarDrawer`): Akses ke `Semua Tugas`, `Target & Peta Jalan` (`/targets`), `Kalender & Jadwal Rutin`, `Tinjauan` (`/review`), dan `Pengaturan` (`/settings`).
+   - **Target** (`/(tabs)/targets`): Peta jalan tujuan hidup, filter kategori, ringkasan progres Bento, dan kartu Target.
+   - **Tugas** (`/(tabs)/tasks`): Gudang & penyortiran semua pekerjaan — 2x2 Bento stat deck (`Semua aktif`, `Terjadwal`, `Kotak masuk`, `Selesai`) + pil sekunder (`Nanti`, `Menunggu`, `Dibatalkan`), *quick-capture capsule*, pencarian lipat, dan tombol 1-ketuk `+ Hari Ini`.
+   - **Hari Ini (Tengah)** (`/(tabs)`): Meja eksekusi hari ini — Hero Focus Card (membuka layar penuh `/focus`), 2-Column Bento (`Azan` + `Kapasitas`), dan **Rutinitas & Timeline** gabungan khusus hari ini (Agenda + Rutinitas + Tugas hari ini dengan jam pengerjaan nyata / `+ Jam`), serta tombol lonceng notifikasi (`/notifications`).
+   - **Kalender** (`/(tabs)/agenda`): Peta jadwal lintas tanggal (besok, minggu depan, kalender bulanan) khusus **Agenda/Acara & Jadwal Rutin** (tanpa duplikasi daftar tugas) + tab **Jadwal Rutin** (Master Senin–Minggu).
+   - **Menu** (`AppSidebarDrawer`): Akses ringkas tanpa deskripsi ke semua fitur utama, `Tinjauan` (`/review`), `Notifikasi` (`/notifications`), dan `Pengaturan` (`/settings`).
 2. **Rute Sekunder & Adapter**:
    - `/targets`, `/targets/new`, `/targets/[id]`
    - `/tasks/new`, `/tasks/[id]`, `/task-manager`, `/task-manager/new`

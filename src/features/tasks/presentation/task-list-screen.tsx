@@ -29,7 +29,7 @@ import { fontFamily, radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { formatLocalDate } from '@/shared/utils/local-date';
 
-type TaskFilterKey = 'INBOX' | 'TODAY' | 'ALL' | 'DONE' | 'SOMEDAY' | 'WAITING' | 'CANCELLED';
+type TaskFilterKey = 'INBOX' | 'SCHEDULED' | 'ALL' | 'DONE' | 'SOMEDAY' | 'WAITING' | 'CANCELLED';
 
 const PRIORITY_DOT: Record<string, string> = {
   LOW: c.mintInk,
@@ -84,11 +84,13 @@ export function TaskListScreen() {
   const today = formatLocalDate();
 
   const isActive = (t: UnifiedTask) => ['TODO', 'IN_PROGRESS'].includes(t.status);
+  const isNotParked = (t: UnifiedTask) => !['SOMEDAY', 'WAITING'].includes(t.planningState);
+  const isScheduled = (t: UnifiedTask) => Boolean(t.dueDate || t.profile?.executionDate);
 
   const counts = {
     INBOX: items.filter((t) => isActive(t) && t.planningState === 'INBOX').length,
-    TODAY: items.filter((t) => isActive(t) && t.selectedDates.includes(today)).length,
-    ALL: items.filter((t) => isActive(t)).length,
+    SCHEDULED: items.filter((t) => isActive(t) && isNotParked(t) && isScheduled(t)).length,
+    ALL: items.filter((t) => isActive(t) && isNotParked(t)).length,
     DONE: items.filter((t) => t.status === 'COMPLETED').length,
     SOMEDAY: items.filter((t) => isActive(t) && t.planningState === 'SOMEDAY').length,
     WAITING: items.filter((t) => isActive(t) && t.planningState === 'WAITING').length,
@@ -99,13 +101,13 @@ export function TaskListScreen() {
     const active = isActive(item);
     const matches =
       filter === 'ALL'
-        ? active
+        ? active && isNotParked(item)
         : filter === 'DONE'
           ? item.status === 'COMPLETED'
           : filter === 'CANCELLED'
             ? item.status === 'CANCELLED'
-            : filter === 'TODAY'
-              ? active && item.selectedDates.includes(today)
+            : filter === 'SCHEDULED'
+              ? active && isNotParked(item) && isScheduled(item)
               : active && item.planningState === filter;
     return matches && item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase());
   });
@@ -128,7 +130,7 @@ export function TaskListScreen() {
     badgeInk: string;
   }[] = [
     { key: 'ALL', label: 'Semua aktif', count: counts.ALL, icon: Layers, badgeBg: c.sky, badgeInk: c.skyInk },
-    { key: 'TODAY', label: 'Hari ini', count: counts.TODAY, icon: Sun, badgeBg: c.goldSoft, badgeInk: c.goldInk },
+    { key: 'SCHEDULED', label: 'Terjadwal', count: counts.SCHEDULED, icon: CalendarClock, badgeBg: c.goldSoft, badgeInk: c.goldInk },
     { key: 'INBOX', label: 'Kotak masuk', count: counts.INBOX, icon: Inbox, badgeBg: c.lilac, badgeInk: c.lilacInk },
     { key: 'DONE', label: 'Selesai', count: counts.DONE, icon: CheckCircle2, badgeBg: c.mint, badgeInk: c.mintInk },
   ];
@@ -435,7 +437,20 @@ export function TaskListScreen() {
                   ) : null}
                 </Pressable>
 
-                {active && !inToday ? (
+                {active && (filter === 'SOMEDAY' || filter === 'WAITING') ? (
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => void act(() => taskService.park(item.id, 'READY'))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Aktifkan kembali ${item.title}`}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.reactivateBtn, pressed && styles.pressed]}
+                  >
+                    <AppText variant="labelSmall" color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
+                      Aktifkan
+                    </AppText>
+                  </Pressable>
+                ) : active && !inToday ? (
                   <Pressable
                     disabled={busy}
                     onPress={() => void act(() => taskService.select(item.id))}
@@ -738,6 +753,14 @@ const styles = StyleSheet.create({
     backgroundColor: c.goldSoft,
     borderWidth: 1,
     borderColor: c.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reactivateBtn: {
+    paddingHorizontal: 10,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: c.mint,
     alignItems: 'center',
     justifyContent: 'center',
   },
