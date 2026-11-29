@@ -4,9 +4,11 @@ import {
   useWindowDimensions,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { DayPlanPanel } from '@/features/tasks/presentation/day-plan-panel';
+import { taskService } from '@/features/tasks/data/task.service';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Check,
@@ -23,14 +25,18 @@ import { colors } from '@/theme/colors';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import {
+  AppBottomSheet,
   AppText,
   Banner,
+  Button,
   Screen,
 } from '@/shared/ui';
+import { formInputBase } from '@/shared/ui/form-control-styles';
 import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
 import { useAgenda } from '@/features/agenda/presentation/hooks/use-agenda';
 import { PrayerTimesWidget } from '@/features/prayer-times/presentation/components/prayer-times-widget';
 import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-prayer-times';
+import { shiftDate, formatLocalDate } from '@/shared/utils/local-date';
 import { AddPriorityModal } from '../components/add-priority-modal';
 import { MinuteDial } from '../components/minute-dial';
 import { FocusTimerWidget } from '../components/focus-timer-widget';
@@ -46,6 +52,14 @@ const DOT_TERRACOTTA = '#D96B48';
 const LINE_TERRACOTTA = '#E5AA94';
 const ACTIVE_TERRACOTTA = '#C25B3B';
 
+const QUICK_START_TIMES = ['08:00', '10:00', '13:00', '15:00', '19:00', '20:00'] as const;
+const QUICK_DURATIONS = [
+  { label: '30m', minutes: 30 },
+  { label: '1 jam', minutes: 60 },
+  { label: '1,5 jam', minutes: 90 },
+  { label: '2 jam', minutes: 120 },
+] as const;
+
 function getLocalZoneLabel(): string {
   const offsetHours = -new Date().getTimezoneOffset() / 60;
   if (offsetHours === 7) return 'WIB';
@@ -60,12 +74,33 @@ function parseHHMMToMinutes(timeStr: string): number {
   return h * 60 + m;
 }
 
+function minutesToHHMM(totalMinutes: number): string {
+  const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(wrapped / 60)).padStart(2, '0');
+  const mm = String(wrapped % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 function formatDateToHHMM(iso: string): { label: string; minutes: number } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { label: '--:--', minutes: 0 };
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
   return { label: `${hh}:${mm}`, minutes: d.getHours() * 60 + d.getMinutes() };
+}
+
+function defaultNextHourHHMM(): string {
+  const d = new Date();
+  const nextHour = (d.getHours() + 1) % 24;
+  return `${String(nextHour).padStart(2, '0')}:00`;
+}
+
+interface ScheduleDraft {
+  taskId: string;
+  taskTitle: string;
+  blockId?: string;
+  startTime: string;
+  durationMinutes: number;
 }
 
 export const TodayFocusScreen: React.FC = () => {
@@ -88,15 +123,19 @@ export const TodayFocusScreen: React.FC = () => {
   const {
     events: rawEvents = [],
     weeklyOccurrences = [],
+    refresh: refreshAgenda,
     toggleEvent,
     toggleWeeklyOccurrence,
   } = useAgenda();
 
-  const events = rawEvents.filter((event) => !event.taskId);
   const prayerSchedule = usePrayerTimes();
   const [planFilter, setPlanFilter] = useState<'ALL' | 'OPEN' | 'DONE'>('ALL');
   const [isTimerExpanded, setIsTimerExpanded] = useState(false);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
+  const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
+
   useOpenAddFromParam(() => router.push('/today/new'));
   const timer = useFocusTimer({ onSessionRecorded: refresh });
   const { focusTask: requestedTask } = useLocalSearchParams<{ focusTask?: string }>();
@@ -111,16 +150,29 @@ export const TodayFocusScreen: React.FC = () => {
     }
   }, [requestedTask, focusItems, timer]);
 
+  // Peta blok waktu (jam pengerjaan) yang sudah dijadwalkan untuk tugas hari ini
+  const focusTaskIds = new Set(focusItems.map((item) => item.taskId));
+  const taskBlockByTaskId = new Map<string, (typeof rawEvents)[number]>();
+  for (const ev of rawEvents) {
+    if (ev.taskId && !ev.isAllDay && !taskBlockByTaskId.has(ev.taskId)) {
+      taskBlockByTaskId.set(ev.taskId, ev);
+    }
+  }
+  // Event non-tugas atau event tugas yang belum ada di focusItems tetap tampil di timeline
+  const standaloneEvents = rawEvents.filter(
+    (event) => !event.taskId || !focusTaskIds.has(event.taskId)
+  );
+
   const completedCount = focusItems.filter((item) => item.isCompleted).length;
   const activeItems = focusItems.filter((item) => item.task.status !== 'CANCELLED');
   const pending = activeItems.filter((item) => !item.isCompleted);
   const nextTask = pending[0]?.task;
 
   const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
-  const totalCombinedCount = focusItems.length + events.length + activeOccurrences.length;
+  const totalCombinedCount = focusItems.length + standaloneEvents.length + activeOccurrences.length;
   const completedCombinedCount =
     completedCount +
-    events.filter((e) => e.isCompleted).length +
+    standaloneEvents.filter((e) => e.isCompleted).length +
     activeOccurrences.filter((o) => o.isCompleted).length;
   const progressPercent =
     totalCombinedCount > 0 ? Math.round((completedCombinedCount / totalCombinedCount) * 100) : 0;
@@ -168,6 +220,52 @@ export const TodayFocusScreen: React.FC = () => {
     setIsTimerExpanded(true);
   };
 
+  const handleSaveTaskTime = async () => {
+    if (!scheduleDraft || scheduleBusy) return;
+    setScheduleBusy(true);
+    setScheduleError('');
+    try {
+      const day = todayDate || formatLocalDate();
+      const startTrim = scheduleDraft.startTime.trim();
+      const startMins = parseHHMMToMinutes(startTrim);
+      const endMinsTotal = startMins + scheduleDraft.durationMinutes;
+      const crossesMidnight = endMinsTotal >= 1440;
+      const endDay = crossesMidnight ? shiftDate(day, 1) : day;
+      const endTime = minutesToHHMM(endMinsTotal);
+
+      await taskService.schedule(
+        scheduleDraft.taskId,
+        day,
+        startTrim,
+        endDay,
+        endTime,
+        10,
+        scheduleDraft.blockId
+      );
+      await Promise.all([refresh(), refreshAgenda ? refreshAgenda() : Promise.resolve()]);
+      setScheduleDraft(null);
+    } catch (e) {
+      setScheduleError(e instanceof Error ? e.message : 'Jam pengerjaan belum tersimpan.');
+    } finally {
+      setScheduleBusy(false);
+    }
+  };
+
+  const handleDeleteTaskTime = async () => {
+    if (!scheduleDraft?.blockId || scheduleBusy) return;
+    setScheduleBusy(true);
+    setScheduleError('');
+    try {
+      await taskService.deleteBlock(scheduleDraft.blockId);
+      await Promise.all([refresh(), refreshAgenda ? refreshAgenda() : Promise.resolve()]);
+      setScheduleDraft(null);
+    } catch (e) {
+      setScheduleError(e instanceof Error ? e.message : 'Jadwal belum dapat dihapus.');
+    } finally {
+      setScheduleBusy(false);
+    }
+  };
+
   const matchesFilter = (completed: boolean) =>
     planFilter === 'ALL' || (planFilter === 'DONE' ? completed : !completed);
 
@@ -206,6 +304,10 @@ export const TodayFocusScreen: React.FC = () => {
         key: string;
         sortOrder: number;
         timeLabel: string;
+        hasScheduledTime: boolean;
+        blockId?: string;
+        scheduledStart?: string;
+        scheduledDuration: number;
         item: (typeof focusItems)[number];
         isOngoing: boolean;
         isCompleted: boolean;
@@ -215,7 +317,7 @@ export const TodayFocusScreen: React.FC = () => {
 
   const timelineEntries: UnifiedTimelineEntry[] = [];
 
-  for (const ev of events) {
+  for (const ev of standaloneEvents) {
     if (!matchesFilter(ev.isCompleted)) continue;
     if (ev.isAllDay) {
       timelineEntries.push({
@@ -228,7 +330,10 @@ export const TodayFocusScreen: React.FC = () => {
         isCompleted: ev.isCompleted,
         accent: 'gold',
         onToggle: () => toggleEvent(ev.id, ev.isCompleted),
-        onOpen: () => router.push('/(tabs)/agenda'),
+        onOpen: () =>
+          ev.taskId
+            ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
+            : router.push('/(tabs)/agenda'),
       });
     } else {
       const start = formatDateToHHMM(ev.startTime);
@@ -247,7 +352,10 @@ export const TodayFocusScreen: React.FC = () => {
         isCompleted: ev.isCompleted,
         accent: isOngoing || ev.eventType === 'MEETING' || ev.eventType === 'WORK' ? 'terracotta' : 'gold',
         onToggle: () => toggleEvent(ev.id, ev.isCompleted),
-        onOpen: () => router.push('/(tabs)/agenda'),
+        onOpen: () =>
+          ev.taskId
+            ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
+            : router.push('/(tabs)/agenda'),
       });
     }
   }
@@ -279,24 +387,50 @@ export const TodayFocusScreen: React.FC = () => {
     if (!matchesFilter(item.isCompleted)) return;
     const isActive = timer.activeTask?.id === item.taskId;
     const isCancelled = item.task.status === 'CANCELLED';
-    const isOngoing = !item.isCompleted && !isCancelled && isActive && timer.isRunning;
-    const durationLabel = !item.task.estimatedMinutes
-      ? 'Tugas'
-      : item.task.estimatedMinutes >= 60 && item.task.estimatedMinutes % 60 === 0
-        ? `${item.task.estimatedMinutes / 60} jam`
-        : `${item.task.estimatedMinutes} mnt`;
+    const block = taskBlockByTaskId.get(item.taskId);
 
-    timelineEntries.push({
-      kind: 'TASK',
-      key: `task-${item.id}`,
-      sortOrder: 2000 + index,
-      timeLabel: durationLabel,
-      item,
-      isOngoing,
-      isCompleted: item.isCompleted,
-      isCancelled,
-      accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
-    });
+    if (block) {
+      const start = formatDateToHHMM(block.startTime);
+      const end = block.endTime
+        ? formatDateToHHMM(block.endTime)
+        : { label: '', minutes: start.minutes + (item.task.estimatedMinutes || 60) };
+      const effectiveEnd = end.minutes > start.minutes ? end.minutes : start.minutes + 60;
+      const isOngoing =
+        !item.isCompleted &&
+        !isCancelled &&
+        ((isActive && timer.isRunning) || (nowMinutes >= start.minutes && nowMinutes < effectiveEnd));
+
+      timelineEntries.push({
+        kind: 'TASK',
+        key: `task-${item.id}`,
+        sortOrder: start.minutes,
+        timeLabel: tz ? `${start.label} ${tz}` : start.label,
+        hasScheduledTime: true,
+        blockId: block.id,
+        scheduledStart: start.label,
+        scheduledDuration: Math.max(15, effectiveEnd - start.minutes),
+        item,
+        isOngoing,
+        isCompleted: item.isCompleted,
+        isCancelled,
+        accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
+      });
+    } else {
+      const isOngoing = !item.isCompleted && !isCancelled && isActive && timer.isRunning;
+      timelineEntries.push({
+        kind: 'TASK',
+        key: `task-${item.id}`,
+        sortOrder: 2000 + index,
+        timeLabel: '+ Jam',
+        hasScheduledTime: false,
+        scheduledDuration: item.task.estimatedMinutes && item.task.estimatedMinutes > 0 ? item.task.estimatedMinutes : 60,
+        item,
+        isOngoing,
+        isCompleted: item.isCompleted,
+        isCancelled,
+        accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
+      });
+    }
   });
 
   timelineEntries.sort((a, b) => a.sortOrder - b.sortOrder);
@@ -316,6 +450,105 @@ export const TodayFocusScreen: React.FC = () => {
             onAddQuickTask={addQuickTask}
             onSelectExistingTask={addTaskToToday}
           />
+
+          <AppBottomSheet
+            visible={Boolean(scheduleDraft)}
+            onClose={() => {
+              if (!scheduleBusy) {
+                setScheduleDraft(null);
+                setScheduleError('');
+              }
+            }}
+            title="Atur jam pengerjaan"
+            subtitle={scheduleDraft?.taskTitle}
+          >
+            {scheduleDraft && (
+              <View style={styles.scheduleSheetContent}>
+                {scheduleError ? <Banner variant="error" message={scheduleError} /> : null}
+
+                <View style={styles.sheetFieldGroup}>
+                  <AppText variant="labelMedium" color={c.muted}>
+                    Mulai jam berapa?
+                  </AppText>
+                  <View style={styles.presetChipsRow}>
+                    {QUICK_START_TIMES.map((preset) => {
+                      const active = scheduleDraft.startTime === preset;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() => setScheduleDraft({ ...scheduleDraft, startTime: preset })}
+                          accessibilityRole="button"
+                          style={[styles.presetChip, active && styles.presetChipActive]}
+                        >
+                          <AppText
+                            variant="labelMedium"
+                            tabularNums
+                            color={active ? c.card : c.ink}
+                            style={active ? { fontFamily: fontFamily.semibold } : undefined}
+                          >
+                            {preset}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextInput
+                    accessibilityLabel="Jam mulai pengerjaan format HH:mm"
+                    value={scheduleDraft.startTime}
+                    onChangeText={(val) => setScheduleDraft({ ...scheduleDraft, startTime: val })}
+                    placeholder="14:00"
+                    placeholderTextColor={c.muted}
+                    style={formInputBase}
+                  />
+                </View>
+
+                <View style={styles.sheetFieldGroup}>
+                  <AppText variant="labelMedium" color={c.muted}>
+                    Durasi pengerjaan
+                  </AppText>
+                  <View style={styles.presetChipsRow}>
+                    {QUICK_DURATIONS.map((opt) => {
+                      const active = scheduleDraft.durationMinutes === opt.minutes;
+                      return (
+                        <Pressable
+                          key={opt.minutes}
+                          onPress={() =>
+                            setScheduleDraft({ ...scheduleDraft, durationMinutes: opt.minutes })
+                          }
+                          accessibilityRole="button"
+                          style={[styles.presetChip, active && styles.presetChipActive]}
+                        >
+                          <AppText
+                            variant="labelMedium"
+                            color={active ? c.card : c.ink}
+                            style={active ? { fontFamily: fontFamily.semibold } : undefined}
+                          >
+                            {opt.label}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.sheetActions}>
+                  <Button
+                    title={scheduleBusy ? 'Menyimpan…' : 'Simpan jam pengerjaan'}
+                    disabled={scheduleBusy}
+                    onPress={() => void handleSaveTaskTime()}
+                  />
+                  {scheduleDraft.blockId && (
+                    <Button
+                      title="Hapus jam"
+                      variant="text"
+                      disabled={scheduleBusy}
+                      onPress={() => void handleDeleteTaskTime()}
+                    />
+                  )}
+                </View>
+              </View>
+            )}
+          </AppBottomSheet>
 
           {timer.reflection && (
             <SessionReflectionModal
@@ -680,8 +913,8 @@ export const TodayFocusScreen: React.FC = () => {
                       );
                     }
 
-                    // Task Entry rendered in the exact Rutinitas & Timeline style
-                    const { item, isCompleted, isCancelled, isOngoing } = entry;
+                    // Task Entry rendered in Rutinitas & Timeline style
+                    const { item, isCompleted, isCancelled, isOngoing, hasScheduledTime } = entry;
                     const isActive = timer.activeTask?.id === item.taskId;
                     const isFromManagedTask =
                       !item.task.targetId && item.task.id.startsWith('mtask-');
@@ -708,18 +941,62 @@ export const TodayFocusScreen: React.FC = () => {
                       }
                     };
 
+                    const openScheduleSheet = () => {
+                      if (isCompleted || isCancelled) return;
+                      setScheduleError('');
+                      setScheduleDraft({
+                        taskId: item.taskId,
+                        taskTitle: item.task.title,
+                        blockId: entry.blockId,
+                        startTime: entry.scheduledStart ?? defaultNextHourHHMM(),
+                        durationMinutes: entry.scheduledDuration,
+                      });
+                    };
+
                     return (
                       <View key={entry.key} style={styles.tlRow}>
                         <View style={styles.tlTimeCol}>
-                          <AppText
-                            variant="labelSmall"
-                            tabularNums
-                            color={isOngoing ? c.ink : c.muted}
-                            style={[styles.tlTimeText, isOngoing && styles.tlTimeOngoing]}
-                            numberOfLines={1}
-                          >
-                            {entry.timeLabel}
-                          </AppText>
+                          {isCompleted || isCancelled ? (
+                            <AppText
+                              variant="labelSmall"
+                              tabularNums
+                              color={c.muted}
+                              style={styles.tlTimeText}
+                              numberOfLines={1}
+                            >
+                              {hasScheduledTime ? entry.timeLabel : '—'}
+                            </AppText>
+                          ) : hasScheduledTime ? (
+                            <Pressable
+                              onPress={openScheduleSheet}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Ubah jam pengerjaan ${item.task.title}, saat ini ${entry.timeLabel}`}
+                              hitSlop={6}
+                              style={({ pressed }) => [pressed && styles.keyPressed]}
+                            >
+                              <AppText
+                                variant="labelSmall"
+                                tabularNums
+                                color={isOngoing ? c.ink : c.muted}
+                                style={[styles.tlTimeText, isOngoing && styles.tlTimeOngoing]}
+                                numberOfLines={1}
+                              >
+                                {entry.timeLabel}
+                              </AppText>
+                            </Pressable>
+                          ) : (
+                            <Pressable
+                              onPress={openScheduleSheet}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Atur jam pengerjaan ${item.task.title}`}
+                              hitSlop={6}
+                              style={({ pressed }) => [styles.addTimePill, pressed && styles.keyPressed]}
+                            >
+                              <AppText variant="labelSmall" color={c.skyInk} style={styles.addTimePillText}>
+                                + Jam
+                              </AppText>
+                            </Pressable>
+                          )}
                         </View>
 
                         <View style={styles.tlRailCol}>
@@ -1097,7 +1374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[4],
   },
 
-  // Vertical Timeline Rows (matching reference)
+  // Vertical Timeline Rows
   timelineList: {
     paddingTop: space[1],
   },
@@ -1115,6 +1392,18 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   tlTimeOngoing: {
+    fontFamily: fontFamily.semibold,
+  },
+  addTimePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: c.sky,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  addTimePillText: {
+    fontSize: 10,
+    lineHeight: 14,
     fontFamily: fontFamily.semibold,
   },
   tlRailCol: {
@@ -1231,6 +1520,37 @@ const styles = StyleSheet.create({
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  // Schedule Task Time Sheet
+  scheduleSheetContent: {
+    gap: space[3],
+  },
+  sheetFieldGroup: {
+    gap: space[2],
+  },
+  presetChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[2],
+  },
+  presetChip: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetChipActive: {
+    backgroundColor: c.ink,
+    borderColor: c.ink,
+  },
+  sheetActions: {
+    gap: space[2],
+    paddingTop: space[1],
   },
   reviewFooterBtn: {
     minHeight: touchTarget.min,
