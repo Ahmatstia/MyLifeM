@@ -9,7 +9,6 @@ import {
 import { DayPlanPanel } from '@/features/tasks/presentation/day-plan-panel';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  CalendarDays,
   Check,
   ChevronRight,
   Clock,
@@ -27,7 +26,6 @@ import {
   AppText,
   Banner,
   Screen,
-  SproutCheck,
 } from '@/shared/ui';
 import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
 import { useAgenda } from '@/features/agenda/presentation/hooks/use-agenda';
@@ -41,6 +39,34 @@ import { useFocusTimer } from '../hooks/use-focus-timer';
 import { useTodayFocus } from '../hooks/use-today-focus';
 
 const s = colors.sprout;
+
+const DOT_GOLD = '#D9A441';
+const LINE_GOLD = '#E2CEA0';
+const DOT_TERRACOTTA = '#D96B48';
+const LINE_TERRACOTTA = '#E5AA94';
+const ACTIVE_TERRACOTTA = '#C25B3B';
+
+function getLocalZoneLabel(): string {
+  const offsetHours = -new Date().getTimezoneOffset() / 60;
+  if (offsetHours === 7) return 'WIB';
+  if (offsetHours === 8) return 'WITA';
+  if (offsetHours === 9) return 'WIT';
+  return '';
+}
+
+function parseHHMMToMinutes(timeStr: string): number {
+  const [h, m] = timeStr.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
+
+function formatDateToHHMM(iso: string): { label: string; minutes: number } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { label: '--:--', minutes: 0 };
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return { label: `${hh}:${mm}`, minutes: d.getHours() * 60 + d.getMinutes() };
+}
 
 export const TodayFocusScreen: React.FC = () => {
   const { fontScale } = useWindowDimensions();
@@ -62,6 +88,8 @@ export const TodayFocusScreen: React.FC = () => {
   const {
     events: rawEvents = [],
     weeklyOccurrences = [],
+    toggleEvent,
+    toggleWeeklyOccurrence,
   } = useAgenda();
 
   const events = rawEvents.filter((event) => !event.taskId);
@@ -88,29 +116,14 @@ export const TodayFocusScreen: React.FC = () => {
   const pending = activeItems.filter((item) => !item.isCompleted);
   const nextTask = pending[0]?.task;
 
-  const progressPercent =
-    focusItems.length > 0 ? Math.round((completedCount / focusItems.length) * 100) : 0;
-
-  // Ringkasan jadwal terdekat hari ini
   const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
-  const openEvents = events.filter((ev) => !ev.isCompleted);
-  const openRoutines = activeOccurrences.filter((occ) => !occ.isCompleted);
-  const totalOpenSchedule = openEvents.length + openRoutines.length;
-
-  const nextScheduleLabel = (() => {
-    if (openEvents.length > 0) {
-      const ev = openEvents[0];
-      const time = ev.isAllDay
-        ? 'Sepanjang hari'
-        : new Date(ev.startTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-      return `${time} · ${ev.title}`;
-    }
-    if (openRoutines.length > 0) {
-      const occ = openRoutines[0];
-      return `${occ.schedule.startTime} · ${occ.schedule.title}`;
-    }
-    return null;
-  })();
+  const totalCombinedCount = focusItems.length + events.length + activeOccurrences.length;
+  const completedCombinedCount =
+    completedCount +
+    events.filter((e) => e.isCompleted).length +
+    activeOccurrences.filter((o) => o.isCompleted).length;
+  const progressPercent =
+    totalCombinedCount > 0 ? Math.round((completedCombinedCount / totalCombinedCount) * 100) : 0;
 
   const picked = pending.find((item) => item.taskId === timer.activeTask?.id)?.task;
   const focusTask = timer.hasSession ? timer.activeTask : picked ?? nextTask;
@@ -157,7 +170,136 @@ export const TodayFocusScreen: React.FC = () => {
 
   const matchesFilter = (completed: boolean) =>
     planFilter === 'ALL' || (planFilter === 'DONE' ? completed : !completed);
-  const visibleTasks = focusItems.filter((item) => matchesFilter(item.isCompleted));
+
+  const tz = getLocalZoneLabel();
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  // Gabungkan Agenda, Jadwal Rutin, dan Tugas Hari Ini menjadi satu Timeline terpadu
+  type UnifiedTimelineEntry =
+    | {
+        kind: 'EVENT';
+        key: string;
+        sortOrder: number;
+        timeLabel: string;
+        title: string;
+        isOngoing: boolean;
+        isCompleted: boolean;
+        accent: 'gold' | 'terracotta';
+        onToggle: () => void;
+        onOpen: () => void;
+      }
+    | {
+        kind: 'ROUTINE';
+        key: string;
+        sortOrder: number;
+        timeLabel: string;
+        title: string;
+        isOngoing: boolean;
+        isCompleted: boolean;
+        accent: 'gold' | 'terracotta';
+        onToggle: () => void;
+        onOpen: () => void;
+      }
+    | {
+        kind: 'TASK';
+        key: string;
+        sortOrder: number;
+        timeLabel: string;
+        item: (typeof focusItems)[number];
+        isOngoing: boolean;
+        isCompleted: boolean;
+        isCancelled: boolean;
+        accent: 'gold' | 'terracotta';
+      };
+
+  const timelineEntries: UnifiedTimelineEntry[] = [];
+
+  for (const ev of events) {
+    if (!matchesFilter(ev.isCompleted)) continue;
+    if (ev.isAllDay) {
+      timelineEntries.push({
+        kind: 'EVENT',
+        key: `ev-${ev.id}`,
+        sortOrder: -10,
+        timeLabel: 'Harian',
+        title: ev.title,
+        isOngoing: false,
+        isCompleted: ev.isCompleted,
+        accent: 'gold',
+        onToggle: () => toggleEvent(ev.id, ev.isCompleted),
+        onOpen: () => router.push('/(tabs)/agenda'),
+      });
+    } else {
+      const start = formatDateToHHMM(ev.startTime);
+      const end = ev.endTime
+        ? formatDateToHHMM(ev.endTime)
+        : { label: '', minutes: start.minutes + 60 };
+      const effectiveEnd = end.minutes > start.minutes ? end.minutes : start.minutes + 60;
+      const isOngoing = !ev.isCompleted && nowMinutes >= start.minutes && nowMinutes < effectiveEnd;
+      timelineEntries.push({
+        kind: 'EVENT',
+        key: `ev-${ev.id}`,
+        sortOrder: start.minutes,
+        timeLabel: tz ? `${start.label} ${tz}` : start.label,
+        title: ev.title,
+        isOngoing,
+        isCompleted: ev.isCompleted,
+        accent: isOngoing || ev.eventType === 'MEETING' || ev.eventType === 'WORK' ? 'terracotta' : 'gold',
+        onToggle: () => toggleEvent(ev.id, ev.isCompleted),
+        onOpen: () => router.push('/(tabs)/agenda'),
+      });
+    }
+  }
+
+  for (const occ of activeOccurrences) {
+    if (!matchesFilter(occ.isCompleted)) continue;
+    const startMinutes = parseHHMMToMinutes(occ.schedule.startTime);
+    const endMinutes = parseHHMMToMinutes(occ.schedule.endTime);
+    const effectiveEnd = endMinutes > startMinutes ? endMinutes : startMinutes + 60;
+    const isOngoing = !occ.isCompleted && nowMinutes >= startMinutes && nowMinutes < effectiveEnd;
+    timelineEntries.push({
+      kind: 'ROUTINE',
+      key: `wk-${occ.schedule.id}`,
+      sortOrder: startMinutes,
+      timeLabel: tz ? `${occ.schedule.startTime} ${tz}` : occ.schedule.startTime,
+      title: occ.schedule.title,
+      isOngoing,
+      isCompleted: occ.isCompleted,
+      accent:
+        isOngoing || occ.schedule.scheduleType === 'WORK' || occ.schedule.scheduleType === 'COLLEGE'
+          ? 'terracotta'
+          : 'gold',
+      onToggle: () => toggleWeeklyOccurrence(occ.schedule.id, occ.isCompleted),
+      onOpen: () => router.push('/(tabs)/agenda'),
+    });
+  }
+
+  focusItems.forEach((item, index) => {
+    if (!matchesFilter(item.isCompleted)) return;
+    const isActive = timer.activeTask?.id === item.taskId;
+    const isCancelled = item.task.status === 'CANCELLED';
+    const isOngoing = !item.isCompleted && !isCancelled && isActive && timer.isRunning;
+    const durationLabel = !item.task.estimatedMinutes
+      ? 'Tugas'
+      : item.task.estimatedMinutes >= 60 && item.task.estimatedMinutes % 60 === 0
+        ? `${item.task.estimatedMinutes / 60} jam`
+        : `${item.task.estimatedMinutes} mnt`;
+
+    timelineEntries.push({
+      kind: 'TASK',
+      key: `task-${item.id}`,
+      sortOrder: 2000 + index,
+      timeLabel: durationLabel,
+      item,
+      isOngoing,
+      isCompleted: item.isCompleted,
+      isCancelled,
+      accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
+    });
+  });
+
+  timelineEntries.sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
     <Screen
@@ -348,279 +490,349 @@ export const TodayFocusScreen: React.FC = () => {
               />
             </View>
 
-            {/* Slim Upcoming Schedule Pill */}
-            {nextScheduleLabel && (
-              <Pressable
-                onPress={() => router.push('/(tabs)/agenda')}
-                accessibilityRole="button"
-                accessibilityLabel={`Jadwal terdekat hari ini: ${nextScheduleLabel}. Buka kalender.`}
-                style={({ pressed }) => [styles.schedulePill, pressed && styles.keyPressed]}
-              >
-                <View style={styles.scheduleIconWrap}>
-                  <CalendarDays size={14} color={c.peachInk} />
-                </View>
-                <AppText variant="labelMedium" color={c.ink} numberOfLines={1} style={{ flex: 1 }}>
-                  {nextScheduleLabel}
-                </AppText>
-                {totalOpenSchedule > 1 && (
-                  <View style={styles.scheduleCountPill}>
-                    <AppText variant="labelSmall" color={c.peachInk} tabularNums>
-                      +{totalOpenSchedule - 1}
-                    </AppText>
-                  </View>
-                )}
-                <ChevronRight size={15} color={c.muted} />
-              </Pressable>
-            )}
-
-            {/* Task Section Header + Progress */}
-            <View style={styles.sectionHeaderBlock}>
-              <View style={styles.sectionHeaderRow}>
+            {/* Rutinitas & Timeline — Unified Today Section */}
+            <View style={styles.timelineCard}>
+              <View style={styles.timelineHeaderRow}>
                 <AppText variant="titleLarge" accessibilityRole="header" style={styles.sectionHeading}>
-                  Tugas hari ini
+                  Rutinitas & Timeline
                 </AppText>
-                {focusItems.length > 0 && (
+                {totalCombinedCount > 0 && (
                   <View style={styles.progressBadge}>
                     <AppText variant="labelSmall" color={c.mintInk} tabularNums style={{ fontFamily: fontFamily.semibold }}>
-                      {completedCount}/{focusItems.length} tuntas
+                      {completedCombinedCount}/{totalCombinedCount}
                     </AppText>
                   </View>
                 )}
               </View>
-              {focusItems.length > 0 && (
+
+              {totalCombinedCount > 0 && (
                 <View style={styles.headerProgressTrack}>
-                  <View
-                    style={[
-                      styles.headerProgressFill,
-                      { width: `${progressPercent}%` },
-                    ]}
-                  />
+                  <View style={[styles.headerProgressFill, { width: `${progressPercent}%` }]} />
+                </View>
+              )}
+
+              {/* Recessed Segmented Filter Control */}
+              <View style={styles.segmentedTray}>
+                {(
+                  [
+                    ['ALL', 'Semua'],
+                    ['OPEN', 'Belum selesai'],
+                    ['DONE', 'Selesai'],
+                  ] as const
+                ).map(([value, label]) => {
+                  const selected = planFilter === value;
+                  return (
+                    <Pressable
+                      key={value}
+                      onPress={() => setPlanFilter(value)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={({ pressed }) => [
+                        styles.segmentItem,
+                        selected && styles.segmentItemActive,
+                        pressed && styles.keyPressed,
+                      ]}
+                    >
+                      <AppText
+                        variant="labelMedium"
+                        color={selected ? c.ink : c.muted}
+                        style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                        numberOfLines={1}
+                      >
+                        {label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {timelineEntries.length === 0 ? (
+                <View style={styles.emptyPlan}>
+                  <View style={styles.emptyIcon}>
+                    <Check size={22} color={c.mintInk} />
+                  </View>
+                  <AppText variant="titleMedium" color={c.ink}>
+                    {totalCombinedCount === 0
+                      ? 'Hari ini masih terbuka'
+                      : planFilter === 'DONE'
+                        ? 'Belum ada yang selesai'
+                        : 'Semua rencana hari ini tuntas'}
+                  </AppText>
+                  <AppText variant="bodySmall" color={c.muted} align="center">
+                    {totalCombinedCount === 0
+                      ? 'Pilih tugas yang sudah ada atau buat jadwal baru untuk mengisi timeline hari ini.'
+                      : planFilter === 'DONE'
+                        ? 'Aktivitas yang kamu centang akan terkumpul di sini.'
+                        : 'Waktunya istirahat sejenak atau tambah rencana baru.'}
+                  </AppText>
+                  {totalCombinedCount === 0 && (
+                    <View style={styles.emptyActionsRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setIsAddModalVisible(true)}
+                        style={({ pressed }) => [styles.emptyAction, pressed && styles.keyPressed]}
+                      >
+                        <ListChecks size={16} color={c.card} />
+                        <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+                          Pilih tugas
+                        </AppText>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => router.push('/today/new')}
+                        style={({ pressed }) => [styles.emptyActionSecondary, pressed && styles.keyPressed]}
+                      >
+                        <Plus size={16} color={c.ink} />
+                        <AppText variant="labelLarge" color={c.ink}>
+                          Buat baru
+                        </AppText>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              ) : (
+                <View style={styles.timelineList}>
+                  {timelineEntries.map((entry, idx) => {
+                    const isLast = idx === timelineEntries.length - 1;
+                    const dotColor = entry.isCompleted
+                      ? c.mintInk
+                      : entry.isOngoing
+                        ? ACTIVE_TERRACOTTA
+                        : entry.accent === 'terracotta'
+                          ? DOT_TERRACOTTA
+                          : DOT_GOLD;
+                    const lineColor = entry.accent === 'terracotta' ? LINE_TERRACOTTA : LINE_GOLD;
+
+                    if (entry.kind !== 'TASK') {
+                      return (
+                        <View key={entry.key} style={styles.tlRow}>
+                          <View style={styles.tlTimeCol}>
+                            <AppText
+                              variant="labelSmall"
+                              tabularNums
+                              color={entry.isOngoing ? c.ink : c.muted}
+                              style={[styles.tlTimeText, entry.isOngoing && styles.tlTimeOngoing]}
+                              numberOfLines={1}
+                            >
+                              {entry.timeLabel}
+                            </AppText>
+                          </View>
+
+                          <View style={styles.tlRailCol}>
+                            <Pressable
+                              onPress={entry.onToggle}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: entry.isCompleted }}
+                              aria-checked={entry.isCompleted}
+                              accessibilityLabel={`${entry.isCompleted ? 'Buka kembali' : 'Selesaikan'} ${entry.title}`}
+                              hitSlop={8}
+                              style={styles.tlDotHit}
+                            >
+                              {entry.isCompleted ? (
+                                <View style={styles.tlDotDone}>
+                                  <Check size={9} color={c.mintInk} strokeWidth={3} />
+                                </View>
+                              ) : (
+                                <View
+                                  style={[
+                                    styles.tlDot,
+                                    { backgroundColor: dotColor },
+                                    entry.isOngoing && styles.tlDotOngoing,
+                                  ]}
+                                />
+                              )}
+                            </Pressable>
+                            {!isLast && <View style={[styles.tlConnector, { backgroundColor: lineColor }]} />}
+                          </View>
+
+                          <View style={[styles.tlContentCol, !isLast && styles.tlContentSpacing]}>
+                            {entry.isOngoing ? (
+                              <Pressable
+                                onPress={entry.onOpen}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${entry.title}, sedang berjalan`}
+                                style={({ pressed }) => [styles.ongoingPill, pressed && styles.keyPressed]}
+                              >
+                                <AppText variant="titleSmall" style={styles.ongoingTitle} numberOfLines={2}>
+                                  {entry.title}
+                                </AppText>
+                                <AppText variant="bodySmall" style={styles.ongoingSub}>
+                                  Sedang Berjalan
+                                </AppText>
+                              </Pressable>
+                            ) : (
+                              <Pressable
+                                onPress={entry.onOpen}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Buka jadwal ${entry.title}`}
+                                style={({ pressed }) => [styles.tlItemPress, pressed && styles.keyPressed]}
+                              >
+                                <AppText
+                                  style={[styles.tlTitle, entry.isCompleted && styles.tlTitleDone]}
+                                  numberOfLines={largeText ? undefined : 2}
+                                >
+                                  {entry.title}
+                                </AppText>
+                              </Pressable>
+                            )}
+                          </View>
+                        </View>
+                      );
+                    }
+
+                    // Task Entry rendered in the exact Rutinitas & Timeline style
+                    const { item, isCompleted, isCancelled, isOngoing } = entry;
+                    const isActive = timer.activeTask?.id === item.taskId;
+                    const isFromManagedTask =
+                      !item.task.targetId && item.task.id.startsWith('mtask-');
+
+                    const originKicker = item.task.targetId
+                      ? item.task.targetTitle
+                        ? `Target, ${item.task.targetTitle}`
+                        : 'Dari Target'
+                      : isFromManagedTask
+                        ? 'Tugas terjadwal'
+                        : item.task.quickCategory || 'Tugas hari ini';
+
+                    const handleRowPress = () => {
+                      if (item.task.targetId) {
+                        router.push({
+                          pathname: '/targets/[id]',
+                          params: { id: item.task.targetId },
+                        });
+                      } else if (isFromManagedTask) {
+                        router.push('/task-manager' as any);
+                      } else if (!isCompleted && !isCancelled) {
+                        if (!timer.hasSession) timer.setActiveTask(item.task);
+                        setIsTimerExpanded(true);
+                      }
+                    };
+
+                    return (
+                      <View key={entry.key} style={styles.tlRow}>
+                        <View style={styles.tlTimeCol}>
+                          <AppText
+                            variant="labelSmall"
+                            tabularNums
+                            color={isOngoing ? c.ink : c.muted}
+                            style={[styles.tlTimeText, isOngoing && styles.tlTimeOngoing]}
+                            numberOfLines={1}
+                          >
+                            {entry.timeLabel}
+                          </AppText>
+                        </View>
+
+                        <View style={styles.tlRailCol}>
+                          <Pressable
+                            onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isCompleted }}
+                            aria-checked={isCompleted}
+                            accessibilityLabel={
+                              (isCompleted || isCancelled ? 'Buka kembali ' : 'Selesaikan ') +
+                              item.task.title
+                            }
+                            hitSlop={8}
+                            style={styles.tlDotHit}
+                          >
+                            {isCompleted ? (
+                              <View style={styles.tlDotDone}>
+                                <Check size={9} color={c.mintInk} strokeWidth={3} />
+                              </View>
+                            ) : (
+                              <View
+                                style={[
+                                  styles.tlDot,
+                                  { backgroundColor: isCancelled ? c.line : dotColor },
+                                  isOngoing && styles.tlDotOngoing,
+                                ]}
+                              />
+                            )}
+                          </Pressable>
+                          {!isLast && <View style={[styles.tlConnector, { backgroundColor: lineColor }]} />}
+                        </View>
+
+                        <View style={[styles.tlContentCol, !isLast && styles.tlContentSpacing]}>
+                          <View style={styles.tlTaskBodyRow}>
+                            <Pressable
+                              onPress={handleRowPress}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Buka ${originKicker}: ${item.task.title}`}
+                              style={({ pressed }) => [
+                                isOngoing ? styles.ongoingPill : styles.tlItemPress,
+                                { flex: 1 },
+                                pressed && styles.keyPressed,
+                              ]}
+                            >
+                              <AppText
+                                style={[
+                                  isOngoing ? styles.ongoingTitle : styles.tlTitle,
+                                  !isOngoing && isCompleted && styles.tlTitleDone,
+                                  !isOngoing && isCancelled && styles.tlTitleDone,
+                                ]}
+                                numberOfLines={largeText ? undefined : 2}
+                              >
+                                {item.task.title}
+                              </AppText>
+                              {isOngoing ? (
+                                <AppText variant="bodySmall" style={styles.ongoingSub}>
+                                  Sedang Berjalan
+                                </AppText>
+                              ) : isCancelled ? (
+                                <AppText variant="bodySmall" color={c.muted} style={styles.tlSub}>
+                                  Dibatalkan
+                                </AppText>
+                              ) : null}
+                            </Pressable>
+
+                            {!isCompleted && !isCancelled && (
+                              <View style={styles.tlTaskActions}>
+                                {isActive && timer.isRunning ? (
+                                  <Pressable
+                                    onPress={timer.pauseTimer}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={'Jeda fokus ' + item.task.title}
+                                    hitSlop={6}
+                                    style={[styles.tlMiniBtn, styles.tlMiniBtnActive]}
+                                  >
+                                    <Pause size={12} color={c.ink} strokeWidth={2.5} />
+                                  </Pressable>
+                                ) : (
+                                  <Pressable
+                                    onPress={() => {
+                                      if (!timer.hasSession) timer.setActiveTask(item.task);
+                                      setIsTimerExpanded(true);
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={'Mulai fokus ' + item.task.title}
+                                    hitSlop={6}
+                                    style={({ pressed }) => [styles.tlMiniBtn, pressed && styles.keyPressed]}
+                                  >
+                                    <Play size={11} color={c.ink} fill={c.ink} />
+                                  </Pressable>
+                                )}
+                                <Pressable
+                                  onPress={() => removeFromToday(item.id)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={'Hapus ' + item.task.title}
+                                  hitSlop={6}
+                                  style={({ pressed }) => [styles.tlDismissBtn, pressed && styles.keyPressed]}
+                                >
+                                  <X size={13} color={s.inkSubtle} />
+                                </Pressable>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })}
                 </View>
               )}
             </View>
 
-            {/* Recessed Segmented Filter Control */}
-            <View style={styles.segmentedTray}>
-              {(
-                [
-                  ['ALL', 'Semua'],
-                  ['OPEN', 'Belum selesai'],
-                  ['DONE', 'Selesai'],
-                ] as const
-              ).map(([value, label]) => {
-                const selected = planFilter === value;
-                return (
-                  <Pressable
-                    key={value}
-                    onPress={() => setPlanFilter(value)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={({ pressed }) => [
-                      styles.segmentItem,
-                      selected && styles.segmentItemActive,
-                      pressed && styles.keyPressed,
-                    ]}
-                  >
-                    <AppText
-                      variant="labelMedium"
-                      color={selected ? c.ink : c.muted}
-                      style={selected ? { fontFamily: fontFamily.semibold } : undefined}
-                      numberOfLines={1}
-                    >
-                      {label}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Task List / Empty State */}
-            {visibleTasks.length === 0 ? (
-              <View style={styles.emptyPlan}>
-                <View style={styles.emptyIcon}>
-                  <Check size={22} color={c.mintInk} />
-                </View>
-                <AppText variant="titleMedium" color={c.ink}>
-                  {focusItems.length === 0
-                    ? 'Hari ini masih terbuka'
-                    : planFilter === 'DONE'
-                      ? 'Belum ada yang selesai'
-                      : 'Semua tugas hari ini tuntas'}
-                </AppText>
-                <AppText variant="bodySmall" color={c.muted} align="center">
-                  {focusItems.length === 0
-                    ? 'Pilih tugas yang sudah ada atau catat satu hal yang ingin kamu selesaikan hari ini.'
-                    : planFilter === 'DONE'
-                      ? 'Tugas yang kamu centang akan terkumpul di sini.'
-                      : 'Waktunya istirahat sejenak atau tambah rencana baru.'}
-                </AppText>
-                {focusItems.length === 0 && (
-                  <View style={styles.emptyActionsRow}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setIsAddModalVisible(true)}
-                      style={({ pressed }) => [styles.emptyAction, pressed && styles.keyPressed]}
-                    >
-                      <ListChecks size={16} color={c.card} />
-                      <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
-                        Pilih tugas
-                      </AppText>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => router.push('/today/new')}
-                      style={({ pressed }) => [styles.emptyActionSecondary, pressed && styles.keyPressed]}
-                    >
-                      <Plus size={16} color={c.ink} />
-                      <AppText variant="labelLarge" color={c.ink}>
-                        Buat baru
-                      </AppText>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            ) : (
-              <View style={styles.planList}>
-                {visibleTasks.map((item) => {
-                  const isCompleted = item.isCompleted;
-                  const isCancelled = item.task.status === 'CANCELLED';
-                  const isActive = timer.activeTask?.id === item.taskId;
-
-                  const durationLabel = !item.task.estimatedMinutes
-                    ? ''
-                    : item.task.estimatedMinutes >= 60 && item.task.estimatedMinutes % 60 === 0
-                      ? `${item.task.estimatedMinutes / 60} jam`
-                      : `${item.task.estimatedMinutes} mnt`;
-
-                  let detail = durationLabel;
-                  if (isCancelled) detail = 'Dibatalkan';
-                  else if (isCompleted) detail = 'Selesai dikerjakan';
-                  else if (isActive && timer.isRunning) detail = 'Fokus berjalan';
-
-                  const isFromManagedTask =
-                    !item.task.targetId && item.task.id.startsWith('mtask-');
-                  const dotColor = item.task.targetId
-                    ? c.goldInk
-                    : isFromManagedTask
-                      ? c.skyInk
-                      : c.lilacInk;
-
-                  const originKicker = item.task.targetId
-                    ? item.task.targetTitle
-                      ? `Target, ${item.task.targetTitle}`
-                      : 'Dari Target'
-                    : isFromManagedTask
-                      ? 'Tugas terjadwal'
-                      : item.task.quickCategory || 'Tugas hari ini';
-
-                  const handleRowPress = () => {
-                    if (item.task.targetId) {
-                      router.push({
-                        pathname: '/targets/[id]',
-                        params: { id: item.task.targetId },
-                      });
-                    } else if (isFromManagedTask) {
-                      router.push('/task-manager' as any);
-                    } else if (!isCompleted && !isCancelled) {
-                      if (!timer.hasSession) timer.setActiveTask(item.task);
-                      setIsTimerExpanded(true);
-                    }
-                  };
-
-                  return (
-                    <View
-                      key={item.id}
-                      style={[
-                        styles.taskCard,
-                        isActive && timer.isRunning && styles.taskCardRunning,
-                        (isCompleted || isCancelled) && styles.completedCard,
-                      ]}
-                    >
-                      <View style={styles.checkWrap}>
-                        <SproutCheck
-                          checked={isCompleted}
-                          onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
-                          accessibilityLabel={
-                            (isCompleted || isCancelled ? 'Buka kembali ' : 'Selesaikan ') +
-                            item.task.title
-                          }
-                          size={22}
-                        />
-                      </View>
-
-                      <Pressable
-                        onPress={handleRowPress}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Buka ${originKicker}: ${item.task.title}`}
-                        style={({ pressed }) => [styles.taskCopy, pressed && styles.keyPressed]}
-                      >
-                        <AppText
-                          style={[
-                            styles.taskTitle,
-                            isCompleted && styles.taskTitleDone,
-                            isCancelled && styles.taskTitleCancelled,
-                          ]}
-                          numberOfLines={largeText ? undefined : 2}
-                        >
-                          {item.task.title}
-                        </AppText>
-                        <View style={styles.metaRow}>
-                          <View style={[styles.originDot, { backgroundColor: dotColor }]} />
-                          <AppText
-                            variant="bodySmall"
-                            color={c.muted}
-                            style={styles.metaCaption}
-                            numberOfLines={1}
-                          >
-                            {detail ? `${originKicker} · ${detail}` : originKicker}
-                          </AppText>
-                        </View>
-                      </Pressable>
-
-                      <View style={styles.taskActions}>
-                        {isCompleted || isCancelled ? null : isActive && timer.isRunning ? (
-                          <Pressable
-                            onPress={timer.pauseTimer}
-                            accessibilityRole="button"
-                            accessibilityLabel={'Jeda fokus ' + item.task.title}
-                            hitSlop={4}
-                            style={[styles.iconActionBtn, styles.iconActionBtnActive]}
-                          >
-                            <Pause size={15} color={c.ink} strokeWidth={2.5} />
-                          </Pressable>
-                        ) : (
-                          <Pressable
-                            onPress={() => {
-                              if (!timer.hasSession) timer.setActiveTask(item.task);
-                              setIsTimerExpanded(true);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={'Mulai fokus ' + item.task.title}
-                            hitSlop={4}
-                            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.keyPressed]}
-                          >
-                            <Play size={14} color={c.ink} fill={c.ink} strokeWidth={2} />
-                          </Pressable>
-                        )}
-
-                        <Pressable
-                          onPress={() => removeFromToday(item.id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={'Hapus ' + item.task.title}
-                          hitSlop={4}
-                          style={({ pressed }) => [styles.dismissBtn, pressed && styles.keyPressed]}
-                        >
-                          <X size={15} color={s.inkSubtle} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
             {/* Quiet Review Footer */}
-            {(focusItems.length > 0 || completedMinutes > 0) && (
+            {(totalCombinedCount > 0 || completedMinutes > 0) && (
               <Pressable
                 onPress={() => router.push('/review')}
                 accessibilityRole="button"
@@ -775,40 +987,21 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
 
-  // Slim Schedule Pill
-  schedulePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
+  // Unified Rutinitas & Timeline Card
+  timelineCard: {
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    minHeight: 44,
+    borderRadius: 24,
+    padding: 16,
+    gap: space[3],
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  scheduleIconWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    backgroundColor: c.peach,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scheduleCountPill: {
-    backgroundColor: c.peach,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-
-  // Task Section Header
-  sectionHeaderBlock: {
-    gap: space[2],
-    marginTop: space[1],
-  },
-  sectionHeaderRow: {
+  timelineHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -846,8 +1039,8 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     flex: 1,
-    minHeight: 36,
-    borderRadius: 11,
+    minHeight: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[2],
@@ -863,11 +1056,8 @@ const styles = StyleSheet.create({
 
   // Empty State
   emptyPlan: {
-    padding: space[5],
-    borderRadius: 22,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
+    paddingVertical: space[4],
+    paddingHorizontal: space[2],
     alignItems: 'center',
     gap: space[2],
   },
@@ -907,102 +1097,140 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[4],
   },
 
-  // Unified Crisp Task Cards
-  planList: { gap: space[2] },
-  taskCard: {
+  // Vertical Timeline Rows (matching reference)
+  timelineList: {
+    paddingTop: space[1],
+  },
+  tlRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  tlTimeCol: {
+    width: 66,
+    paddingTop: 5,
+    paddingRight: 6,
+  },
+  tlTimeText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  tlTimeOngoing: {
+    fontFamily: fontFamily.semibold,
+  },
+  tlRailCol: {
+    width: 22,
     alignItems: 'center',
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    gap: space[2],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
   },
-  taskCardRunning: {
-    borderColor: c.gold,
-    backgroundColor: '#FFFDF7',
-  },
-  completedCard: {
-    backgroundColor: c.completed,
-    borderColor: 'transparent',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  checkWrap: {
-    width: 36,
-    height: 44,
+  tlDotHit: {
+    height: 26,
+    width: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  taskCopy: {
+  tlDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  tlDotOngoing: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+  },
+  tlDotDone: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: c.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tlConnector: {
+    width: 2,
+    flex: 1,
+    minHeight: 20,
+    borderRadius: 1,
+    marginVertical: 2,
+  },
+  tlContentCol: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
-    justifyContent: 'center',
-    gap: 3,
+    paddingLeft: 8,
   },
-  taskTitle: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: c.ink,
+  tlContentSpacing: {
+    paddingBottom: 14,
   },
-  taskTitleDone: {
-    textDecorationLine: 'line-through',
-    color: c.muted,
-  },
-  taskTitleCancelled: {
-    textDecorationLine: 'line-through',
-    color: c.muted,
-  },
-  metaRow: {
+  tlTaskBodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  originDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    flexShrink: 0,
+  tlItemPress: {
+    minHeight: 26,
+    justifyContent: 'center',
+    paddingVertical: 2,
   },
-  metaCaption: {
+  tlTitle: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    lineHeight: 20,
+    color: c.ink,
+  },
+  tlTitleDone: {
+    textDecorationLine: 'line-through',
+    color: c.muted,
+  },
+  tlSub: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  ongoingPill: {
+    backgroundColor: ACTIVE_TERRACOTTA,
+    borderRadius: radius.lg,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 2,
+    shadowColor: ACTIVE_TERRACOTTA,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  ongoingTitle: {
+    color: '#FFFBF3',
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  ongoingSub: {
+    color: 'rgba(255, 251, 243, 0.85)',
     fontSize: 12,
     lineHeight: 16,
-    flexShrink: 1,
   },
-  taskActions: {
+  tlTaskActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  iconActionBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  tlMiniBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconActionBtnActive: {
+  tlMiniBtnActive: {
     backgroundColor: c.gold,
     borderColor: c.gold,
   },
-  dismissBtn: {
-    width: 32,
-    height: 36,
+  tlDismissBtn: {
+    width: 24,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.pill,
   },
   reviewFooterBtn: {
     minHeight: touchTarget.min,
