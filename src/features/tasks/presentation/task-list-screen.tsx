@@ -1,12 +1,8 @@
-import { isTaskOverdue } from '../domain/deadline';
-import React, { useCallback, useState, useRef } from 'react';
-import {
-  View,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-} from 'react-native';
+import { AppText, Banner, Screen, SproutCheck } from '@/shared/ui';
+import { formatIndonesianDateShort } from '@/shared/ui/date-time-picker-sheet';
+import { formatLocalDate } from '@/shared/utils/local-date';
+import { todayColors as c } from '@/theme/today';
+import { fontFamily, radius, space } from '@/theme/tokens';
 import { router, useFocusEffect } from 'expo-router';
 import {
   ArrowUp,
@@ -22,12 +18,16 @@ import {
   Sun,
   X,
 } from 'lucide-react-native';
-import { Screen, AppText, Banner, SproutCheck } from '@/shared/ui';
-import { formatIndonesianDateShort } from '@/shared/ui/date-time-picker-sheet';
-import { todayColors as c } from '@/theme/today';
-import { fontFamily, radius, space } from '@/theme/tokens';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { taskService, type UnifiedTask } from '../data/task.service';
-import { formatLocalDate } from '@/shared/utils/local-date';
+import { isTaskOverdue } from '../domain/deadline';
 
 type TaskFilterKey = 'INBOX' | 'SCHEDULED' | 'ALL' | 'DONE' | 'SOMEDAY' | 'WAITING' | 'CANCELLED';
 
