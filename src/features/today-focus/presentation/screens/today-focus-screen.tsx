@@ -1084,7 +1084,12 @@ export const TodayFocusScreen: React.FC = () => {
                                   </Pressable>
                                 )}
                                 <Pressable
-                                  onPress={() => removeFromToday(item.id)}
+                                  onPress={() =>
+                                    void (async () => {
+                                      await removeFromToday(item.id);
+                                      await (refreshAgenda ? refreshAgenda() : Promise.resolve());
+                                    })()
+                                  }
                                   accessibilityRole="button"
                                   accessibilityLabel={'Hapus ' + item.task.title}
                                   hitSlop={6}

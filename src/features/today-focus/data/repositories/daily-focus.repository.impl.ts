@@ -9,10 +9,12 @@ import {
   targets,
   stages,
   focusSessions,
+  agendaEvents,
   userSettings,
   type Task,
   type FocusSession,
 } from '@/db/schema';
+import { occursOnDate } from '@/features/agenda/domain/agenda-time';
 import type {
   DailyFocusItemEntity,
   TaskEntity,
@@ -164,6 +166,12 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
       if (!item) return;
       managedTaskRepository.setDailyFocusExcluded(tx, item.taskId, item.date, true);
       tx.delete(dailyFocusItems).where(eq(dailyFocusItems.id, id)).run();
+      const blocks = tx.select().from(agendaEvents).where(eq(agendaEvents.taskId, item.taskId)).all();
+      for (const block of blocks) {
+        if (occursOnDate({ isAllDay: Boolean(block.isAllDay), startTime: block.startTime, endTime: block.endTime }, item.date)) {
+          tx.delete(agendaEvents).where(eq(agendaEvents.id, block.id)).run();
+        }
+      }
     });
   }
 

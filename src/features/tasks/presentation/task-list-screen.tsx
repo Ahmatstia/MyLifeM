@@ -30,7 +30,7 @@ import {
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { isTaskOverdue } from '../domain/deadline';
 
-type TaskFilterKey = 'INBOX' | 'SCHEDULED' | 'ALL' | 'DONE' | 'SOMEDAY' | 'WAITING' | 'CANCELLED';
+type TaskFilterKey = 'INBOX' | 'SCHEDULED' | 'ALL' | 'DONE' | 'SOMEDAY' | 'CANCELLED';
 
 const PRIORITY_DOT: Record<string, string> = {
   LOW: c.mintInk,
@@ -85,7 +85,8 @@ export function TaskListScreen() {
   const today = formatLocalDate();
 
   const isActive = (t: UnifiedTask) => ['TODO', 'IN_PROGRESS'].includes(t.status);
-  const isNotParked = (t: UnifiedTask) => !['SOMEDAY', 'WAITING'].includes(t.planningState);
+  const isParked = (t: UnifiedTask) => ['SOMEDAY', 'WAITING'].includes(t.planningState);
+  const isNotParked = (t: UnifiedTask) => !isParked(t);
   const isScheduled = (t: UnifiedTask) => Boolean(t.dueDate || t.profile?.executionDate);
 
   const counts = {
@@ -93,8 +94,7 @@ export function TaskListScreen() {
     SCHEDULED: items.filter((t) => isActive(t) && isNotParked(t) && isScheduled(t)).length,
     ALL: items.filter((t) => isActive(t) && isNotParked(t)).length,
     DONE: items.filter((t) => t.status === 'COMPLETED').length,
-    SOMEDAY: items.filter((t) => isActive(t) && t.planningState === 'SOMEDAY').length,
-    WAITING: items.filter((t) => isActive(t) && t.planningState === 'WAITING').length,
+    SOMEDAY: items.filter((t) => isActive(t) && isParked(t)).length,
     CANCELLED: items.filter((t) => t.status === 'CANCELLED').length,
   };
 
@@ -109,7 +109,9 @@ export function TaskListScreen() {
             ? item.status === 'CANCELLED'
             : filter === 'SCHEDULED'
               ? active && isNotParked(item) && isScheduled(item)
-              : active && item.planningState === filter;
+              : filter === 'SOMEDAY'
+                ? active && isParked(item)
+                : active && item.planningState === filter;
     return matches && item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase());
   });
 
@@ -138,7 +140,6 @@ export function TaskListScreen() {
 
   const secondaryBuckets: { key: TaskFilterKey; label: string; count: number }[] = [
     { key: 'SOMEDAY', label: 'Nanti', count: counts.SOMEDAY },
-    { key: 'WAITING', label: 'Menunggu', count: counts.WAITING },
     { key: 'CANCELLED', label: 'Dibatalkan', count: counts.CANCELLED },
   ];
 
@@ -448,7 +449,7 @@ export function TaskListScreen() {
                   </View>
                 </Pressable>
 
-                {active && (filter === 'SOMEDAY' || filter === 'WAITING') ? (
+                {active && filter === 'SOMEDAY' ? (
                   <Pressable
                     disabled={busy}
                     onPress={() => void act(() => taskService.park(item.id, 'READY'))}

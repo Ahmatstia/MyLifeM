@@ -17,6 +17,7 @@ import { normalizeTaskStatus, type TaskStatus } from '@/shared/domain/task-statu
 import { writeTaskStatus } from '@/shared/data/task-status';
 import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
 import { formatLocalDate, isDateOnly, isTimeOnly, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
+import { occursOnDate } from '@/features/agenda/domain/agenda-time';
 import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
 import {
   clearRingingAlarmIfMatches,
@@ -387,10 +388,21 @@ export const taskService = {
 
   async removeFromDay(id: string, day = formatLocalDate()) {
     date(day);
+    let removedBlocks = false;
     db.transaction((tx) => {
       action(tx, id, 'REMOVE', day);
       tx.delete(dailyFocusItems).where(and(eq(dailyFocusItems.taskId, id), eq(dailyFocusItems.date, day))).run();
+      const blocks = tx.select().from(agendaEvents).where(eq(agendaEvents.taskId, id)).all();
+      for (const block of blocks) {
+        if (occursOnDate({ isAllDay: Boolean(block.isAllDay), startTime: block.startTime, endTime: block.endTime }, day)) {
+          tx.delete(agendaEvents).where(eq(agendaEvents.id, block.id)).run();
+          removedBlocks = true;
+        }
+      }
     });
+    if (removedBlocks) {
+      await syncCalendarReminders();
+    }
   },
 
   async setStatus(id: string, status: TaskStatus) {

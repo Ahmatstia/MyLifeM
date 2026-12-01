@@ -360,6 +360,14 @@ async function main() {
       assert.equal(deduped.length, 1, 'Session reminder at exact same minute as Main Alarm must be deduplicated');
       assert.equal(deduped[0].reminderMinutes, 10);
       assert.equal((await taskService.blocks(id)).length, 3, 'Work session record in DB stays intact');
+
+      // Removing task from a day clears work sessions on that day only, preserving other days and Main Alarm
+      await taskService.select(id, '2099-09-01');
+      await taskService.removeFromDay(id, '2099-09-01');
+      const remainingBlocks = await taskService.blocks(id);
+      assert.equal(remainingBlocks.length, 1, 'Only blocks on the removed day are cleared');
+      assert.equal(remainingBlocks[0].startTime.slice(0, 10), '2099-09-02');
+      assert.equal((await taskService.list()).find((t) => t.id === id).profile.alertMode, 'ALARM');
     } finally {
       env.close();
     }

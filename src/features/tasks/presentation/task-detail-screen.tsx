@@ -11,6 +11,9 @@ import {
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
   AlertTriangle,
+  Archive,
+  ArrowRight,
+  Ban,
   BellOff,
   BellRing,
   CalendarDays,
@@ -18,6 +21,7 @@ import {
   ChevronRight,
   Clock,
   Flag,
+  MoreHorizontal,
   Pencil,
   Play,
   Plus,
@@ -79,6 +83,7 @@ export function TaskDetailScreen() {
   const [error, setError] = useState('');
 
   const today = formatLocalDate();
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [blockId, setBlockId] = useState<string>();
   const [day, setDay] = useState(today);
@@ -143,6 +148,9 @@ export function TaskDetailScreen() {
     ? isTaskOverdue(task.dueDate, task.profile?.deadlineTime, task.status)
     : false;
   const isActiveStatus = task ? ['TODO', 'IN_PROGRESS'].includes(task.status) : false;
+  const isParked = Boolean(
+    task && (task.profile?.planningState === 'SOMEDAY' || task.profile?.planningState === 'WAITING')
+  );
   const isSelectedToday = task ? task.selectedDates.includes(today) : false;
   const completedSteps = steps.filter((s) => Boolean(s.isCompleted)).length;
   const stepsProgress = steps.length > 0 ? Math.round((completedSteps / steps.length) * 100) : 0;
@@ -165,9 +173,11 @@ export function TaskDetailScreen() {
       ? { label: 'Selesai', bg: c.mint, text: c.mintInk }
       : task.status === 'CANCELLED'
         ? { label: 'Dibatalkan', bg: c.completed, text: c.muted }
-        : overdue
-          ? { label: 'Terlewat', bg: c.peach, text: '#C25B3B' }
-          : { label: 'Aktif', bg: c.sky, text: c.skyInk };
+        : isParked
+          ? { label: 'Nanti', bg: c.paper, text: c.muted }
+          : overdue
+            ? { label: 'Terlewat', bg: c.peach, text: '#C25B3B' }
+            : { label: 'Aktif', bg: c.sky, text: c.skyInk };
 
   const priorityMeta = PRIORITY_META[task?.priority ?? 'MEDIUM'] ?? PRIORITY_META.MEDIUM;
 
@@ -255,6 +265,183 @@ export function TaskDetailScreen() {
       style={styles.screenBg}
       overlay={
         <>
+          <AppBottomSheet
+            visible={actionsMenuOpen}
+            onClose={() => {
+              if (!busy) setActionsMenuOpen(false);
+            }}
+            title="Aksi tugas"
+            subtitle={task?.title}
+          >
+            <View style={styles.menuList}>
+              <Pressable
+                disabled={busy}
+                onPress={() => {
+                  setActionsMenuOpen(false);
+                  router.push({ pathname: '/tasks/new', params: { id } });
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: c.paper }]}>
+                  <Pencil size={16} color={c.ink} />
+                </View>
+                <View style={styles.menuCopy}>
+                  <AppText variant="titleSmall" color={c.ink} style={styles.menuTitle}>
+                    Ubah rincian tugas
+                  </AppText>
+                  <AppText variant="bodySmall" color={c.muted}>
+                    Edit judul, tenggat, alarm, atau prioritas
+                  </AppText>
+                </View>
+              </Pressable>
+
+              {isActiveStatus && (
+                <>
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => {
+                      setActionsMenuOpen(false);
+                      void act(() =>
+                        isSelectedToday ? taskService.removeFromDay(id) : taskService.select(id)
+                      );
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: c.goldSoft }]}>
+                      <Sun size={16} color={c.goldInk} />
+                    </View>
+                    <View style={styles.menuCopy}>
+                      <AppText variant="titleSmall" color={c.ink} style={styles.menuTitle}>
+                        {isSelectedToday ? 'Keluarkan dari Hari Ini' : 'Tambahkan ke Hari Ini'}
+                      </AppText>
+                      <AppText variant="bodySmall" color={c.muted}>
+                        {isSelectedToday
+                          ? 'Hapus dari daftar fokus hari ini'
+                          : 'Masukkan ke daftar fokus hari ini'}
+                      </AppText>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => {
+                      setActionsMenuOpen(false);
+                      void act(() => taskService.moveDay(id, today, shiftDate(today, 1)));
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: c.sky }]}>
+                      <ArrowRight size={16} color={c.skyInk} />
+                    </View>
+                    <View style={styles.menuCopy}>
+                      <AppText variant="titleSmall" color={c.ink} style={styles.menuTitle}>
+                        Pindahkan ke besok
+                      </AppText>
+                      <AppText variant="bodySmall" color={c.muted}>
+                        Geser fokus pengerjaan dari hari ini ke besok
+                      </AppText>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => {
+                      setActionsMenuOpen(false);
+                      void act(() => taskService.park(id, isParked ? 'READY' : 'SOMEDAY'));
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View
+                      style={[
+                        styles.menuIconBox,
+                        { backgroundColor: isParked ? c.mint : c.paper },
+                      ]}
+                    >
+                      {isParked ? (
+                        <Check size={16} color={c.mintInk} />
+                      ) : (
+                        <Archive size={16} color={c.muted} />
+                      )}
+                    </View>
+                    <View style={styles.menuCopy}>
+                      <AppText variant="titleSmall" color={c.ink} style={styles.menuTitle}>
+                        {isParked ? 'Aktifkan kembali' : 'Simpan untuk nanti'}
+                      </AppText>
+                      <AppText variant="bodySmall" color={c.muted}>
+                        {isParked
+                          ? 'Kembalikan ke daftar tugas aktif'
+                          : 'Parkir sementara tanpa menghapus tugas'}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                </>
+              )}
+
+              <View style={styles.menuDivider} />
+
+              {task && task.status !== 'CANCELLED' && (
+                <Pressable
+                  disabled={busy}
+                  onPress={() => {
+                    setActionsMenuOpen(false);
+                    Alert.alert(
+                      'Batalkan tugas?',
+                      'Alarm dan pengingat akan dihentikan, riwayat pekerjaan tetap tersimpan.',
+                      [
+                        { text: 'Kembali', style: 'cancel' },
+                        {
+                          text: 'Batalkan tugas',
+                          style: 'destructive',
+                          onPress: () => void act(() => taskService.setStatus(id, 'CANCELLED')),
+                        },
+                      ]
+                    );
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                >
+                  <View style={[styles.menuIconBox, { backgroundColor: c.paper }]}>
+                    <Ban size={16} color={c.muted} />
+                  </View>
+                  <View style={styles.menuCopy}>
+                    <AppText variant="titleSmall" color={c.ink} style={styles.menuTitle}>
+                      Batalkan tugas
+                    </AppText>
+                    <AppText variant="bodySmall" color={c.muted}>
+                      Tandai dibatalkan dengan riwayat tetap aman
+                    </AppText>
+                  </View>
+                </Pressable>
+              )}
+
+              <Pressable
+                disabled={busy}
+                onPress={() => {
+                  setActionsMenuOpen(false);
+                  handleDeleteTask();
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: c.peach }]}>
+                  <Trash2 size={16} color="#C25B3B" />
+                </View>
+                <View style={styles.menuCopy}>
+                  <AppText variant="titleSmall" color="#C25B3B" style={styles.menuTitle}>
+                    Hapus tugas
+                  </AppText>
+                  <AppText variant="bodySmall" color={c.muted}>
+                    Hapus permanen beserta alarm &amp; jadwal sesi
+                  </AppText>
+                </View>
+              </Pressable>
+            </View>
+          </AppBottomSheet>
+
           <AppBottomSheet
             visible={scheduleOpen}
             onClose={() => {
@@ -400,7 +587,24 @@ export function TaskDetailScreen() {
         </>
       }
     >
-      <FormScreenHeader title="Rincian tugas" onBack={backOrHome} />
+      <FormScreenHeader
+        title="Rincian tugas"
+        onBack={backOrHome}
+        rightAction={
+          task ? (
+            <Pressable
+              disabled={busy}
+              onPress={() => setActionsMenuOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Menu aksi tugas"
+              hitSlop={6}
+              style={({ pressed }) => [styles.headerMoreBtn, pressed && styles.pressed]}
+            >
+              <MoreHorizontal size={20} color={c.ink} />
+            </Pressable>
+          ) : null
+        }
+      />
 
       {error ? (
         <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={load} />
@@ -588,7 +792,28 @@ export function TaskDetailScreen() {
           </View>
 
           {/* Primary Action Dock */}
-          {isActiveStatus ? (
+          {isActiveStatus && isParked ? (
+            <View style={styles.parkedBanner}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="labelLarge" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+                  Disimpan untuk nanti
+                </AppText>
+                <AppText variant="bodySmall" color={c.muted}>
+                  Aktifkan kembali jika siap dikerjakan atau dijadwalkan.
+                </AppText>
+              </View>
+              <Pressable
+                disabled={busy}
+                onPress={() => void act(() => taskService.park(id, 'READY'))}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.parkedActivateBtn, pressed && styles.pressed]}
+              >
+                <AppText variant="labelMedium" color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
+                  Aktifkan
+                </AppText>
+              </Pressable>
+            </View>
+          ) : isActiveStatus ? (
             <View style={styles.actionDock}>
               <View style={[styles.primaryActionsRow, largeText && styles.bentoStack]}>
                 <Pressable
@@ -619,9 +844,7 @@ export function TaskDetailScreen() {
                     Selesai
                   </AppText>
                 </Pressable>
-              </View>
 
-              <View style={styles.quickActionChips}>
                 <Pressable
                   disabled={busy}
                   onPress={() =>
@@ -630,65 +853,15 @@ export function TaskDetailScreen() {
                     )
                   }
                   accessibilityRole="button"
-                  style={[styles.quickChip, isSelectedToday && styles.quickChipGold]}
+                  accessibilityLabel={isSelectedToday ? 'Keluarkan dari Hari Ini' : 'Tambahkan ke Hari Ini'}
+                  accessibilityState={{ selected: isSelectedToday }}
+                  style={({ pressed }) => [
+                    styles.todayToggleBtn,
+                    isSelectedToday && styles.todayToggleBtnActive,
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <Sun size={13} color={isSelectedToday ? c.goldInk : c.muted} />
-                  <AppText
-                    variant="labelSmall"
-                    color={isSelectedToday ? c.goldInk : c.ink}
-                    style={isSelectedToday ? { fontFamily: fontFamily.semibold } : undefined}
-                  >
-                    {isSelectedToday ? 'Di Hari Ini' : '+ Hari Ini'}
-                  </AppText>
-                </Pressable>
-
-                <Pressable
-                  disabled={busy}
-                  onPress={() =>
-                    void act(() => taskService.moveDay(id, today, shiftDate(today, 1)))
-                  }
-                  accessibilityRole="button"
-                  style={styles.quickChip}
-                >
-                  <AppText variant="labelSmall" color={c.ink}>
-                    Lanjut besok
-                  </AppText>
-                </Pressable>
-
-                {(task.profile?.planningState === 'SOMEDAY' ||
-                  task.profile?.planningState === 'WAITING') && (
-                  <Pressable
-                    disabled={busy}
-                    onPress={() => void act(() => taskService.park(id, 'READY'))}
-                    accessibilityRole="button"
-                    style={[styles.quickChip, { backgroundColor: c.mint, borderColor: c.mint }]}
-                  >
-                    <AppText variant="labelSmall" color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
-                      Aktifkan kembali
-                    </AppText>
-                  </Pressable>
-                )}
-
-                <Pressable
-                  disabled={busy}
-                  onPress={() => void act(() => taskService.park(id, 'SOMEDAY'))}
-                  accessibilityRole="button"
-                  style={styles.quickChip}
-                >
-                  <AppText variant="labelSmall" color={c.ink}>
-                    Nanti
-                  </AppText>
-                </Pressable>
-
-                <Pressable
-                  disabled={busy}
-                  onPress={() => void act(() => taskService.park(id, 'WAITING'))}
-                  accessibilityRole="button"
-                  style={styles.quickChip}
-                >
-                  <AppText variant="labelSmall" color={c.ink}>
-                    Menunggu
-                  </AppText>
+                  <Sun size={18} color={isSelectedToday ? c.goldInk : c.muted} />
                 </Pressable>
               </View>
             </View>
@@ -887,42 +1060,6 @@ export function TaskDetailScreen() {
               </View>
             )}
           </View>
-
-          {/* Quiet Footer Actions: Batalkan & Hapus */}
-          <View style={styles.footerActionsRow}>
-            {task.status !== 'CANCELLED' && (
-              <Pressable
-                disabled={busy}
-                onPress={() =>
-                  Alert.alert('Batalkan tugas?', 'Alarm dan pengingat akan dihentikan, riwayat pekerjaan tetap tersimpan.', [
-                    { text: 'Kembali', style: 'cancel' },
-                    {
-                      text: 'Batalkan tugas',
-                      style: 'destructive',
-                      onPress: () => void act(() => taskService.setStatus(id, 'CANCELLED')),
-                    },
-                  ])
-                }
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.cancelFooterBtn, pressed && styles.pressed]}
-              >
-                <AppText variant="labelMedium" color={c.muted}>
-                  Batalkan tugas
-                </AppText>
-              </Pressable>
-            )}
-
-            <Pressable
-              disabled={busy}
-              onPress={handleDeleteTask}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.cancelFooterBtn, pressed && styles.pressed]}
-            >
-              <AppText variant="labelMedium" color="#C25B3B">
-                Hapus tugas
-              </AppText>
-            </Pressable>
-          </View>
         </>
       )}
     </Screen>
@@ -932,6 +1069,81 @@ export function TaskDetailScreen() {
 const styles = StyleSheet.create({
   screenBg: {
     backgroundColor: c.paper,
+  },
+  headerMoreBtn: {
+    width: touchTarget.min,
+    height: touchTarget.min,
+    borderRadius: 14,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuList: {
+    gap: 6,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 16,
+    minHeight: 54,
+  },
+  menuIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  menuTitle: {
+    fontFamily: fontFamily.semibold,
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: c.line,
+    marginVertical: 4,
+    opacity: 0.75,
+  },
+  parkedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 20,
+    padding: 14,
+  },
+  parkedActivateBtn: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    backgroundColor: c.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayToggleBtn: {
+    width: 48,
+    minHeight: 48,
+    borderRadius: radius.pill,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayToggleBtnActive: {
+    backgroundColor: c.goldSoft,
+    borderColor: c.gold,
   },
   editHeaderBtn: {
     width: 36,
@@ -1088,26 +1300,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  quickActionChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  quickChip: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  quickChipGold: {
-    backgroundColor: c.goldSoft,
-    borderColor: c.gold,
-  },
   card: {
     backgroundColor: c.card,
     borderWidth: 1,
@@ -1237,20 +1429,6 @@ const styles = StyleSheet.create({
     borderColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  footerActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[5],
-    paddingBottom: space[4],
-  },
-  cancelFooterBtn: {
-    minHeight: touchTarget.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: space[2],
-    paddingHorizontal: space[2],
   },
   sheetContent: {
     gap: space[3],
