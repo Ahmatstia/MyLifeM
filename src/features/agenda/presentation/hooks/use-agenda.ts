@@ -116,6 +116,7 @@ export function useAgenda() {
     timeZone: calendar.zone,
     isSelectedDateToday: selectedDate === calendar.date,
     refresh,
+    syncReminders,
     addEvent,
     toggleEvent,
     removeEvent,

@@ -123,6 +123,7 @@ export const TodayFocusScreen: React.FC = () => {
     events: rawEvents = [],
     weeklyOccurrences = [],
     refresh: refreshAgenda,
+    syncReminders,
     toggleEvent,
     toggleWeeklyOccurrence,
   } = useAgenda();
@@ -1087,7 +1088,10 @@ export const TodayFocusScreen: React.FC = () => {
                                   onPress={() =>
                                     void (async () => {
                                       await removeFromToday(item.id);
-                                      await (refreshAgenda ? refreshAgenda() : Promise.resolve());
+                                      await Promise.all([
+                                        refreshAgenda ? refreshAgenda() : Promise.resolve(),
+                                        syncReminders ? syncReminders(false) : Promise.resolve(),
+                                      ]);
                                     })()
                                   }
                                   accessibilityRole="button"

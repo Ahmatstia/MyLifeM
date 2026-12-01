@@ -6,7 +6,6 @@ import type {
   SaveSessionInput,
 } from '../../domain/entities/daily-focus.entity';
 import { dailyFocusRepository } from '../../data/repositories/daily-focus.repository.impl';
-import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
 
 export function useTodayFocus() {
   const calendar = useDeviceCalendar();
@@ -61,7 +60,6 @@ export function useTodayFocus() {
   const removeFromToday = async (focusItemId: string) => {
     try {
       await dailyFocusRepository.removeFocusItem(focusItemId);
-      await syncCalendarReminders();
       await loadData();
     } catch (err) {
       console.error('[useTodayFocus] Remove error:', err);
