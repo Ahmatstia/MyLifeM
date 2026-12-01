@@ -26,6 +26,7 @@ import {
   Moon,
   Check,
   Compass,
+  BellRing,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { todayColors as c } from '@/theme/today';
@@ -40,6 +41,8 @@ import {
   Banner,
 } from '@/shared/ui';
 import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
+import { AlarmSoundPickerSheet } from '@/features/tasks/presentation/components/alarm-sound-picker-sheet';
+import { DEFAULT_SETTINGS } from '../../domain/entities/settings.entity';
 import {
   INDONESIA_PRAYER_CITIES,
   type PrayerLocationPreset,
@@ -80,6 +83,9 @@ export const SettingsScreen: React.FC = () => {
   const [isLocationPickerVisible, setIsLocationPickerVisible] = useState(
     params?.section === 'prayer'
   );
+  const [isAlarmSoundPickerVisible, setIsAlarmSoundPickerVisible] = useState(
+    params?.section === 'alarm'
+  );
   const [citySearch, setCitySearch] = useState('');
   const [regionFilter, setRegionFilter] = useState<'ALL' | 'WIB' | 'WITA' | 'WIT'>('ALL');
   const [customCityName, setCustomCityName] = useState('');
@@ -96,6 +102,12 @@ export const SettingsScreen: React.FC = () => {
   const activePrayerCity = settings.prayerCity || 'Jakarta (WIB)';
   const activePrayerLat = settings.prayerLatitude ?? -6.2088;
   const activePrayerLng = settings.prayerLongitude ?? 106.8456;
+  const activeDefaultAlarmTrackId =
+    settings.defaultAlarmTrackId || DEFAULT_SETTINGS.defaultAlarmTrackId;
+  const activeDefaultAlarmTrackName =
+    settings.defaultAlarmTrackName || DEFAULT_SETTINGS.defaultAlarmTrackName;
+  const activeDefaultAlarmTrackUri =
+    settings.defaultAlarmTrackUri ?? DEFAULT_SETTINGS.defaultAlarmTrackUri;
 
   const filteredCities = INDONESIA_PRAYER_CITIES.filter((c) => {
     const matchesRegion = regionFilter === 'ALL' || c.region === regionFilter;
@@ -231,6 +243,48 @@ export const SettingsScreen: React.FC = () => {
             </AppText>
           </View>
           <ChevronRight size={18} color={s.inkMuted} />
+        </Pressable>
+      </View>
+
+      {/* 3b. Section: Alarm Tugas */}
+      <View style={styles.sectionHeaderRow}>
+        <AppText
+          variant="labelSmall"
+          accessibilityRole="header"
+          style={styles.sectionHeaderTag}
+        >
+          Alarm tugas
+        </AppText>
+        <BellRing size={15} color={s.forest} />
+      </View>
+
+      <View style={styles.cardGroup}>
+        <Pressable
+          onPress={() => setIsAlarmSoundPickerVisible(true)}
+          disabled={isLoading || isSavingSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Suara alarm default"
+          style={({ pressed }) => [
+            styles.settingItemRow,
+            pressed && styles.pressedRow,
+          ]}
+        >
+          <View style={styles.iconWarmPeach}>
+            <BellRing size={20} color={s.sunDeep} />
+          </View>
+          <View style={styles.settingItemContent}>
+            <AppText variant="titleSmall" style={styles.settingItemTitle}>
+              Suara alarm default
+            </AppText>
+            <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
+              {activeDefaultAlarmTrackName}
+            </AppText>
+          </View>
+          <View style={styles.actionPillNeutral}>
+            <AppText variant="labelSmall" style={styles.actionPillNeutralText}>
+              Ubah
+            </AppText>
+          </View>
         </Pressable>
       </View>
 
@@ -576,6 +630,27 @@ export const SettingsScreen: React.FC = () => {
           onClose={() => setIsCategoryManagerVisible(false)}
         />
       )}
+
+      <AlarmSoundPickerSheet
+        visible={isAlarmSoundPickerVisible}
+        mode="global"
+        selectedTrackId={activeDefaultAlarmTrackId}
+        selectedTrackName={activeDefaultAlarmTrackName}
+        selectedTrackUri={activeDefaultAlarmTrackUri}
+        globalDefault={{
+          id: activeDefaultAlarmTrackId,
+          name: activeDefaultAlarmTrackName,
+          uri: activeDefaultAlarmTrackUri,
+        }}
+        onClose={() => setIsAlarmSoundPickerVisible(false)}
+        onSelect={(selected) => {
+          void updateSetting({
+            defaultAlarmTrackId: selected.trackId,
+            defaultAlarmTrackName: selected.trackName,
+            defaultAlarmTrackUri: selected.trackUri,
+          });
+        }}
+      />
 
       {/* Location Picker Sheet for Azan */}
       <AppBottomSheet

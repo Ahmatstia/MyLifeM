@@ -2,7 +2,7 @@ import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { writeTaskStatus } from '@/shared/data/task-status';
 import { tasks, taskProfiles } from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { localDayBounds, parseInstant } from '@/shared/utils/local-date';
+import { localDayBounds, localTimeToIso, parseInstant } from '@/shared/utils/local-date';
 import { allDayDates, occursOnDate, validateAgenda } from '../../domain/agenda-time';
 import { db } from '@/db/client';
 import { agendaEvents, type AgendaEvent } from '@/db/schema';
@@ -64,7 +64,33 @@ export class AgendaRepositoryImpl implements AgendaRepository {
 
   async getReminderEvents(): Promise<AgendaEventEntity[]> {
     const rows = await db.select().from(agendaEvents).where(sql`${agendaEvents.isCompleted} = 0 AND ${agendaEvents.isAllDay} = 0 AND ${agendaEvents.reminderMinutes} IS NOT NULL`);
-    return rows.filter(row=>!row.taskId||['TODO','IN_PROGRESS'].includes(db.select().from(tasks).where(eq(tasks.id,row.taskId)).get()?.status??'CANCELLED')).map(mapToAgendaEntity).filter(item=>!item.isCompleted);
+    const activeAlarmMsByTask = new Map<string, number>();
+    for (const profile of db.select().from(taskProfiles).all()) {
+      if (profile.alertMode !== 'ALARM' && profile.alertMode !== 'BOTH') continue;
+      if (profile.snoozedUntilIso) {
+        const ms = Date.parse(profile.snoozedUntilIso);
+        if (Number.isFinite(ms)) activeAlarmMsByTask.set(profile.id, ms);
+      } else if (profile.executionDate && profile.executionTime) {
+        const ms = Date.parse(localTimeToIso(profile.executionDate, profile.executionTime));
+        if (Number.isFinite(ms)) activeAlarmMsByTask.set(profile.id, ms);
+      }
+    }
+    return rows
+      .filter(row => !row.taskId || ['TODO', 'IN_PROGRESS'].includes(db.select().from(tasks).where(eq(tasks.id, row.taskId)).get()?.status ?? 'CANCELLED'))
+      .map(mapToAgendaEntity)
+      .filter(item => {
+        if (item.isCompleted) return false;
+        if (item.taskId && item.reminderMinutes !== null) {
+          const alarmMs = activeAlarmMsByTask.get(item.taskId);
+          if (alarmMs !== undefined) {
+            try {
+              const reminderMs = parseInstant(item.startTime).getTime() - item.reminderMinutes * 60_000;
+              if (Math.abs(reminderMs - alarmMs) < 60_000) return false;
+            } catch { /* Pertahankan jika waktu tidak dapat diparsing. */ }
+          }
+        }
+        return true;
+      });
   }
 
   async createEvent(input: CreateAgendaInput): Promise<AgendaEventEntity> {
@@ -104,9 +130,8 @@ export class AgendaRepositoryImpl implements AgendaRepository {
   }
 
   async deleteEvent(id: string): Promise<void> {
-    db.transaction(tx=>{const event=tx.select().from(agendaEvents).where(eq(agendaEvents.id,id)).get();
-      tx.delete(agendaEvents).where(eq(agendaEvents.id,id)).run();
-      if(event?.taskId && id==='task-block-legacy-'+event.taskId)tx.update(taskProfiles).set({executionDate:null,executionTime:null,alertMode:'NONE',snoozedUntilIso:null}).where(eq(taskProfiles.id,event.taskId)).run();
+    db.transaction(tx => {
+      tx.delete(agendaEvents).where(eq(agendaEvents.id, id)).run();
     });
     notifyTaskChanges();
   }

@@ -5,6 +5,8 @@
  * 2. Batas Akhir (Deadline Pengumpulan) -> indikator keamanan buffer waktu
  */
 
+import type { ResolvedAlarmSound } from '../alarm-sound';
+
 export type TaskAlertMode = 'ALARM' | 'NOTIFICATION' | 'BOTH' | 'NONE';
 
 export type TaskCategoryType = 'COLLEGE' | 'WORK' | 'PROJECT' | 'PERSONAL';
@@ -45,6 +47,9 @@ export interface ManagedTaskEntity {
   alarmTrackId: string;
   alarmTrackName: string;
   alarmTrackUri: string | null;
+  resolvedAlarmSound?: ResolvedAlarmSound;
+  usesDefaultAlarmSound?: boolean;
+  hasDeadline?: boolean;
   snoozeMinutes: number;
   snoozedUntilIso: string | null;
   lastAlarmFiredKey: string | null;

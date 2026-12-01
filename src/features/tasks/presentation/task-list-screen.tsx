@@ -6,6 +6,7 @@ import { fontFamily, radius, space } from '@/theme/tokens';
 import { router, useFocusEffect } from 'expo-router';
 import {
   ArrowUp,
+  BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -417,6 +418,22 @@ export function TaskListScreen() {
                       </View>
                     )}
 
+                    {active &&
+                      (item.profile?.alertMode === 'ALARM' || item.profile?.alertMode === 'BOTH') &&
+                      item.profile?.executionTime && (
+                        <View style={styles.alarmMiniBadge}>
+                          <BellRing size={10} color={c.goldInk} />
+                          <AppText
+                            variant="labelSmall"
+                            tabularNums
+                            color={c.goldInk}
+                            style={{ fontSize: 10, fontFamily: fontFamily.semibold }}
+                          >
+                            {item.profile.executionTime}
+                          </AppText>
+                        </View>
+                      )}
+
                     {active && inToday && (
                       <View style={styles.todayMiniBadge}>
                         <AppText
@@ -429,12 +446,6 @@ export function TaskListScreen() {
                       </View>
                     )}
                   </View>
-
-                  {item.profile?.nextAction ? (
-                    <AppText variant="bodySmall" color={c.skyInk} numberOfLines={1} style={styles.nextHint}>
-                      ↳ {item.profile.nextAction}
-                    </AppText>
-                  ) : null}
                 </Pressable>
 
                 {active && (filter === 'SOMEDAY' || filter === 'WAITING') ? (
@@ -742,9 +753,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
-  nextHint: {
-    fontSize: 12,
-    lineHeight: 16,
+  alarmMiniBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: c.goldSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
   },
   sendTodayBtn: {
     width: 36,

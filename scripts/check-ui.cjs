@@ -430,7 +430,7 @@ async function checkAlarmControls() {
       subscribeRingingAlarm: fn => { listener = fn; fn(null, false); return () => { listener = null; }; },
       clearRingingAlarm: () => { events.push('clear'); listener?.(null, false); },
       managedTaskRepository: { checkDueAlarmsNow: async () => null,
-        dismissTaskAlarm: save, snoozeTaskAlarm: save, toggleTaskCompletion: save },
+        dismissTaskAlarm: save, expireTaskAlarm: save, snoozeTaskAlarm: save, toggleTaskCompletion: save },
     },
     '@/features/task-manager/data/services/task-alarm-audio.service': { TaskAlarmAudioService: {
       startAlarmRinging: async () => { events.push('start'); }, stopAlarmRinging: () => { events.push('stop'); },
@@ -456,9 +456,15 @@ async function checkAlarmControls() {
     assert.equal(render(), null); assert.equal(writes, 0);
 
     listener(alarmTask, false); events.length = 0; appStateListener('background'); assert.equal(events.at(-1), 'stop');
-    appStateListener('active'); assert.equal(events.at(-1), 'start'); listener(null, false);
+    appStateListener('active'); assert.equal(events.at(-1), 'start');
+    const twoMinTimeout = [...timers.values()].find(timer => timer.ms === 120_000);
+    assert.ok(twoMinTimeout, 'A real alarm must have a two-minute auto-stop safety timeout.');
+    const writesBeforeExpire = writes;
+    twoMinTimeout.fn(); releaseSave();
+    assert.equal(render(), null, 'Two-minute auto-stop must dismiss ringing UI.');
+    assert.equal(writes, writesBeforeExpire + 1, 'Two-minute auto-stop must expire occurrence.');
 
-    for (const label of ['Matikan alarm', 'Tandai tugas sudah selesai', 'Tunda alarm 5 menit', 'Tunda alarm 10 menit', 'Tunda alarm 15 menit', 'Mulai kerjakan tugas sekarang']) {
+    for (const label of ['Hentikan alarm', 'Tandai tugas sudah selesai', 'Tunda alarm 5 menit']) {
       listener(alarmTask, false); dialog = render(); events.length = 0;
       const button = descendants(dialog).find(element => element.props?.accessibilityLabel === label);
       const before = writes, pending = button.props.onPress();

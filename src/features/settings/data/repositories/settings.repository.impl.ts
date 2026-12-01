@@ -59,6 +59,16 @@ export class SettingsRepositoryImpl implements SettingsRepository {
       ? parsedLng
       : DEFAULT_SETTINGS.prayerLongitude;
 
+    const defaultAlarmTrackId =
+      settingsMap.get('default_alarm_track_id') || DEFAULT_SETTINGS.defaultAlarmTrackId;
+    const defaultAlarmTrackName =
+      settingsMap.get('default_alarm_track_name') || DEFAULT_SETTINGS.defaultAlarmTrackName;
+    const rawDefaultUri = settingsMap.get('default_alarm_track_uri');
+    const defaultAlarmTrackUri =
+      rawDefaultUri !== undefined
+        ? rawDefaultUri || null
+        : DEFAULT_SETTINGS.defaultAlarmTrackUri;
+
     return {
       pomodoroMinutes,
       deepFlowMinutes,
@@ -67,6 +77,9 @@ export class SettingsRepositoryImpl implements SettingsRepository {
       prayerCity,
       prayerLatitude,
       prayerLongitude,
+      defaultAlarmTrackId,
+      defaultAlarmTrackName,
+      defaultAlarmTrackUri,
     };
   }
 
@@ -197,6 +210,57 @@ export class SettingsRepositoryImpl implements SettingsRepository {
               target: userSettings.key,
               set: {
                 value: partial.prayerLongitude.toString(),
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.defaultAlarmTrackId !== undefined) {
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'default_alarm_track_id',
+              value: partial.defaultAlarmTrackId,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: partial.defaultAlarmTrackId,
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.defaultAlarmTrackName !== undefined) {
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'default_alarm_track_name',
+              value: partial.defaultAlarmTrackName,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: partial.defaultAlarmTrackName,
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.defaultAlarmTrackUri !== undefined) {
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'default_alarm_track_uri',
+              value: partial.defaultAlarmTrackUri ?? '',
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: partial.defaultAlarmTrackUri ?? '',
                 updatedAt: now,
               },
             }).run();

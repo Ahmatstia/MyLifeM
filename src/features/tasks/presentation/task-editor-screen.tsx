@@ -10,14 +10,17 @@ import {
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
   AlarmClock,
+  AlertTriangle,
+  BellRing,
   CalendarDays,
   ChevronRight,
   Clock,
   Flag,
-  Sparkles,
   Timer,
+  Volume2,
 } from 'lucide-react-native';
 import { Screen, AppText, FormScreenHeader, Button, Banner } from '@/shared/ui';
+import { AppSwitch } from '@/shared/ui/app-switch';
 import {
   VisualDatePickerSheet,
   VisualTimePickerSheet,
@@ -26,8 +29,22 @@ import {
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
 import { taskService, type TaskDraft } from '../data/task.service';
-import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
+import { formatLocalDate, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
 import { backOrHome } from '@/shared/utils/back-or-home';
+import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
+import { DEFAULT_SETTINGS } from '@/features/settings/domain/entities/settings.entity';
+import {
+  FOLLOW_DEFAULT_ALARM_TRACK_ID,
+  FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+  isFollowingDefaultAlarmSound,
+} from '@/features/task-manager/domain/alarm-sound';
+import {
+  subscribeTaskAlarmStatus,
+} from '@/features/task-manager/data/services/task-alarm-notification.service';
+import {
+  AlarmSoundPickerSheet,
+  type SelectedAlarmSoundValue,
+} from './components/alarm-sound-picker-sheet';
 
 const PRIORITY_OPTIONS: {
   value: NonNullable<TaskDraft['priority']>;
@@ -54,6 +71,29 @@ function minutesToHHMM(totalMinutes: number): string {
   return `${hh}:${mm}`;
 }
 
+/**
+ * Prefill cerdas saat pengguna menyalakan toggle Alarm untuk pertama kali:
+ * gunakan tenggat bila masih di masa depan; jika tidak, sarankan 1 jam dari sekarang.
+ */
+function suggestInitialAlarm(dueDate?: string | null, deadlineTime?: string | null): { date: string; time: string } {
+  const now = new Date();
+  if (dueDate) {
+    const candidateTime = deadlineTime || '09:00';
+    const candidateMs = Date.parse(localTimeToIso(dueDate, candidateTime));
+    if (Number.isFinite(candidateMs) && candidateMs > now.getTime() + 60_000) {
+      return { date: dueDate, time: candidateTime };
+    }
+  }
+  const next = new Date(now.getTime() + 60 * 60_000);
+  next.setMinutes(0, 0, 0);
+  if (next.getTime() <= now.getTime() + 60_000) {
+    next.setHours(next.getHours() + 1);
+  }
+  const hh = String(next.getHours()).padStart(2, '0');
+  const mm = String(next.getMinutes()).padStart(2, '0');
+  return { date: formatLocalDate(next), time: `${hh}:${mm}` };
+}
+
 export function TaskEditorScreen() {
   const { id, today, target } = useLocalSearchParams<{
     id?: string;
@@ -64,33 +104,64 @@ export function TaskEditorScreen() {
   const largeText = fontScale >= 1.5;
   const isTodayMode = today === '1' && !id;
   const saving = useRef(false);
+  const alarmCustomized = useRef(false);
 
   const [draft, setDraft] = useState<TaskDraft>({
     title: '',
     targetId: target ?? null,
     priority: 'MEDIUM',
     estimatedMinutes: isTodayMode ? 25 : null,
+    alarmEnabled: false,
+    alarmDate: null,
+    alarmTime: null,
+    alarmTrackId: FOLLOW_DEFAULT_ALARM_TRACK_ID,
+    alarmTrackName: FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+    alarmTrackUri: null,
   });
   const [workStartTime, setWorkStartTime] = useState<string | null>(null);
   const [owners, setOwners] = useState<{ id: string; title: string }[]>([]);
+  const [globalDefaultSound, setGlobalDefaultSound] = useState({
+    id: DEFAULT_SETTINGS.defaultAlarmTrackId,
+    name: DEFAULT_SETTINGS.defaultAlarmTrackName,
+    uri: DEFAULT_SETTINGS.defaultAlarmTrackUri,
+  });
+  const [alarmStatusWarning, setAlarmStatusWarning] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!!id);
 
   // Picker modals
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [timePickerKind, setTimePickerKind] = useState<'WORK' | 'DEADLINE' | null>(null);
+  const [datePickerKind, setDatePickerKind] = useState<'DEADLINE' | 'ALARM' | null>(null);
+  const [timePickerKind, setTimePickerKind] = useState<'WORK' | 'DEADLINE' | 'ALARM' | null>(null);
+  const [soundSheetOpen, setSoundSheetOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      const unsubscribeWarning = subscribeTaskAlarmStatus((warning) => {
+        if (alive) setAlarmStatusWarning(warning);
+      });
       void (async () => {
         try {
-          const targetList = await taskService.targets();
-          if (alive) setOwners(targetList);
+          const [targetList, settings] = await Promise.all([
+            taskService.targets(),
+            settingsRepository.getSettings().catch(() => DEFAULT_SETTINGS),
+          ]);
+          if (alive) {
+            setOwners(targetList);
+            setGlobalDefaultSound({
+              id: settings.defaultAlarmTrackId,
+              name: settings.defaultAlarmTrackName,
+              uri: settings.defaultAlarmTrackUri,
+            });
+          }
           if (id) {
             const item = (await taskService.list()).find((t) => t.id === id);
             if (!item) throw new Error('Tugas tidak ditemukan.');
+            const hasActiveAlarm =
+              Boolean(item.profile?.executionDate && item.profile?.executionTime) &&
+              (item.profile?.alertMode === 'ALARM' || item.profile?.alertMode === 'BOTH');
+            if (hasActiveAlarm) alarmCustomized.current = true;
             if (alive) {
               setDraft({
                 title: item.title,
@@ -99,8 +170,13 @@ export function TaskEditorScreen() {
                 estimatedMinutes: item.estimate,
                 dueDate: item.dueDate,
                 deadlineTime: item.profile?.deadlineTime,
-                nextAction: item.profile?.nextAction ?? '',
                 priority: (item.priority as TaskDraft['priority']) ?? 'MEDIUM',
+                alarmEnabled: hasActiveAlarm,
+                alarmDate: hasActiveAlarm ? (item.profile?.executionDate ?? null) : null,
+                alarmTime: hasActiveAlarm ? (item.profile?.executionTime ?? null) : null,
+                alarmTrackId: item.profile?.alarmTrackId ?? FOLLOW_DEFAULT_ALARM_TRACK_ID,
+                alarmTrackName: item.profile?.alarmTrackName ?? FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+                alarmTrackUri: item.profile?.alarmTrackUri ?? null,
               });
             }
           }
@@ -112,9 +188,54 @@ export function TaskEditorScreen() {
       })();
       return () => {
         alive = false;
+        unsubscribeWarning();
       };
     }, [id])
   );
+
+  const handleToggleAlarm = (nextEnabled: boolean) => {
+    setError('');
+    if (!nextEnabled) {
+      setDraft((d) => ({ ...d, alarmEnabled: false }));
+      return;
+    }
+    setDraft((d) => {
+      if (d.alarmDate && d.alarmTime) {
+        return { ...d, alarmEnabled: true };
+      }
+      const suggested = suggestInitialAlarm(d.dueDate, d.deadlineTime);
+      return {
+        ...d,
+        alarmEnabled: true,
+        alarmDate: suggested.date,
+        alarmTime: suggested.time,
+      };
+    });
+  };
+
+  const alarmAfterDeadlineWarning = (() => {
+    if (!draft.alarmEnabled || !draft.alarmDate || !draft.alarmTime || !draft.dueDate) return false;
+    try {
+      const alarmMs = Date.parse(localTimeToIso(draft.alarmDate, draft.alarmTime));
+      const deadlineMs = Date.parse(localTimeToIso(draft.dueDate, draft.deadlineTime || '23:59'));
+      return Number.isFinite(alarmMs) && Number.isFinite(deadlineMs) && alarmMs > deadlineMs;
+    } catch {
+      return false;
+    }
+  })();
+
+  const soundSummaryLabel = isFollowingDefaultAlarmSound(draft.alarmTrackId)
+    ? `Mengikuti default (${globalDefaultSound.name})`
+    : draft.alarmTrackName || 'Audio khusus';
+
+  const handleSelectAlarmSound = (value: SelectedAlarmSoundValue) => {
+    setDraft((d) => ({
+      ...d,
+      alarmTrackId: value.trackId,
+      alarmTrackName: value.trackName,
+      alarmTrackUri: value.trackUri,
+    }));
+  };
 
   const save = async () => {
     if (saving.current) return;
@@ -127,14 +248,21 @@ export function TaskEditorScreen() {
         ? (await taskService.update(id, draft), id)
         : await taskService.create(draft, isTodayMode ? todayDate : undefined);
 
-      // Jika pengguna memilih jam pengerjaan hari ini, langsung jadwalkan blok waktunya
+      // Jika pengguna memilih jam pengerjaan hari ini, jadwalkan sesi pengerjaan dengan pengingat biasa
       if (isTodayMode && workStartTime) {
         const duration = draft.estimatedMinutes && draft.estimatedMinutes > 0 ? draft.estimatedMinutes : 60;
         const startMins = parseHHMMToMinutes(workStartTime);
         const endTotal = startMins + duration;
         const endDay = endTotal >= 1440 ? shiftDate(todayDate, 1) : todayDate;
         const endTime = minutesToHHMM(endTotal);
-        await taskService.schedule(taskId, todayDate, workStartTime, endDay, endTime, 10);
+        const startMs = Date.parse(localTimeToIso(todayDate, workStartTime));
+        const safeReminder =
+          Number.isFinite(startMs) && startMs - 10 * 60_000 > Date.now()
+            ? 10
+            : Number.isFinite(startMs) && startMs > Date.now()
+              ? 0
+              : null;
+        await taskService.schedule(taskId, todayDate, workStartTime, endDay, endTime, safeReminder);
       }
 
       if (isTodayMode) {
@@ -165,27 +293,51 @@ export function TaskEditorScreen() {
       overlay={
         <>
           <VisualDatePickerSheet
-            visible={datePickerOpen}
-            value={draft.dueDate}
-            title="Tanggal tenggat"
-            onClose={() => setDatePickerOpen(false)}
-            onSelect={(nextDate) =>
-              setDraft((d) => ({
-                ...d,
-                dueDate: nextDate,
-                deadlineTime: nextDate ? d.deadlineTime : null,
-              }))
-            }
+            visible={datePickerKind !== null}
+            value={datePickerKind === 'ALARM' ? draft.alarmDate : draft.dueDate}
+            title={datePickerKind === 'ALARM' ? 'Tanggal alarm' : 'Tanggal tenggat'}
+            allowClear={datePickerKind !== 'ALARM'}
+            onClose={() => setDatePickerKind(null)}
+            onSelect={(nextDate) => {
+              if (datePickerKind === 'ALARM') {
+                if (!nextDate) return;
+                alarmCustomized.current = true;
+                setDraft((d) => ({ ...d, alarmDate: nextDate }));
+              } else {
+                setDraft((d) => ({
+                  ...d,
+                  dueDate: nextDate,
+                  deadlineTime: nextDate ? d.deadlineTime : null,
+                }));
+              }
+            }}
           />
 
           <VisualTimePickerSheet
             visible={timePickerKind !== null}
-            value={timePickerKind === 'WORK' ? workStartTime : draft.deadlineTime}
-            title={timePickerKind === 'WORK' ? 'Jam mulai pengerjaan' : 'Jam tenggat'}
+            value={
+              timePickerKind === 'WORK'
+                ? workStartTime
+                : timePickerKind === 'ALARM'
+                  ? draft.alarmTime
+                  : draft.deadlineTime
+            }
+            title={
+              timePickerKind === 'WORK'
+                ? 'Jam mulai pengerjaan'
+                : timePickerKind === 'ALARM'
+                  ? 'Jam alarm'
+                  : 'Jam tenggat'
+            }
+            allowClear={timePickerKind !== 'ALARM'}
             onClose={() => setTimePickerKind(null)}
             onSelect={(nextTime) => {
               if (timePickerKind === 'WORK') {
                 setWorkStartTime(nextTime);
+              } else if (timePickerKind === 'ALARM') {
+                if (!nextTime) return;
+                alarmCustomized.current = true;
+                setDraft((d) => ({ ...d, alarmTime: nextTime }));
               } else if (timePickerKind === 'DEADLINE') {
                 setDraft((d) => ({
                   ...d,
@@ -194,6 +346,17 @@ export function TaskEditorScreen() {
                 }));
               }
             }}
+          />
+
+          <AlarmSoundPickerSheet
+            visible={soundSheetOpen}
+            mode="task"
+            selectedTrackId={draft.alarmTrackId ?? FOLLOW_DEFAULT_ALARM_TRACK_ID}
+            selectedTrackName={draft.alarmTrackName ?? FOLLOW_DEFAULT_ALARM_TRACK_NAME}
+            selectedTrackUri={draft.alarmTrackUri ?? null}
+            globalDefault={globalDefaultSound}
+            onClose={() => setSoundSheetOpen(false)}
+            onSelect={handleSelectAlarmSound}
           />
         </>
       }
@@ -206,6 +369,9 @@ export function TaskEditorScreen() {
       />
 
       {error ? <Banner variant="error" message={error} /> : null}
+      {draft.alarmEnabled && alarmStatusWarning ? (
+        <Banner variant="info" message={alarmStatusWarning} />
+      ) : null}
 
       {/* Card 1: Hero Input Card */}
       <View style={styles.card}>
@@ -247,7 +413,7 @@ export function TaskEditorScreen() {
         />
       </View>
 
-      {/* Card 2: Waktu Pengerjaan & Durasi (2-Column Bento) */}
+      {/* Card 2: Waktu, Durasi & Alarm Utama (Progressive Disclosure) */}
       <View style={styles.card}>
         <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
           WAKTU & DURASI
@@ -342,7 +508,7 @@ export function TaskEditorScreen() {
         </AppText>
         <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
           <Pressable
-            onPress={() => setDatePickerOpen(true)}
+            onPress={() => setDatePickerKind('DEADLINE')}
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel="Pilih tanggal tenggat"
@@ -391,6 +557,123 @@ export function TaskEditorScreen() {
             </AppText>
           </Pressable>
         </View>
+
+        <View style={styles.hairline} />
+
+        {/* Main Alarm Toggle (Progressive Disclosure) */}
+        <View style={styles.alarmToggleRow}>
+          <View style={[styles.iconBadge, { backgroundColor: draft.alarmEnabled ? c.goldSoft : c.paper }]}>
+            <BellRing size={14} color={draft.alarmEnabled ? c.goldInk : c.muted} />
+          </View>
+          <View style={styles.alarmToggleCopy}>
+            <AppText variant="titleSmall" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+              Aktifkan Alarm
+            </AppText>
+            <AppText variant="bodySmall" color={c.muted}>
+              Satu alarm utama opsional, berbunyi maks. 2 menit
+            </AppText>
+          </View>
+          <AppSwitch
+            accessibilityLabel="Aktifkan Alarm"
+            disabled={busy}
+            value={Boolean(draft.alarmEnabled)}
+            onValueChange={handleToggleAlarm}
+            trackColor={{ false: c.line, true: c.ink }}
+            thumbColor={c.card}
+          />
+        </View>
+
+        {draft.alarmEnabled && (
+          <View style={styles.alarmExpandedBox}>
+            <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
+              <Pressable
+                onPress={() => setDatePickerKind('ALARM')}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Pilih tanggal alarm"
+                style={({ pressed }) => [
+                  styles.pickerTile,
+                  draft.alarmDate && styles.pickerTileFilled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.pickerTileTop}>
+                  <View style={[styles.iconBadge, { backgroundColor: c.goldSoft }]}>
+                    <CalendarDays size={14} color={c.goldInk} />
+                  </View>
+                  <ChevronRight size={14} color={c.muted} />
+                </View>
+                <AppText variant="labelSmall" color={c.muted}>
+                  Tanggal alarm
+                </AppText>
+                <AppText variant="titleSmall" style={styles.pickerValue} numberOfLines={1}>
+                  {draft.alarmDate ? formatIndonesianDateShort(draft.alarmDate) : 'Pilih tanggal'}
+                </AppText>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTimePickerKind('ALARM')}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Pilih jam alarm"
+                style={({ pressed }) => [
+                  styles.pickerTile,
+                  draft.alarmTime && styles.pickerTileFilled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.pickerTileTop}>
+                  <View style={[styles.iconBadge, { backgroundColor: c.goldSoft }]}>
+                    <Clock size={14} color={c.goldInk} />
+                  </View>
+                  <ChevronRight size={14} color={c.muted} />
+                </View>
+                <AppText variant="labelSmall" color={c.muted}>
+                  Jam alarm
+                </AppText>
+                <AppText variant="titleSmall" tabularNums style={styles.pickerValue} numberOfLines={1}>
+                  {draft.alarmTime ?? 'Pilih jam'}
+                </AppText>
+              </Pressable>
+            </View>
+
+            {/* Baris ringkas Suara Alarm tepat di bawah tanggal & jam alarm */}
+            <Pressable
+              onPress={() => setSoundSheetOpen(true)}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Pilih suara alarm"
+              style={({ pressed }) => [styles.soundRow, pressed && styles.pressed]}
+            >
+              <View style={[styles.iconBadge, { backgroundColor: c.sky }]}>
+                <Volume2 size={14} color={c.skyInk} />
+              </View>
+              <View style={styles.soundRowCopy}>
+                <AppText variant="labelSmall" color={c.muted}>
+                  Suara Alarm
+                </AppText>
+                <AppText
+                  variant="labelLarge"
+                  color={c.ink}
+                  numberOfLines={1}
+                  style={{ fontFamily: fontFamily.semibold }}
+                >
+                  {soundSummaryLabel}
+                </AppText>
+              </View>
+              <ChevronRight size={16} color={c.muted} />
+            </Pressable>
+
+            {alarmAfterDeadlineWarning && (
+              <View style={styles.softWarnStrip}>
+                <AlertTriangle size={14} color={c.goldInk} />
+                <AppText variant="bodySmall" color={c.goldInk} style={{ flex: 1 }}>
+                  Jadwal alarm berada setelah tenggat tugas. Pastikan memang sesuai kebutuhanmu.
+                </AppText>
+              </View>
+            )}
+          </View>
+        )}
       </View>
 
       {/* Card 3: Prioritas & Target */}
@@ -476,25 +759,6 @@ export function TaskEditorScreen() {
             </ScrollView>
           </View>
         )}
-      </View>
-
-      {/* Card 4: Langkah Pertama (Optional Micro-Action) */}
-      <View style={styles.card}>
-        <View style={styles.nextActionHeader}>
-          <Sparkles size={14} color={c.skyInk} />
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            LANGKAH PERTAMA (OPSIONAL)
-          </AppText>
-        </View>
-        <TextInput
-          accessibilityLabel="Langkah pertama"
-          value={draft.nextAction ?? ''}
-          onChangeText={(nextAction) => setDraft((d) => ({ ...d, nextAction }))}
-          placeholder="Contoh: buka dokumen & tulis 3 poin utama"
-          placeholderTextColor={c.muted}
-          editable={!busy}
-          style={styles.nextActionInput}
-        />
       </View>
 
       {/* Primary Save CTA */}
@@ -635,6 +899,46 @@ const styles = StyleSheet.create({
     color: c.ink,
     paddingVertical: 8,
   },
+  alarmToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  alarmToggleCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  alarmExpandedBox: {
+    gap: space[2],
+    paddingTop: space[1],
+  },
+  soundRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 54,
+  },
+  soundRowCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  softWarnStrip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: c.goldSoft,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   fieldBlock: {
     gap: space[2],
   },
@@ -680,24 +984,6 @@ const styles = StyleSheet.create({
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-  },
-  nextActionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  nextActionInput: {
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: c.ink,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
   },
   footerCta: {
     paddingTop: space[1],

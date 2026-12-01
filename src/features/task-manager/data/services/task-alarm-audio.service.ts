@@ -265,7 +265,20 @@ export class TaskAlarmAudioService {
     releasePlayer(player);
   }
 
-  static async startAlarmRinging(trackUri: string | null): Promise<void> {
+  static isTrackAvailable(trackUri: string | null): boolean {
+    if (!trackUri) return true;
+    if (trackUri.startsWith('builtin://')) return true;
+    if (Platform.OS === 'web') return false;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { File } = require('expo-file-system');
+      return Boolean(new File(trackUri).exists);
+    } catch {
+      return false;
+    }
+  }
+
+  static async startAlarmRinging(trackUri: string | null, fallbackUri?: string | null): Promise<void> {
     this.stopPreview();
     this.stopAlarmRinging();
     alarmRequested = true;
@@ -273,6 +286,7 @@ export class TaskAlarmAudioService {
     await configureLoudAudioSession();
     if (generation !== alarmGeneration) return;
     const playableUri = (await resolvePlayableUri(trackUri))
+      ?? (fallbackUri ? await resolvePlayableUri(fallbackUri) : null)
       ?? (await resolvePlayableUri(BUILT_IN_ALARM_TRACKS[0]!.uri));
     if (generation !== alarmGeneration) return;
 

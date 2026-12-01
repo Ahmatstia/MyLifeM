@@ -10,15 +10,17 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
+  AlertTriangle,
+  BellOff,
   BellRing,
   CalendarDays,
   Check,
+  ChevronRight,
   Clock,
   Flag,
   Pencil,
   Play,
   Plus,
-  Sparkles,
   Sun,
   Timer,
   Trash2,
@@ -42,6 +44,14 @@ import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import { backOrHome } from '@/shared/utils/back-or-home';
+import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
+import { DEFAULT_SETTINGS } from '@/features/settings/domain/entities/settings.entity';
+import { isFollowingDefaultAlarmSound } from '@/features/task-manager/domain/alarm-sound';
+import {
+  TaskAlarmNotificationService,
+  subscribeTaskAlarmStatus,
+} from '@/features/task-manager/data/services/task-alarm-notification.service';
+import { managedTaskRepository } from '@/features/task-manager/data/repositories/managed-task.repository';
 
 const PRIORITY_META: Record<string, { label: string; dot: string; bg: string }> = {
   LOW: { label: 'Santai', dot: c.mintInk, bg: c.mint },
@@ -62,6 +72,8 @@ export function TaskDetailScreen() {
   const [task, setTask] = useState<UnifiedTask>();
   const [steps, setSteps] = useState<Awaited<ReturnType<typeof taskService.steps>>>([]);
   const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof taskService.blocks>>>([]);
+  const [defaultAlarmName, setDefaultAlarmName] = useState(DEFAULT_SETTINGS.defaultAlarmTrackName);
+  const [alarmWarning, setAlarmWarning] = useState<string | null>(null);
   const [step, setStep] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -74,7 +86,7 @@ export function TaskDetailScreen() {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [reminder, setReminder] = useState('10');
-  const [loud, setLoud] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
 
   const [activeDatePicker, setActiveDatePicker] = useState<'START' | 'END' | null>(null);
   const [activeTimePicker, setActiveTimePicker] = useState<'START' | 'END' | null>(null);
@@ -83,16 +95,18 @@ export function TaskDetailScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [all, stepList, blockList] = await Promise.all([
+      const [all, stepList, blockList, settings] = await Promise.all([
         taskService.list(),
         taskService.steps(id),
         taskService.blocks(id),
+        settingsRepository.getSettings().catch(() => DEFAULT_SETTINGS),
       ]);
       const item = all.find((t) => t.id === id);
       if (!item) throw new Error('Tugas tidak ditemukan.');
       setTask(item);
       setSteps(stepList);
       setBlocks(blockList);
+      setDefaultAlarmName(settings.defaultAlarmTrackName || DEFAULT_SETTINGS.defaultAlarmTrackName);
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Tugas belum dapat dimuat.');
@@ -101,7 +115,11 @@ export function TaskDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const unsubscribe = subscribeTaskAlarmStatus((warning) => setAlarmWarning(warning));
       void load();
+      return () => {
+        unsubscribe();
+      };
     }, [load])
   );
 
@@ -129,6 +147,18 @@ export function TaskDetailScreen() {
   const completedSteps = steps.filter((s) => Boolean(s.isCompleted)).length;
   const stepsProgress = steps.length > 0 ? Math.round((completedSteps / steps.length) * 100) : 0;
 
+  const hasMainAlarm = Boolean(
+    task &&
+      isActiveStatus &&
+      task.profile?.executionDate &&
+      task.profile?.executionTime &&
+      (task.profile.alertMode === 'ALARM' || task.profile.alertMode === 'BOTH')
+  );
+  const mainAlarmSoundLabel =
+    task?.profile && !isFollowingDefaultAlarmSound(task.profile.alarmTrackId)
+      ? task.profile.alarmTrackName
+      : `Default (${defaultAlarmName})`;
+
   const statusBadge = !task
     ? null
     : task.status === 'COMPLETED'
@@ -143,6 +173,7 @@ export function TaskDetailScreen() {
 
   const openNewBlock = () => {
     setBlockId(undefined);
+    setScheduleError('');
     setDay(today);
     setEndDay(today);
     const now = new Date();
@@ -152,8 +183,70 @@ export function TaskDetailScreen() {
     setEnd(`${String(endH).padStart(2, '0')}:00`);
     if (endH < nextH) setEndDay(shiftDate(today, 1));
     setReminder('10');
-    setLoud(false);
     setScheduleOpen(true);
+  };
+
+  const handleSaveBlock = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setScheduleError('');
+    try {
+      await taskService.schedule(
+        id,
+        day,
+        start,
+        endDay,
+        end,
+        reminder === 'NONE' ? null : Number(reminder),
+        blockId
+      );
+      setScheduleOpen(false);
+      await load();
+    } catch (e) {
+      setScheduleError(e instanceof Error ? e.message : 'Waktu pengerjaan belum tersimpan.');
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleCheckAlarmPermissions = async () => {
+    await act(async () => {
+      await TaskAlarmNotificationService.ensureChannelsAndPermissions(true);
+      await TaskAlarmNotificationService.requestExactAlarmPermission();
+      await managedTaskRepository.syncAlarms(true);
+    });
+  };
+
+  const handleDeleteTask = () => {
+    Alert.alert(
+      'Hapus tugas ini?',
+      'Alarm utama, sesi pengerjaan, dan langkah kecil tugas ini akan dibatalkan/dihapus. Catatan sesi fokus tetap disimpan.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus tugas',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              if (saving.current) return;
+              saving.current = true;
+              setBusy(true);
+              try {
+                await taskService.delete(id);
+                backOrHome();
+              } catch (e) {
+                setError(e instanceof Error ? e.message : 'Tugas belum dapat dihapus.');
+              } finally {
+                saving.current = false;
+                setBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -165,12 +258,17 @@ export function TaskDetailScreen() {
           <AppBottomSheet
             visible={scheduleOpen}
             onClose={() => {
-              if (!busy) setScheduleOpen(false);
+              if (!busy) {
+                setScheduleError('');
+                setScheduleOpen(false);
+              }
             }}
             title={blockId ? 'Ubah waktu pengerjaan' : 'Tambah waktu pengerjaan'}
             subtitle={task?.title}
           >
             <View style={styles.sheetContent}>
+              {scheduleError ? <Banner variant="error" message={scheduleError} /> : null}
+
               {/* Mulai */}
               <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
                 WAKTU MULAI
@@ -229,9 +327,9 @@ export function TaskDetailScreen() {
                 </Pressable>
               </View>
 
-              {/* Pengingat */}
+              {/* Pengingat Notifikasi Biasa Saja */}
               <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-                PENGINGAT
+                PENGINGAT SESI (NOTIFIKASI BIASA)
               </AppText>
               <View style={styles.segmentedTray}>
                 {(
@@ -247,6 +345,7 @@ export function TaskDetailScreen() {
                       key={val}
                       onPress={() => setReminder(val)}
                       accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       style={[styles.segmentBtn, active && styles.segmentBtnActive]}
                     >
                       <AppText
@@ -261,57 +360,10 @@ export function TaskDetailScreen() {
                 })}
               </View>
 
-              {/* Mode Alarm */}
-              <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-                MODE PENGINGAT
-              </AppText>
-              <View style={styles.segmentedTray}>
-                <Pressable
-                  onPress={() => setLoud(false)}
-                  accessibilityRole="button"
-                  style={[styles.segmentBtn, !loud && styles.segmentBtnActive]}
-                >
-                  <AppText
-                    variant="labelSmall"
-                    color={!loud ? c.ink : c.muted}
-                    style={!loud ? { fontFamily: fontFamily.semibold } : undefined}
-                  >
-                    Notifikasi biasa
-                  </AppText>
-                </Pressable>
-                <Pressable
-                  onPress={() => setLoud(true)}
-                  accessibilityRole="button"
-                  style={[styles.segmentBtn, loud && styles.segmentBtnActive]}
-                >
-                  <AppText
-                    variant="labelSmall"
-                    color={loud ? c.ink : c.muted}
-                    style={loud ? { fontFamily: fontFamily.semibold } : undefined}
-                  >
-                    Alarm keras
-                  </AppText>
-                </Pressable>
-              </View>
-
               <Button
                 title="Simpan waktu pengerjaan"
                 loading={busy}
-                onPress={() =>
-                  void act(async () => {
-                    await taskService.schedule(
-                      id,
-                      day,
-                      start,
-                      endDay,
-                      end,
-                      reminder === 'NONE' ? null : Number(reminder),
-                      blockId,
-                      loud
-                    );
-                    setScheduleOpen(false);
-                  })
-                }
+                onPress={() => void handleSaveBlock()}
               />
             </View>
           </AppBottomSheet>
@@ -420,20 +472,6 @@ export function TaskDetailScreen() {
               </AppText>
             ) : null}
 
-            {task.profile?.nextAction ? (
-              <View style={styles.nextActionBanner}>
-                <Sparkles size={15} color={c.skyInk} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant="labelSmall" color={c.skyInk} style={{ fontFamily: fontFamily.semibold }}>
-                    Langkah pertama
-                  </AppText>
-                  <AppText variant="bodySmall" color={c.ink}>
-                    {task.profile.nextAction}
-                  </AppText>
-                </View>
-              </View>
-            ) : null}
-
             {overdue && (
               <View style={styles.overdueStrip}>
                 <AppText variant="bodySmall" color="#C25B3B" style={{ fontFamily: fontFamily.medium }}>
@@ -476,6 +514,77 @@ export function TaskDetailScreen() {
                   : 'Tanpa tenggat'}
               </AppText>
             </View>
+          </View>
+
+          {/* Ringkasan Alarm Utama */}
+          <View style={styles.alarmSummaryCard}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/tasks/new', params: { id } })}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Ubah pengaturan alarm tugas"
+              style={({ pressed }) => [styles.alarmSummaryRow, pressed && styles.pressed]}
+            >
+              <View
+                style={[
+                  styles.iconBadge,
+                  { backgroundColor: hasMainAlarm ? c.goldSoft : c.paper, marginBottom: 0 },
+                ]}
+              >
+                {hasMainAlarm ? (
+                  <BellRing size={15} color={c.goldInk} />
+                ) : (
+                  <BellOff size={15} color={c.muted} />
+                )}
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <AppText variant="labelSmall" color={c.muted}>
+                  Alarm utama
+                </AppText>
+                {hasMainAlarm && task.profile?.executionDate && task.profile?.executionTime ? (
+                  <>
+                    <AppText variant="titleSmall" tabularNums color={c.ink} style={styles.metaValue}>
+                      {formatIndonesianDateShort(task.profile.executionDate)} · {task.profile.executionTime}
+                    </AppText>
+                    <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+                      Suara: {mainAlarmSoundLabel}
+                      {task.profile.snoozedUntilIso
+                        ? ` · Ditunda hingga ${formatClock(new Date(task.profile.snoozedUntilIso))}`
+                        : ''}
+                    </AppText>
+                  </>
+                ) : (
+                  <AppText variant="titleSmall" color={c.muted}>
+                    Tidak aktif
+                  </AppText>
+                )}
+              </View>
+              <ChevronRight size={16} color={c.muted} />
+            </Pressable>
+
+            {hasMainAlarm && alarmWarning ? (
+              <View style={styles.alarmPermStrip}>
+                <AlertTriangle size={14} color={c.goldInk} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+                    Alarm perlu izin
+                  </AppText>
+                  <AppText variant="bodySmall" color={c.ink}>
+                    Izin notifikasi atau alarm tepat waktu belum aktif sepenuhnya.
+                  </AppText>
+                </View>
+                <Pressable
+                  disabled={busy}
+                  onPress={() => void handleCheckAlarmPermissions()}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.alarmPermCta, pressed && styles.pressed]}
+                >
+                  <AppText variant="labelSmall" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+                    Periksa
+                  </AppText>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
 
           {/* Primary Action Dock */}
@@ -681,7 +790,7 @@ export function TaskDetailScreen() {
             </View>
           </View>
 
-          {/* Card: Waktu Pengerjaan (Work Blocks) */}
+          {/* Card: Waktu Pengerjaan (Work Sessions — Notifikasi Biasa Saja) */}
           <View style={styles.card}>
             <View style={styles.sectionHeaderRow}>
               <AppText variant="titleMedium" style={styles.sectionTitle}>
@@ -704,46 +813,29 @@ export function TaskDetailScreen() {
 
             {blocks.length === 0 ? (
               <AppText variant="bodySmall" color={c.muted}>
-                Belum dijadwalkan ke kalender. Ketuk &quot;Atur jadwal&quot; untuk memilih jam pengerjaan atau alarm keras.
+                Belum dijadwalkan ke kalender. Ketuk &quot;Atur jadwal&quot; untuk menambahkan sesi pengerjaan dengan pengingat biasa.
               </AppText>
             ) : (
               <View style={styles.blocksList}>
                 {blocks.map((block) => {
                   const from = new Date(block.startTime);
                   const to = new Date(block.endTime);
-                  const isLoudBlock =
-                    block.id === 'task-block-legacy-' + id &&
-                    ['ALARM', 'BOTH'].includes(task.profile?.alertMode ?? 'NONE');
 
                   return (
                     <View key={block.id} style={styles.blockRow}>
-                      <View
-                        style={[
-                          styles.blockDot,
-                          { backgroundColor: isLoudBlock ? '#C25B3B' : c.skyInk },
-                        ]}
-                      />
+                      <View style={[styles.blockDot, { backgroundColor: c.skyInk }]} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <AppText variant="labelLarge" tabularNums color={c.ink}>
                           {formatIndonesianDateShort(formatLocalDate(from))} · {formatClock(from)}–{formatClock(to)}
                         </AppText>
                         <View style={styles.blockMetaRow}>
-                          {isLoudBlock ? (
-                            <>
-                              <BellRing size={11} color="#C25B3B" />
-                              <AppText variant="bodySmall" color="#C25B3B" style={{ fontSize: 11 }}>
-                                Alarm keras aktif
-                              </AppText>
-                            </>
-                          ) : (
-                            <AppText variant="bodySmall" color={c.muted} style={{ fontSize: 11 }}>
-                              {block.reminderMinutes === null
-                                ? 'Tanpa pengingat'
-                                : block.reminderMinutes === 0
-                                  ? 'Notifikasi tepat waktu'
-                                  : `Pengingat ${block.reminderMinutes} mnt sebelum`}
-                            </AppText>
-                          )}
+                          <AppText variant="bodySmall" color={c.muted} style={{ fontSize: 11 }}>
+                            {block.reminderMinutes === null
+                              ? 'Tanpa pengingat'
+                              : block.reminderMinutes === 0
+                                ? 'Notifikasi tepat waktu'
+                                : `Pengingat ${block.reminderMinutes} mnt sebelum`}
+                          </AppText>
                         </View>
                       </View>
 
@@ -752,7 +844,7 @@ export function TaskDetailScreen() {
                           disabled={busy}
                           onPress={() => {
                             setBlockId(block.id);
-                            setLoud(isLoudBlock);
+                            setScheduleError('');
                             setDay(formatLocalDate(from));
                             setEndDay(formatLocalDate(to));
                             setStart(formatClock(from));
@@ -772,10 +864,10 @@ export function TaskDetailScreen() {
                         <Pressable
                           disabled={busy}
                           onPress={() =>
-                            Alert.alert('Hapus blok waktu?', 'Tugas dan tenggat tetap tersimpan.', [
+                            Alert.alert('Hapus waktu pengerjaan?', 'Tugas, tenggat, dan alarm utama tetap tersimpan.', [
                               { text: 'Batal', style: 'cancel' },
                               {
-                                text: 'Hapus blok',
+                                text: 'Hapus jadwal',
                                 style: 'destructive',
                                 onPress: () => void act(() => taskService.deleteBlock(block.id)),
                               },
@@ -796,28 +888,41 @@ export function TaskDetailScreen() {
             )}
           </View>
 
-          {/* Quiet Cancel Action */}
-          {task.status !== 'CANCELLED' && (
+          {/* Quiet Footer Actions: Batalkan & Hapus */}
+          <View style={styles.footerActionsRow}>
+            {task.status !== 'CANCELLED' && (
+              <Pressable
+                disabled={busy}
+                onPress={() =>
+                  Alert.alert('Batalkan tugas?', 'Alarm dan pengingat akan dihentikan, riwayat pekerjaan tetap tersimpan.', [
+                    { text: 'Kembali', style: 'cancel' },
+                    {
+                      text: 'Batalkan tugas',
+                      style: 'destructive',
+                      onPress: () => void act(() => taskService.setStatus(id, 'CANCELLED')),
+                    },
+                  ])
+                }
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.cancelFooterBtn, pressed && styles.pressed]}
+              >
+                <AppText variant="labelMedium" color={c.muted}>
+                  Batalkan tugas
+                </AppText>
+              </Pressable>
+            )}
+
             <Pressable
               disabled={busy}
-              onPress={() =>
-                Alert.alert('Batalkan tugas?', 'Riwayat pekerjaan tetap tersimpan.', [
-                  { text: 'Kembali', style: 'cancel' },
-                  {
-                    text: 'Batalkan tugas',
-                    style: 'destructive',
-                    onPress: () => void act(() => taskService.setStatus(id, 'CANCELLED')),
-                  },
-                ])
-              }
+              onPress={handleDeleteTask}
               accessibilityRole="button"
               style={({ pressed }) => [styles.cancelFooterBtn, pressed && styles.pressed]}
             >
-              <AppText variant="labelMedium" color={c.muted}>
-                Batalkan tugas ini
+              <AppText variant="labelMedium" color="#C25B3B">
+                Hapus tugas
               </AppText>
             </Pressable>
-          )}
+          </View>
         </>
       )}
     </Screen>
@@ -889,16 +994,6 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
     color: c.muted,
   },
-  nextActionBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: c.paper,
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: c.line,
-  },
   overdueStrip: {
     backgroundColor: c.peach,
     borderRadius: 12,
@@ -935,6 +1030,36 @@ const styles = StyleSheet.create({
   },
   metaValue: {
     fontFamily: fontFamily.display,
+  },
+  alarmSummaryCard: {
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  alarmSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    minHeight: 58,
+  },
+  alarmPermStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: c.goldSoft,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: c.line,
+  },
+  alarmPermCta: {
+    backgroundColor: c.ink,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
   },
   actionDock: {
     gap: space[2],
@@ -1113,11 +1238,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  footerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[5],
+    paddingBottom: space[4],
+  },
   cancelFooterBtn: {
     minHeight: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space[2],
+    paddingHorizontal: space[2],
   },
   sheetContent: {
     gap: space[3],

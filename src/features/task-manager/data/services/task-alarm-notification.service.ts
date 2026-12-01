@@ -36,6 +36,9 @@ function getNotifications() {
 
 let alarmWarning: string | null = null;
 const statusListeners = new Set<(warning: string | null) => void>();
+export function getTaskAlarmWarning(): string | null {
+  return alarmWarning;
+}
 export function subscribeTaskAlarmStatus(listener: (warning: string | null) => void): () => void {
   statusListeners.add(listener); listener(alarmWarning);
   return () => { statusListeners.delete(listener); };
@@ -157,9 +160,9 @@ export class TaskAlarmNotificationService {
             identifier: `managed-task-exec-${task.id}`,
             content: {
               title: isLoudAlarm
-                ? '🚨 ALARM TUGAS: Waktunya Kerjakan Sekarang!'
-                : '🔔 Pengingat Jadwal Pengerjaan Tugas',
-              body: `${contextPrefix}${task.title} · Ketuk untuk mulai fokus sekarang (Deadline: ${task.deadlineDate} ${task.deadlineTime}).`,
+                ? 'Alarm Tugas MyLife'
+                : 'Pengingat Jadwal Pengerjaan Tugas',
+              body: `${contextPrefix}${task.title}${task.hasDeadline === false ? '' : ` · Tenggat: ${task.deadlineDate} ${task.deadlineTime}`}`,
               sound: 'default',
               data: {
                 managedTaskId: task.id,
@@ -183,6 +186,30 @@ export class TaskAlarmNotificationService {
       if (Platform.OS === 'android' && !(await notifications.getExactAlarmPermissionsAsync()).granted) ready = false;
       return publishStatus(ready);
     } catch { return publishStatus(false); }
+  }
+
+  static async getAlarmPermissionState(): Promise<{
+    supported: boolean;
+    notificationsGranted: boolean;
+    exactAlarmGranted: boolean;
+  }> {
+    const notifications = getNotifications();
+    if (!notifications) {
+      return { supported: false, notificationsGranted: false, exactAlarmGranted: false };
+    }
+    try {
+      const perm = await notifications.getPermissionsAsync();
+      const notificationsGranted =
+        perm.status === 'granted' ||
+        perm.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL;
+      const exactAlarmGranted =
+        Platform.OS === 'android'
+          ? Boolean((await notifications.getExactAlarmPermissionsAsync()).granted)
+          : true;
+      return { supported: true, notificationsGranted, exactAlarmGranted };
+    } catch {
+      return { supported: false, notificationsGranted: false, exactAlarmGranted: false };
+    }
   }
 
   static async requestExactAlarmPermission(): Promise<void> {

@@ -10,10 +10,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import {
   BellRing,
-  Play,
   Clock,
   Volume2,
   CalendarClock,
@@ -37,71 +35,103 @@ import { TaskAlarmAudioService } from '../../data/services/task-alarm-audio.serv
 
 const s = colors.sprout;
 
+/** Durasi bunyi maksimal alarm utama sebelum berhenti otomatis (2 menit). */
+export const MAX_ALARM_RING_DURATION_MS = 120_000;
+const TEST_ALARM_DURATION_MS = 10_000;
+const SNOOZE_DURATION_MINUTES = 5;
+
 export const AlarmRingingModal: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = screenGutter(width - insets.left - insets.right);
   const reducedMotion = useReducedMotion();
-  const [ringingTask, setRingingTask] = useState<ManagedTaskEntity | null>(
-    null
-  );
+  const [ringingTask, setRingingTask] = useState<ManagedTaskEntity | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isTest, setIsTest] = useState(false);
   const pendingActions = useRef(new Set<string>());
   const [nowClock, setNowClock] = useState(() => {
     const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(
-      d.getMinutes()
-    ).padStart(2, '0')}`;
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
 
   useEffect(() => {
-    let testStopTimer: ReturnType<typeof setTimeout> | null = null;
+    let autoStopTimer: ReturnType<typeof setTimeout> | null = null;
     let generation = 0;
     let active = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
     let currentTask: ManagedTaskEntity | null = null;
     let testingAlarm = false;
+
+    const resolvePlaybackUris = (task: ManagedTaskEntity) => ({
+      primaryUri: task.resolvedAlarmSound?.uri ?? task.alarmTrackUri,
+      fallbackUri: task.resolvedAlarmSound?.fallbackUri ?? null,
+    });
+
+    const clearAutoStop = () => {
+      if (autoStopTimer) clearTimeout(autoStopTimer);
+      autoStopTimer = null;
+    };
+
     const unsubscribe = subscribeRingingAlarm((task, testing) => {
       const currentGeneration = ++generation;
-      if (testStopTimer) clearTimeout(testStopTimer);
-      testStopTimer = null;
+      clearAutoStop();
       setRingingTask(task);
-      currentTask = task; testingAlarm = testing;
+      currentTask = task;
+      testingAlarm = testing;
       setActionError(null);
       setIsTest(testing);
+
       if (task && active) {
-        void TaskAlarmAudioService.startAlarmRinging(task.alarmTrackUri).catch(() => {
+        const { primaryUri, fallbackUri } = resolvePlaybackUris(task);
+        void TaskAlarmAudioService.startAlarmRinging(primaryUri, fallbackUri).catch(() => {
           if (currentGeneration === generation) setActionError('Suara alarm belum dapat diputar.');
         });
-        if (testing) testStopTimer = setTimeout(() => {
-          if (currentGeneration !== generation) return;
-          TaskAlarmAudioService.stopAlarmRinging();
-          clearRingingAlarm();
-        }, 10_000);
+
+        if (testing) {
+          autoStopTimer = setTimeout(() => {
+            if (currentGeneration !== generation) return;
+            TaskAlarmAudioService.stopAlarmRinging();
+            clearRingingAlarm();
+          }, TEST_ALARM_DURATION_MS);
+        } else {
+          // Batas bunyi maksimal 2 menit: hentikan otomatis, tugas tetap belum selesai.
+          autoStopTimer = setTimeout(() => {
+            if (currentGeneration !== generation) return;
+            TaskAlarmAudioService.stopAlarmRinging();
+            clearRingingAlarm();
+            const expire = managedTaskRepository.expireTaskAlarm
+              ? managedTaskRepository.expireTaskAlarm(task.id)
+              : managedTaskRepository.dismissTaskAlarm(task.id);
+            void expire.catch(() => {
+              // Alarm sudah dibungkam secara lokal untuk kejadian ini.
+            });
+          }, MAX_ALARM_RING_DURATION_MS);
+        }
       } else {
         TaskAlarmAudioService.stopAlarmRinging();
       }
     });
 
-    const appState = AppState.addEventListener('change', state => {
+    const appState = AppState.addEventListener('change', (state) => {
       const wasActive = active;
       active = state === 'active';
-      if (!active) TaskAlarmAudioService.stopAlarmRinging();
-      else if (!wasActive && currentTask && !testingAlarm) {
-        void TaskAlarmAudioService.startAlarmRinging(currentTask.alarmTrackUri).catch(() => setActionError('Suara alarm belum dapat diputar.'));
+      if (!active) {
+        TaskAlarmAudioService.stopAlarmRinging();
+      } else if (!wasActive && currentTask && !testingAlarm) {
+        const { primaryUri, fallbackUri } = resolvePlaybackUris(currentTask);
+        void TaskAlarmAudioService.startAlarmRinging(primaryUri, fallbackUri).catch(() =>
+          setActionError('Suara alarm belum dapat diputar.')
+        );
       }
     });
 
     const interval = setInterval(() => {
       const d = new Date();
-      setNowClock(
-        `${String(d.getHours()).padStart(2, '0')}:${String(
-          d.getMinutes()
-        ).padStart(2, '0')}`
-      );
-      if (active) void managedTaskRepository.checkDueAlarmsNow().catch(error => {
-        console.error('[AlarmRingingModal] Gagal memeriksa alarm:', error);
-      });
+      setNowClock(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+      if (active) {
+        void managedTaskRepository.checkDueAlarmsNow().catch((error) => {
+          console.error('[AlarmRingingModal] Gagal memeriksa alarm:', error);
+        });
+      }
     }, 6000);
 
     return () => {
@@ -109,7 +139,7 @@ export const AlarmRingingModal: React.FC = () => {
       unsubscribe();
       appState.remove();
       clearInterval(interval);
-      if (testStopTimer) clearTimeout(testStopTimer);
+      clearAutoStop();
       TaskAlarmAudioService.stopAlarmRinging();
       clearRingingAlarm();
     };
@@ -126,22 +156,23 @@ export const AlarmRingingModal: React.FC = () => {
     try {
       await work();
     } catch (error) {
-      Alert.alert('Alarm sudah dihentikan', error instanceof Error
-        ? 'Perubahan tugas belum tersimpan: ' + error.message
-        : 'Perubahan tugas belum tersimpan. Coba lagi dari Manajemen Tugas.');
-    } finally { pendingActions.current.delete(taskId); }
+      Alert.alert(
+        'Alarm sudah dihentikan',
+        error instanceof Error
+          ? 'Perubahan tugas belum tersimpan: ' + error.message
+          : 'Perubahan tugas belum tersimpan. Coba lagi dari daftar tugas.'
+      );
+    } finally {
+      pendingActions.current.delete(taskId);
+    }
   };
 
-  const handleStartFocusNow = () => runAction(async () => {
-    await managedTaskRepository.dismissTaskAlarm(ringingTask.id);
-    router.push({pathname:'/tasks/[id]',params:{id:ringingTask.id}});
-  });
-
-  const handleSnooze = (minutes: number) => runAction(() => managedTaskRepository.snoozeTaskAlarm(ringingTask.id, minutes));
-
   const handleDismiss = () => runAction(() => managedTaskRepository.dismissTaskAlarm(ringingTask.id));
-
+  const handleSnoozeFiveMinutes = () =>
+    runAction(() => managedTaskRepository.snoozeTaskAlarm(ringingTask.id, SNOOZE_DURATION_MINUTES));
   const handleMarkDone = () => runAction(() => managedTaskRepository.toggleTaskCompletion(ringingTask.id));
+
+  const displaySoundName = ringingTask.resolvedAlarmSound?.name ?? ringingTask.alarmTrackName;
 
   return (
     <Modal
@@ -151,47 +182,68 @@ export const AlarmRingingModal: React.FC = () => {
       statusBarTranslucent
       onRequestClose={handleDismiss}
     >
-      <View style={[styles.fullScreenRoot, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
+      <View
+        style={[
+          styles.fullScreenRoot,
+          {
+            paddingTop: insets.top,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            paddingBottom: insets.bottom,
+          },
+        ]}
+      >
         <View style={[styles.column, { paddingHorizontal: gutter }]}>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.alarmBody}>
-            {actionError && <View style={styles.errorNotice}>
-              <AppText color="onErrorContainer" accessibilityLiveRegion="polite">{actionError}</AppText>
-            </View>}
-            {/* Top Pulsing Badge */}
+            {actionError && (
+              <View style={styles.errorNotice}>
+                <AppText color="onErrorContainer" accessibilityLiveRegion="polite">
+                  {actionError}
+                </AppText>
+              </View>
+            )}
+
+            {/* Top Badge */}
             <View style={styles.topAlertPill}>
               <BellRing size={16} color={s.ink} strokeWidth={2.6} />
               <AppText style={styles.topAlertPillText}>
-                {isTest ? 'Tes alarm, maksimal 10 detik' : 'Pengingat mulai tugas'}
+                {isTest ? 'Tes alarm · maks. 10 detik' : 'Pengingat Tugas'}
               </AppText>
             </View>
 
-            {/* Big Alarm Clock Readout */}
+            {/* Alarm Clock Readout */}
             <View style={styles.clockBlock}>
               <AppText style={styles.bigClockText} tabularNums>
                 {nowClock}
               </AppText>
               <AppText style={styles.wakeHeadline}>
-                {isTest ? 'Uji suara alarm' : 'Waktu mulai tugas'}
+                {isTest
+                  ? 'Uji suara alarm'
+                  : `${formatDayAndDateIndo(ringingTask.executionDate)} · ${ringingTask.executionTime}`}
               </AppText>
             </View>
 
-            {/* Center Task Details Card */}
+            {/* Task Summary Card */}
             <View style={styles.taskCommandCard}>
               <View style={styles.contextBadgeRow}>
                 <View style={styles.contextChip}>
                   <AppText style={styles.contextChipText}>
-                    {ringingTask.courseOrContext || 'Tugas'}
+                    {ringingTask.courseOrContext || 'Alarm Utama'}
                   </AppText>
                 </View>
-                <View style={styles.durationChip}>
-                  <Clock size={12} color={s.forest} strokeWidth={2.4} />
-                  <AppText style={styles.durationChipText}>
-                    Estimasi {ringingTask.estimatedMinutes} mnt
-                  </AppText>
-                </View>
+                {ringingTask.estimatedMinutes > 0 && (
+                  <View style={styles.durationChip}>
+                    <Clock size={12} color={s.forest} strokeWidth={2.4} />
+                    <AppText style={styles.durationChipText}>
+                      Estimasi {ringingTask.estimatedMinutes} mnt
+                    </AppText>
+                  </View>
+                )}
               </View>
 
-              <AppText style={styles.taskTitleText}>{ringingTask.title}</AppText>
+              <AppText style={styles.taskTitleText} numberOfLines={3}>
+                {ringingTask.title}
+              </AppText>
 
               {ringingTask.notes ? (
                 <AppText style={styles.taskNotesText} numberOfLines={2}>
@@ -199,93 +251,70 @@ export const AlarmRingingModal: React.FC = () => {
                 </AppText>
               ) : null}
 
-              {/* Deadline Reminder Box */}
-              <View style={styles.deadlineBanner}>
-                <CalendarClock size={16} color={colors.warning} strokeWidth={2.4} />
-                <View style={{ flex: 1 }}>
-                  <AppText style={styles.deadlineBannerLabel}>
-                    Tenggat
-                  </AppText>
-                  <AppText style={styles.deadlineBannerValue}>
-                    {formatDayAndDateIndo(ringingTask.deadlineDate)}, Pukul{' '}
-                    {ringingTask.deadlineTime}
-                  </AppText>
+              {ringingTask.hasDeadline !== false && (
+                <View style={styles.deadlineBanner}>
+                  <CalendarClock size={16} color={colors.warning} strokeWidth={2.4} />
+                  <View style={{ flex: 1 }}>
+                    <AppText style={styles.deadlineBannerLabel}>Tenggat</AppText>
+                    <AppText style={styles.deadlineBannerValue}>
+                      {formatDayAndDateIndo(ringingTask.deadlineDate)}, Pukul {ringingTask.deadlineTime}
+                    </AppText>
+                  </View>
                 </View>
-              </View>
+              )}
 
-              {/* Playing Song Indicator */}
               <View style={styles.audioPlayingStrip}>
                 <Volume2 size={16} color={s.forest} strokeWidth={2.5} />
                 <AppText style={styles.audioPlayingText} numberOfLines={1}>
-                  Pilihan suara alarm: {ringingTask.alarmTrackName}
+                  Suara: {displaySoundName}
                 </AppText>
               </View>
             </View>
 
-            {!isTest && <View style={styles.actionsStack}>
-              {/* 1. Primary Action: Start Working Now */}
-              <Pressable
-                onPress={handleStartFocusNow}
-                accessibilityRole="button"
-                accessibilityLabel="Mulai kerjakan tugas sekarang"
-                style={({ pressed }) => [
-                  styles.startNowButton,
-                  pressed && { transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <Play size={20} color={s.ink} fill={s.ink} strokeWidth={2.4} />
-                <AppText style={styles.startNowButtonText}>
-                  Mulai Kerjakan Sekarang
-                </AppText>
-              </Pressable>
+            {/* Secondary Actions: Tunda 5 Menit & Tandai Selesai */}
+            {!isTest && (
+              <View style={styles.actionsStack}>
+                <View style={styles.secondaryButtonsRow}>
+                  <Pressable
+                    onPress={handleSnoozeFiveMinutes}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tunda alarm 5 menit"
+                    style={({ pressed }) => [styles.snoozeBtn, pressed && { opacity: 0.8 }]}
+                  >
+                    <Clock size={16} color={colors.surfaceContainerLowest} strokeWidth={2.3} />
+                    <AppText style={styles.snoozeBtnText}>Tunda 5 Menit</AppText>
+                  </Pressable>
 
-              {/* 2. Snooze Options */}
-              <View style={styles.snoozeBlock}>
-                <AppText style={styles.snoozeHeaderLabel}>
-                  Tunda selama
-                </AppText>
-                <View style={styles.snoozeButtonsRow}>
-                  {[5, 10, 15].map((mins) => (
-                    <Pressable
-                      key={mins}
-                      onPress={() => handleSnooze(mins)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Tunda alarm ${mins} menit`}
-                      style={({ pressed }) => [
-                        styles.snoozeBtn,
-                        pressed && { opacity: 0.8 },
-                      ]}
-                    >
-                      <Clock size={13} color={colors.surfaceContainerLowest} strokeWidth={2.3} />
-                      <AppText style={styles.snoozeBtnText}>+{mins} Menit</AppText>
-                    </Pressable>
-                  ))}
+                  <Pressable
+                    onPress={handleMarkDone}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tandai tugas sudah selesai"
+                    style={({ pressed }) => [styles.markDoneBtn, pressed && { opacity: 0.8 }]}
+                  >
+                    <CheckCircle2 size={16} color={s.forest} strokeWidth={2.4} />
+                    <AppText style={styles.markDoneBtnText}>Tandai Selesai</AppText>
+                  </Pressable>
                 </View>
-              </View>
 
-              {/* 3. Secondary Actions: Mark Done or Dismiss */}
-              <View style={styles.bottomSecondaryRow}>
-                <Pressable
-                  onPress={handleMarkDone}
-                  accessibilityRole="button"
-                  accessibilityLabel="Tandai tugas sudah selesai"
-                  style={styles.secondaryActionBtn}
-                >
-                  <CheckCircle2 size={16} color={colors.onHeroMuted} strokeWidth={2.4} />
-                  <AppText style={styles.secondaryActionText}>
-                    Tandai Sudah Selesai
-                  </AppText>
-                </Pressable>
-
+                <AppText style={styles.autoStopHint}>
+                  Alarm berhenti otomatis dalam 2 menit jika tidak ditanggapi.
+                </AppText>
               </View>
-            </View>}
+            )}
           </ScrollView>
+
+          {/* Primary Action: Hentikan */}
           <View style={styles.dismissFooter}>
-            <Pressable onPress={handleDismiss} accessibilityRole="button"
-              accessibilityLabel={isTest ? 'Hentikan tes alarm' : 'Matikan alarm'}
-              style={({ pressed }) => [styles.startNowButton, pressed && { opacity: 0.8 }]}>
-              <X size={20} color={s.ink} />
-              <AppText style={styles.startNowButtonText}>{isTest ? 'Hentikan Tes Alarm' : 'Matikan Alarm'}</AppText>
+            <Pressable
+              onPress={handleDismiss}
+              accessibilityRole="button"
+              accessibilityLabel={isTest ? 'Hentikan tes alarm' : 'Hentikan alarm'}
+              style={({ pressed }) => [styles.stopButton, pressed && { opacity: 0.85 }]}
+            >
+              <X size={20} color={s.ink} strokeWidth={2.6} />
+              <AppText style={styles.stopButtonText}>
+                {isTest ? 'Hentikan Tes Alarm' : 'Hentikan'}
+              </AppText>
             </Pressable>
           </View>
         </View>
@@ -298,7 +327,13 @@ const styles = StyleSheet.create({
   fullScreenRoot: { flex: 1, backgroundColor: colors.inverseSurface },
   column: { flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
   scroll: { flex: 1 },
-  alarmBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: layout.sectionGap, paddingVertical: layout.screenTop },
+  alarmBody: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: layout.sectionGap,
+    paddingVertical: layout.screenTop,
+  },
   errorNotice: { backgroundColor: colors.errorContainer, padding: space[3], borderRadius: radius.md, width: '100%' },
   dismissFooter: { paddingTop: space[2], paddingBottom: space[4] },
   topAlertPill: {
@@ -327,8 +362,8 @@ const styles = StyleSheet.create({
     color: colors.surfaceContainerLowest,
   },
   wakeHeadline: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.titleMedium.fontSize,
+    fontFamily: fontFamily.semibold,
+    fontSize: typography.titleSmall.fontSize,
     color: colors.onHeroMuted,
   },
   taskCommandCard: {
@@ -424,10 +459,57 @@ const styles = StyleSheet.create({
   },
   actionsStack: {
     width: '100%',
-    gap: space[3],
+    gap: space[2],
   },
-  startNowButton: {
+  secondaryButtonsRow: {
+    flexDirection: 'row',
+    gap: space[2],
+  },
+  snoozeBtn: {
+    flex: 1,
     minHeight: touchTarget.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: stroke.hairline,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    borderRadius: radius.lg,
+    paddingVertical: space[3],
+    paddingHorizontal: space[3],
+  },
+  snoozeBtnText: {
+    fontFamily: fontFamily.semibold,
+    fontSize: typography.labelLarge.fontSize,
+    color: colors.surfaceContainerLowest,
+  },
+  markDoneBtn: {
+    flex: 1,
+    minHeight: touchTarget.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+    backgroundColor: s.leafSoft,
+    borderRadius: radius.lg,
+    paddingVertical: space[3],
+    paddingHorizontal: space[3],
+  },
+  markDoneBtnText: {
+    fontFamily: fontFamily.bold,
+    fontSize: typography.labelLarge.fontSize,
+    color: s.forest,
+  },
+  autoStopHint: {
+    fontFamily: fontFamily.regular,
+    fontSize: typography.labelSmall.fontSize,
+    color: colors.onHeroMuted,
+    textAlign: 'center',
+    opacity: 0.85,
+  },
+  stopButton: {
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -438,65 +520,9 @@ const styles = StyleSheet.create({
     borderWidth: stroke.selected,
     borderColor: '#FFF3C4',
   },
-  startNowButtonText: {
+  stopButtonText: {
     fontFamily: fontFamily.bold,
     fontSize: typography.titleMedium.fontSize,
     color: s.ink,
   },
-  snoozeBlock: {
-    alignItems: 'center',
-    gap: space[2],
-  },
-  snoozeHeaderLabel: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    letterSpacing: 0.8,
-    color: colors.onHeroMuted,
-  },
-  snoozeButtonsRow: {
-    flexDirection: 'row',
-    gap: space[2],
-    width: '100%',
-  },
-  snoozeBtn: {
-    minHeight: touchTarget.min,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[1],
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderWidth: stroke.hairline,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: radius.lg,
-    paddingVertical: space[3],
-  },
-  snoozeBtnText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: colors.surfaceContainerLowest,
-  },
-  bottomSecondaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: space[2],
-    marginTop: space[0.5],
-  },
-  secondaryActionBtn: {
-    minHeight: touchTarget.min,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[1],
-    paddingVertical: space[2],
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  secondaryActionText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: colors.onHeroMuted,
-  },
 });
-

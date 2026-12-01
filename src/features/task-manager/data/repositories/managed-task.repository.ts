@@ -7,6 +7,10 @@ import { userSettings, tasks, taskProfiles, taskSteps } from '@/db/schema';
 import { formatLocalDate, isDateOnly, localTimeToIso } from '@/shared/utils/local-date';
 import { validateManagedTask } from '../../domain/managed-task-validation';
 import {
+  isFollowingDefaultAlarmSound,
+  resolveEffectiveAlarmSound,
+} from '../../domain/alarm-sound';
+import {
   BUILT_IN_ALARM_TRACKS,
   type CreateManagedTaskInput,
   type CustomAlarmTrack,
@@ -69,6 +73,16 @@ export function clearRingingAlarm(): void {
   notifyAlarmListeners();
 }
 
+export function clearRingingAlarmIfMatches(taskId: string): void {
+  if (currentRingingTask?.id === taskId) {
+    clearRingingAlarm();
+  }
+}
+
+export function clearSilencedOccurrence(taskId: string): void {
+  silencedOccurrences.delete(taskId);
+}
+
 function alarmOccurrenceKey(task: ManagedTaskEntity): string {
   return task.snoozedUntilIso ? 'snooze:' + task.snoozedUntilIso : task.executionDate + 'T' + task.executionTime;
 }
@@ -76,20 +90,39 @@ function alarmOccurrenceKey(task: ManagedTaskEntity): string {
 export class ManagedTaskRepository {
   private alarmUpdates: Promise<void> = Promise.resolve();
 
+  private readGlobalDefaultAlarmSound(connection: Pick<TaskConnection, 'select'>) {
+    const rows = connection.select().from(userSettings).all();
+    const map = new Map(rows.map((row) => [row.key, row.value]));
+    return {
+      id: map.get('default_alarm_track_id') ?? null,
+      name: map.get('default_alarm_track_name') ?? null,
+      uri: map.get('default_alarm_track_uri') || null,
+    };
+  }
+
   private readTasks(connection: Pick<TaskConnection, 'select'>): ManagedTaskEntity[] {
     const profiles = connection.select().from(taskProfiles).all();
     const coreMap = new Map(connection.select().from(tasks).all().map(task => [task.id, task]));
     const steps = connection.select().from(taskSteps).all();
+    const globalDefault = this.readGlobalDefaultAlarmSound(connection);
     return profiles.flatMap(profile => {
       const core = coreMap.get(profile.id);
       if (!core || !profile.executionDate || !profile.executionTime) return [];
       const prefix = profile.context ? '['+profile.context+'] ' : '';
+      const usesDefault = isFollowingDefaultAlarmSound(profile.alarmTrackId);
+      const resolvedSound = resolveEffectiveAlarmSound(
+        usesDefault ? null : { id: profile.alarmTrackId, name: profile.alarmTrackName, uri: profile.alarmTrackUri },
+        globalDefault
+      );
       return [{ id: core.id, title: prefix && core.title.startsWith(prefix) ? core.title.slice(prefix.length) : core.title,
         courseOrContext: profile.context, categoryType: profile.categoryType as ManagedTaskEntity['categoryType'], notes: core.description,
         priority: core.priority as ManagedTaskEntity['priority'], estimatedMinutes: core.estimatedMinutes,
         executionDate: profile.executionDate, executionTime: profile.executionTime,
         deadlineDate: core.dueDate ?? profile.executionDate, deadlineTime: profile.deadlineTime ?? '23:59',
-        alertMode: profile.alertMode as ManagedTaskEntity['alertMode'], alarmTrackId: profile.alarmTrackId, alarmTrackName: profile.alarmTrackName, alarmTrackUri: profile.alarmTrackUri,
+        hasDeadline: Boolean(core.dueDate),
+        alertMode: profile.alertMode as ManagedTaskEntity['alertMode'],
+        alarmTrackId: profile.alarmTrackId, alarmTrackName: profile.alarmTrackName, alarmTrackUri: profile.alarmTrackUri,
+        resolvedAlarmSound: resolvedSound, usesDefaultAlarmSound: usesDefault,
         snoozeMinutes: profile.snoozeMinutes, snoozedUntilIso: profile.snoozedUntilIso, lastAlarmFiredKey: profile.lastAlarmFiredKey,
         autoAddToToday: false, subtasks: steps.filter(step => step.taskId === core.id).sort((a,b)=>a.sortOrder-b.sortOrder).map(step=>({id:step.id,title:step.title,isCompleted:!!step.isCompleted})),
         isCompleted: normalizeTaskStatus(core.status) === 'COMPLETED', completedAt: core.completedAt, createdAt: core.createdAt, updatedAt: core.updatedAt }];
@@ -113,9 +146,12 @@ export class ManagedTaskRepository {
 
   private writeTasks(connection: TaskConnection, list: ManagedTaskEntity[]): void {
     list.forEach(validateManagedTask);
+    const existingProfiles = new Map(connection.select().from(taskProfiles).all().map(p => [p.id, p]));
     for (const item of list) {
-      const fields = { id:item.id, planningState:'READY', estimateKnown:1, context:item.courseOrContext, categoryType:item.categoryType,
-        executionDate:item.executionDate, executionTime:item.executionTime, deadlineTime:item.deadlineTime, alertMode:item.alertMode,
+      const existing = existingProfiles.get(item.id);
+      const persistedDeadlineTime = item.hasDeadline === false ? null : (existing ? (existing.deadlineTime ?? item.deadlineTime) : item.deadlineTime);
+      const fields = { id:item.id, planningState: existing?.planningState ?? 'READY', estimateKnown: existing?.estimateKnown ?? 1, context:item.courseOrContext, categoryType:item.categoryType,
+        executionDate:item.executionDate, executionTime:item.executionTime, deadlineTime: persistedDeadlineTime, alertMode:item.alertMode,
         alarmTrackId:item.alarmTrackId, alarmTrackName:item.alarmTrackName, alarmTrackUri:item.alarmTrackUri,
         snoozeMinutes:item.snoozeMinutes, snoozedUntilIso:item.snoozedUntilIso,lastAlarmFiredKey:item.lastAlarmFiredKey };
       connection.insert(taskProfiles).values(fields).onConflictDoUpdate({target:taskProfiles.id,set:fields}).run();
@@ -282,7 +318,7 @@ export class ManagedTaskRepository {
     await this.reconcileAlarms();
   }
 
-  async snoozeTaskAlarm(id: string, minutes: number): Promise<void> {
+  async snoozeTaskAlarm(id: string, minutes = 5): Promise<void> {
     if (!Number.isSafeInteger(minutes) || minutes <= 0) throw new Error('Durasi tunda harus berupa menit positif.');
     const snoozedUntilIso = new Date(Date.now() + minutes * 60_000).toISOString();
     this.mutateTasks(current => current.map(item => item.id === id ? {
@@ -298,7 +334,24 @@ export class ManagedTaskRepository {
     const todayKey = formatLocalDate(now) + '-' + now.getHours() + ':' + now.getMinutes();
     this.mutateTasks(current => current.map(item => item.id === id ? {
       ...item, snoozedUntilIso: null,
-      lastAlarmFiredKey: item.executionDate + 'T' + item.executionTime + '|' + todayKey,
+      lastAlarmFiredKey: item.executionDate + 'T' + item.executionTime + '|dismissed|' + todayKey,
+      updatedAt: now.toISOString(),
+    } : item));
+    clearRingingAlarm();
+    notifyDataListeners();
+    await this.reconcileAlarms();
+  }
+
+  /**
+   * Dipanggil ketika batas bunyi 2 menit habis tanpa respons pengguna:
+   * menghentikan alarm & snooze tanpa menandai tugas sebagai selesai.
+   */
+  async expireTaskAlarm(id: string): Promise<void> {
+    const now = new Date();
+    const todayKey = formatLocalDate(now) + '-' + now.getHours() + ':' + now.getMinutes();
+    this.mutateTasks(current => current.map(item => item.id === id ? {
+      ...item, snoozedUntilIso: null,
+      lastAlarmFiredKey: item.executionDate + 'T' + item.executionTime + '|expired|' + todayKey,
       updatedAt: now.toISOString(),
     } : item));
     clearRingingAlarm();
