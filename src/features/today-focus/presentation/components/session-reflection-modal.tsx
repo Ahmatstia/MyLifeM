@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View, TextInput, Pressable, StyleSheet } from 'react-native';
-import { Star, Sparkles } from 'lucide-react-native';
+import { Star } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
 import { radius, space, touchTarget } from '@/theme/tokens';
@@ -34,7 +34,6 @@ export const SessionReflectionModal: React.FC<SessionReflectionModalProps> = ({ 
   return (
     <AppBottomSheet visible={visible} onClose={() => { if (!lock.current) onClose(); }}
       title="Catat sesi fokus" subtitle={(durationMinutes === 0 ? 'Kurang dari 1 menit fokus' : durationMinutes + ' menit fokus') + (taskTitle ? ', ' + taskTitle : '')}
-      icon={<Sparkles size={22} color={colors.primary} />}
       footer={<Button title="Simpan refleksi" loading={saving} onPress={handleSave} />}>
       <View style={styles.intro}><AppText variant="bodyMedium" color="onSecondaryContainer">Sesi sudah tercatat. Refleksi ini opsional; kamu boleh menutup dialog tanpa kehilangan aktivitas.</AppText></View>
       {error && <Banner variant="error" message={error} />}

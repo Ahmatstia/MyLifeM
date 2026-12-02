@@ -1,46 +1,35 @@
-import React, { useCallback, useState, useRef } from 'react';
+import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
+import { DEFAULT_SETTINGS } from '@/features/settings/domain/entities/settings.entity';
 import {
-  View,
-  TextInput,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-} from 'react-native';
-import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
+  subscribeTaskAlarmStatus,
+} from '@/features/task-manager/data/services/task-alarm-notification.service';
 import {
-  AlarmClock,
-  AlertTriangle,
-  BellRing,
-  CalendarDays,
-  ChevronRight,
-  Clock,
-  Flag,
-  Timer,
-  Volume2,
-} from 'lucide-react-native';
-import { Screen, AppText, FormScreenHeader, Button, Banner } from '@/shared/ui';
+  FOLLOW_DEFAULT_ALARM_TRACK_ID,
+  FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+  isFollowingDefaultAlarmSound,
+} from '@/features/task-manager/domain/alarm-sound';
+import { AppText, Banner, Button, FormScreenHeader, Screen } from '@/shared/ui';
 import { AppSwitch } from '@/shared/ui/app-switch';
 import {
   VisualDatePickerSheet,
   VisualTimePickerSheet,
   formatIndonesianDateShort,
 } from '@/shared/ui/date-time-picker-sheet';
+import { backOrHome } from '@/shared/utils/back-or-home';
+import { formatLocalDate, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { taskService, type TaskDraft } from '../data/task.service';
-import { formatLocalDate, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
-import { backOrHome } from '@/shared/utils/back-or-home';
-import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
-import { DEFAULT_SETTINGS } from '@/features/settings/domain/entities/settings.entity';
-import {
-  FOLLOW_DEFAULT_ALARM_TRACK_ID,
-  FOLLOW_DEFAULT_ALARM_TRACK_NAME,
-  isFollowingDefaultAlarmSound,
-} from '@/features/task-manager/domain/alarm-sound';
-import {
-  subscribeTaskAlarmStatus,
-} from '@/features/task-manager/data/services/task-alarm-notification.service';
 import {
   AlarmSoundPickerSheet,
   type SelectedAlarmSoundValue,
@@ -49,13 +38,13 @@ import {
 const PRIORITY_OPTIONS: {
   value: NonNullable<TaskDraft['priority']>;
   label: string;
-  dot: string;
+  accent: string;
   bg: string;
 }[] = [
-  { value: 'LOW', label: 'Santai', dot: c.mintInk, bg: c.mint },
-  { value: 'MEDIUM', label: 'Utama', dot: c.skyInk, bg: c.sky },
-  { value: 'HIGH', label: 'Penting', dot: c.goldInk, bg: c.goldSoft },
-  { value: 'URGENT', label: 'Mendesak', dot: '#C25B3B', bg: c.peach },
+  { value: 'LOW', label: 'Santai', accent: c.mintInk, bg: c.mint },
+  { value: 'MEDIUM', label: 'Utama', accent: c.skyInk, bg: c.sky },
+  { value: 'HIGH', label: 'Penting', accent: c.goldInk, bg: c.goldSoft },
+  { value: 'URGENT', label: 'Mendesak', accent: '#C25B3B', bg: c.peach },
 ];
 
 function parseHHMMToMinutes(timeStr: string): number {
@@ -71,12 +60,19 @@ function minutesToHHMM(totalMinutes: number): string {
   return `${hh}:${mm}`;
 }
 
-/**
- * Prefill cerdas saat pengguna menyalakan toggle Alarm untuk pertama kali:
- * gunakan tenggat bila masih di masa depan; jika tidak, sarankan 1 jam dari sekarang.
- */
-function suggestInitialAlarm(dueDate?: string | null, deadlineTime?: string | null): { date: string; time: string } {
+function suggestInitialAlarm(
+  dueDate?: string | null,
+  deadlineTime?: string | null,
+  todayWorkStart?: string | null
+): { date: string; time: string } {
   const now = new Date();
+  const todayStr = formatLocalDate(now);
+  if (todayWorkStart) {
+    const workMs = Date.parse(localTimeToIso(todayStr, todayWorkStart));
+    if (Number.isFinite(workMs) && workMs > now.getTime() + 60_000) {
+      return { date: todayStr, time: todayWorkStart };
+    }
+  }
   if (dueDate) {
     const candidateTime = deadlineTime || '09:00';
     const candidateMs = Date.parse(localTimeToIso(dueDate, candidateTime));
@@ -130,7 +126,6 @@ export function TaskEditorScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!!id);
 
-  // Picker modals
   const [datePickerKind, setDatePickerKind] = useState<'DEADLINE' | 'ALARM' | null>(null);
   const [timePickerKind, setTimePickerKind] = useState<'WORK' | 'DEADLINE' | 'ALARM' | null>(null);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
@@ -203,7 +198,11 @@ export function TaskEditorScreen() {
       if (d.alarmDate && d.alarmTime) {
         return { ...d, alarmEnabled: true };
       }
-      const suggested = suggestInitialAlarm(d.dueDate, d.deadlineTime);
+      const suggested = suggestInitialAlarm(
+        d.dueDate,
+        d.deadlineTime,
+        isTodayMode ? workStartTime : null
+      );
       return {
         ...d,
         alarmEnabled: true,
@@ -248,7 +247,6 @@ export function TaskEditorScreen() {
         ? (await taskService.update(id, draft), id)
         : await taskService.create(draft, isTodayMode ? todayDate : undefined);
 
-      // Jika pengguna memilih jam pengerjaan hari ini, jadwalkan sesi pengerjaan dengan pengingat biasa
       if (isTodayMode && workStartTime) {
         const duration = draft.estimatedMinutes && draft.estimatedMinutes > 0 ? draft.estimatedMinutes : 60;
         const startMins = parseHHMMToMinutes(workStartTime);
@@ -337,11 +335,21 @@ export function TaskEditorScreen() {
               } else if (timePickerKind === 'ALARM') {
                 if (!nextTime) return;
                 alarmCustomized.current = true;
-                setDraft((d) => ({ ...d, alarmTime: nextTime }));
+                setDraft((d) => ({
+                  ...d,
+                  alarmDate: isTodayMode ? formatLocalDate() : (d.alarmDate ?? formatLocalDate()),
+                  alarmTime: nextTime,
+                }));
               } else if (timePickerKind === 'DEADLINE') {
                 setDraft((d) => ({
                   ...d,
-                  dueDate: nextTime && !d.dueDate ? formatLocalDate() : d.dueDate,
+                  dueDate: isTodayMode
+                    ? nextTime
+                      ? formatLocalDate()
+                      : null
+                    : nextTime && !d.dueDate
+                      ? formatLocalDate()
+                      : d.dueDate,
                   deadlineTime: nextTime,
                 }));
               }
@@ -373,19 +381,12 @@ export function TaskEditorScreen() {
         <Banner variant="info" message={alarmStatusWarning} />
       ) : null}
 
-      {/* Card 1: Hero Input Card */}
+      {/* Card 1: Detail Utama */}
       <View style={styles.card}>
         <View style={styles.cardEyebrowRow}>
           <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
             {isTodayMode ? 'RENCANA HARI INI' : 'DETAIL UTAMA'}
           </AppText>
-          {isTodayMode && (
-            <View style={styles.todayChip}>
-              <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
-                Hari ini
-              </AppText>
-            </View>
-          )}
         </View>
 
         <TextInput
@@ -405,7 +406,7 @@ export function TaskEditorScreen() {
           accessibilityLabel="Catatan"
           value={draft.description ?? ''}
           onChangeText={(description) => setDraft((d) => ({ ...d, description }))}
-          placeholder="Tambahkan catatan atau hasil yang ingin dicapai (opsional)…"
+          placeholder="Tambahkan catatan"
           placeholderTextColor={c.muted}
           editable={!busy}
           multiline
@@ -413,13 +414,13 @@ export function TaskEditorScreen() {
         />
       </View>
 
-      {/* Card 2: Waktu, Durasi & Alarm Utama (Progressive Disclosure) */}
+      {/* Card 2: Waktu, Durasi & Alarm Utama */}
       <View style={styles.card}>
         <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
           WAKTU & DURASI
         </AppText>
 
-        {isTodayMode && (
+        {isTodayMode ? (
           <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
             <Pressable
               onPress={() => setTimePickerKind('WORK')}
@@ -432,28 +433,23 @@ export function TaskEditorScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <View style={styles.pickerTileTop}>
-                <View style={[styles.iconBadge, { backgroundColor: c.sky }]}>
-                  <Clock size={14} color={c.skyInk} />
-                </View>
-                <ChevronRight size={14} color={c.muted} />
-              </View>
               <AppText variant="labelSmall" color={c.muted}>
                 Jam kerjakan
               </AppText>
-              <AppText variant="titleMedium" tabularNums style={styles.pickerValue} numberOfLines={1}>
+              <AppText
+                variant="titleMedium"
+                tabularNums
+                color={workStartTime ? c.ink : c.muted}
+                style={styles.pickerValue}
+                numberOfLines={1}
+              >
                 {workStartTime ?? 'Pilih jam'}
               </AppText>
             </Pressable>
 
             <View style={[styles.pickerTile, draft.estimatedMinutes != null && styles.pickerTileFilled]}>
-              <View style={styles.pickerTileTop}>
-                <View style={[styles.iconBadge, { backgroundColor: c.mint }]}>
-                  <Timer size={14} color={c.mintInk} />
-                </View>
-              </View>
               <AppText variant="labelSmall" color={c.muted}>
-                Estimasi (menit)
+                Estimasi
               </AppText>
               <View style={styles.durationInputRow}>
                 <TextInput
@@ -472,17 +468,12 @@ export function TaskEditorScreen() {
               </View>
             </View>
           </View>
-        )}
-
-        {!isTodayMode && (
+        ) : (
           <View style={styles.fieldBlock}>
             <AppText variant="labelMedium" color={c.muted}>
-              Estimasi durasi (menit, opsional)
+              Estimasi durasi (opsional)
             </AppText>
             <View style={styles.durationStandaloneBox}>
-              <View style={[styles.iconBadge, { backgroundColor: c.mint }]}>
-                <Timer size={14} color={c.mintInk} />
-              </View>
               <TextInput
                 accessibilityLabel="Estimasi durasi dalam menit"
                 keyboardType="number-pad"
@@ -502,75 +493,101 @@ export function TaskEditorScreen() {
 
         <View style={styles.hairline} />
 
-        {/* Deadline Date & Time Visual Pickers */}
-        <AppText variant="labelMedium" color={c.muted}>
-          Tenggat / Deadline (opsional)
-        </AppText>
-        <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
-          <Pressable
-            onPress={() => setDatePickerKind('DEADLINE')}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel="Pilih tanggal tenggat"
-            style={({ pressed }) => [
-              styles.pickerTile,
-              draft.dueDate && styles.pickerTileFilled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.pickerTileTop}>
-              <View style={[styles.iconBadge, { backgroundColor: c.peach }]}>
-                <CalendarDays size={14} color={c.peachInk} />
-              </View>
-              <ChevronRight size={14} color={c.muted} />
-            </View>
-            <AppText variant="labelSmall" color={c.muted}>
-              Tanggal
-            </AppText>
-            <AppText variant="titleSmall" style={styles.pickerValue} numberOfLines={1}>
-              {draft.dueDate ? formatIndonesianDateShort(draft.dueDate) : 'Pilih tanggal'}
-            </AppText>
-          </Pressable>
-
+        {/* Tenggat */}
+        {isTodayMode ? (
           <Pressable
             onPress={() => setTimePickerKind('DEADLINE')}
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel="Pilih jam tenggat"
+            accessibilityLabel="Pilih jam tenggat hari ini"
             style={({ pressed }) => [
-              styles.pickerTile,
+              styles.soundRow,
               draft.deadlineTime && styles.pickerTileFilled,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.pickerTileTop}>
-              <View style={[styles.iconBadge, { backgroundColor: c.goldSoft }]}>
-                <AlarmClock size={14} color={c.goldInk} />
-              </View>
-              <ChevronRight size={14} color={c.muted} />
+            <View style={styles.soundRowCopy}>
+              <AppText variant="labelSmall" color={c.muted}>
+                Jam tenggat hari ini (opsional)
+              </AppText>
+              <AppText
+                variant="titleSmall"
+                tabularNums
+                color={draft.deadlineTime ? c.ink : c.muted}
+                style={styles.pickerValue}
+              >
+                {draft.deadlineTime ?? 'Tanpa batas jam'}
+              </AppText>
             </View>
-            <AppText variant="labelSmall" color={c.muted}>
-              Jam tenggat
-            </AppText>
-            <AppText variant="titleSmall" tabularNums style={styles.pickerValue} numberOfLines={1}>
-              {draft.deadlineTime ?? 'Pilih jam'}
+            <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
+              {draft.deadlineTime ? 'Ubah' : 'Atur'}
             </AppText>
           </Pressable>
-        </View>
+        ) : (
+          <>
+            <AppText variant="labelMedium" color={c.muted}>
+              Tenggat / Deadline (opsional)
+            </AppText>
+            <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
+              <Pressable
+                onPress={() => setDatePickerKind('DEADLINE')}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Pilih tanggal tenggat"
+                style={({ pressed }) => [
+                  styles.pickerTile,
+                  draft.dueDate && styles.pickerTileFilled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <AppText variant="labelSmall" color={c.muted}>
+                  Tanggal
+                </AppText>
+                <AppText
+                  variant="titleSmall"
+                  color={draft.dueDate ? c.ink : c.muted}
+                  style={styles.pickerValue}
+                  numberOfLines={1}
+                >
+                  {draft.dueDate ? formatIndonesianDateShort(draft.dueDate) : 'Pilih tanggal'}
+                </AppText>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTimePickerKind('DEADLINE')}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Pilih jam tenggat"
+                style={({ pressed }) => [
+                  styles.pickerTile,
+                  draft.deadlineTime && styles.pickerTileFilled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <AppText variant="labelSmall" color={c.muted}>
+                  Jam tenggat
+                </AppText>
+                <AppText
+                  variant="titleSmall"
+                  tabularNums
+                  color={draft.deadlineTime ? c.ink : c.muted}
+                  style={styles.pickerValue}
+                  numberOfLines={1}
+                >
+                  {draft.deadlineTime ?? 'Pilih jam'}
+                </AppText>
+              </Pressable>
+            </View>
+          </>
+        )}
 
         <View style={styles.hairline} />
 
-        {/* Main Alarm Toggle (Progressive Disclosure) */}
+        {/* Alarm Utama */}
         <View style={styles.alarmToggleRow}>
-          <View style={[styles.iconBadge, { backgroundColor: draft.alarmEnabled ? c.goldSoft : c.paper }]}>
-            <BellRing size={14} color={draft.alarmEnabled ? c.goldInk : c.muted} />
-          </View>
           <View style={styles.alarmToggleCopy}>
             <AppText variant="titleSmall" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
               Aktifkan Alarm
-            </AppText>
-            <AppText variant="bodySmall" color={c.muted}>
-              Satu alarm utama opsional, berbunyi maks. 2 menit
             </AppText>
           </View>
           <AppSwitch
@@ -585,59 +602,88 @@ export function TaskEditorScreen() {
 
         {draft.alarmEnabled && (
           <View style={styles.alarmExpandedBox}>
-            <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
-              <Pressable
-                onPress={() => setDatePickerKind('ALARM')}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel="Pilih tanggal alarm"
-                style={({ pressed }) => [
-                  styles.pickerTile,
-                  draft.alarmDate && styles.pickerTileFilled,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.pickerTileTop}>
-                  <View style={[styles.iconBadge, { backgroundColor: c.goldSoft }]}>
-                    <CalendarDays size={14} color={c.goldInk} />
-                  </View>
-                  <ChevronRight size={14} color={c.muted} />
-                </View>
-                <AppText variant="labelSmall" color={c.muted}>
-                  Tanggal alarm
-                </AppText>
-                <AppText variant="titleSmall" style={styles.pickerValue} numberOfLines={1}>
-                  {draft.alarmDate ? formatIndonesianDateShort(draft.alarmDate) : 'Pilih tanggal'}
-                </AppText>
-              </Pressable>
-
+            {isTodayMode ? (
               <Pressable
                 onPress={() => setTimePickerKind('ALARM')}
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityLabel="Pilih jam alarm"
                 style={({ pressed }) => [
-                  styles.pickerTile,
+                  styles.soundRow,
                   draft.alarmTime && styles.pickerTileFilled,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={styles.pickerTileTop}>
-                  <View style={[styles.iconBadge, { backgroundColor: c.goldSoft }]}>
-                    <Clock size={14} color={c.goldInk} />
-                  </View>
-                  <ChevronRight size={14} color={c.muted} />
+                <View style={styles.soundRowCopy}>
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Jam alarm · {draft.alarmDate && draft.alarmDate !== formatLocalDate() ? formatIndonesianDateShort(draft.alarmDate) : 'Hari ini'}
+                  </AppText>
+                  <AppText
+                    variant="titleSmall"
+                    tabularNums
+                    color={draft.alarmTime ? c.ink : c.muted}
+                    style={styles.pickerValue}
+                  >
+                    {draft.alarmTime ?? 'Pilih jam'}
+                  </AppText>
                 </View>
-                <AppText variant="labelSmall" color={c.muted}>
-                  Jam alarm
-                </AppText>
-                <AppText variant="titleSmall" tabularNums style={styles.pickerValue} numberOfLines={1}>
-                  {draft.alarmTime ?? 'Pilih jam'}
+                <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
+                  Ubah
                 </AppText>
               </Pressable>
-            </View>
+            ) : (
+              <View style={[styles.bentoRow, largeText && styles.bentoStack]}>
+                <Pressable
+                  onPress={() => setDatePickerKind('ALARM')}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pilih tanggal alarm"
+                  style={({ pressed }) => [
+                    styles.pickerTile,
+                    draft.alarmDate && styles.pickerTileFilled,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Tanggal alarm
+                  </AppText>
+                  <AppText
+                    variant="titleSmall"
+                    color={draft.alarmDate ? c.ink : c.muted}
+                    style={styles.pickerValue}
+                    numberOfLines={1}
+                  >
+                    {draft.alarmDate ? formatIndonesianDateShort(draft.alarmDate) : 'Pilih tanggal'}
+                  </AppText>
+                </Pressable>
 
-            {/* Baris ringkas Suara Alarm tepat di bawah tanggal & jam alarm */}
+                <Pressable
+                  onPress={() => setTimePickerKind('ALARM')}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pilih jam alarm"
+                  style={({ pressed }) => [
+                    styles.pickerTile,
+                    draft.alarmTime && styles.pickerTileFilled,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Jam alarm
+                  </AppText>
+                  <AppText
+                    variant="titleSmall"
+                    tabularNums
+                    color={draft.alarmTime ? c.ink : c.muted}
+                    style={styles.pickerValue}
+                    numberOfLines={1}
+                  >
+                    {draft.alarmTime ?? 'Pilih jam'}
+                  </AppText>
+                </Pressable>
+              </View>
+            )}
+
             <Pressable
               onPress={() => setSoundSheetOpen(true)}
               disabled={busy}
@@ -645,9 +691,6 @@ export function TaskEditorScreen() {
               accessibilityLabel="Pilih suara alarm"
               style={({ pressed }) => [styles.soundRow, pressed && styles.pressed]}
             >
-              <View style={[styles.iconBadge, { backgroundColor: c.sky }]}>
-                <Volume2 size={14} color={c.skyInk} />
-              </View>
               <View style={styles.soundRowCopy}>
                 <AppText variant="labelSmall" color={c.muted}>
                   Suara Alarm
@@ -661,13 +704,14 @@ export function TaskEditorScreen() {
                   {soundSummaryLabel}
                 </AppText>
               </View>
-              <ChevronRight size={16} color={c.muted} />
+              <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
+                Ubah
+              </AppText>
             </Pressable>
 
             {alarmAfterDeadlineWarning && (
               <View style={styles.softWarnStrip}>
-                <AlertTriangle size={14} color={c.goldInk} />
-                <AppText variant="bodySmall" color={c.goldInk} style={{ flex: 1 }}>
+                <AppText variant="bodySmall" color={c.goldInk}>
                   Jadwal alarm berada setelah tenggat tugas. Pastikan memang sesuai kebutuhanmu.
                 </AppText>
               </View>
@@ -694,13 +738,12 @@ export function TaskEditorScreen() {
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.priorityPill,
-                  active && { backgroundColor: opt.bg, borderColor: opt.dot },
+                  active && { backgroundColor: opt.bg, borderColor: opt.accent },
                 ]}
               >
-                <View style={[styles.priorityDot, { backgroundColor: opt.dot }]} />
                 <AppText
                   variant="labelMedium"
-                  color={c.ink}
+                  color={active ? opt.accent : c.ink}
                   style={active ? { fontFamily: fontFamily.semibold } : undefined}
                 >
                   {opt.label}
@@ -744,7 +787,6 @@ export function TaskEditorScreen() {
                     accessibilityRole="button"
                     style={[styles.targetChip, active && styles.choiceChipActive]}
                   >
-                    <Flag size={13} color={active ? c.card : c.peachInk} />
                     <AppText
                       variant="labelMedium"
                       color={active ? c.card : c.ink}
@@ -782,14 +824,9 @@ const styles = StyleSheet.create({
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 16,
     gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   cardEyebrowRow: {
     flexDirection: 'row',
@@ -813,7 +850,7 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     color: c.ink,
     paddingVertical: 2,
-    minHeight: 36,
+    minHeight: 34,
   },
   hairline: {
     height: 1,
@@ -825,7 +862,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: c.ink,
-    minHeight: 54,
+    minHeight: 46,
     textAlignVertical: 'top',
   },
   bentoRow: {
@@ -841,30 +878,19 @@ const styles = StyleSheet.create({
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 18,
-    padding: 12,
-    gap: 4,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 2,
+    minHeight: 56,
+    justifyContent: 'center',
   },
   pickerTileFilled: {
     borderColor: c.ink,
     backgroundColor: '#FFFDF7',
   },
-  pickerTileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  iconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   pickerValue: {
     fontFamily: fontFamily.display,
-    color: c.ink,
   },
   durationInputRow: {
     flexDirection: 'row',
@@ -875,8 +901,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     fontFamily: fontFamily.display,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 17,
+    lineHeight: 22,
     color: c.ink,
     paddingVertical: 0,
     paddingHorizontal: 0,
@@ -889,8 +915,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 48,
+    paddingHorizontal: 14,
+    minHeight: 46,
   },
   durationStandaloneInput: {
     flex: 1,
@@ -902,7 +928,8 @@ const styles = StyleSheet.create({
   alarmToggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 12,
   },
   alarmToggleCopy: {
     flex: 1,
@@ -911,19 +938,19 @@ const styles = StyleSheet.create({
   },
   alarmExpandedBox: {
     gap: space[2],
-    paddingTop: space[1],
   },
   soundRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 12,
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 16,
-    paddingHorizontal: 12,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 54,
+    minHeight: 52,
   },
   soundRowCopy: {
     flex: 1,
@@ -931,9 +958,6 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   softWarnStrip: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
     backgroundColor: c.goldSoft,
     borderRadius: 12,
     paddingHorizontal: 12,
@@ -955,19 +979,13 @@ const styles = StyleSheet.create({
     flexBasis: '47%',
     flexGrow: 1,
     minHeight: 42,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-  },
-  priorityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   targetScroll: {
     gap: 8,
@@ -976,9 +994,8 @@ const styles = StyleSheet.create({
   targetChip: {
     minHeight: 38,
     maxWidth: 200,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     backgroundColor: c.paper,

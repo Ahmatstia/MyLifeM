@@ -288,7 +288,7 @@ export function PillTabs<T extends string>({ options, value, onChange, style }: 
 /* ------------------------------------------------------------------ */
 export interface ChoiceTileProps {
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   tone?: IconTileProps['tone'];
   selected: boolean;
   onPress: () => void;
@@ -303,13 +303,13 @@ export const ChoiceTile: React.FC<ChoiceTileProps> = ({ label, icon: Icon, tone 
       accessibilityState={{ selected }}
       accessibilityLabel={label}
       style={({ pressed }) => [
-        styles.choice,
-        selected && styles.choiceSelected,
+        Icon ? styles.choice : styles.choiceChipCompact,
+        selected && (Icon ? styles.choiceSelected : styles.choiceChipCompactSelected),
         pressed && { transform: [{ scale: 0.96 }] },
       ]}
     >
-      <Icon size={22} color={selected ? s.forest : t.fg} strokeWidth={2.3} />
-      <AppText style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>
+      {Icon ? <Icon size={22} color={selected ? s.forest : t.fg} strokeWidth={2.3} /> : null}
+      <AppText style={[styles.choiceLabel, selected && (Icon ? styles.choiceLabelSelected : styles.choiceChipCompactLabelSelected)]}>
         {label}
       </AppText>
     </Pressable>
@@ -391,7 +391,10 @@ const styles = StyleSheet.create({
   pillTabTextActive: { color: colors.surfaceContainerLowest, fontFamily: fontFamily.bold },
   choice: { flexGrow: 1, flexBasis: 120, minWidth: 0, minHeight: touchTarget.min, padding: space[2], borderRadius: radius.md, backgroundColor: s.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderWidth: stroke.hairline, borderColor: colors.border, },
   choiceSelected: { backgroundColor: s.leafSoft, borderColor: s.forest },
+  choiceChipCompact: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: s.card, alignItems: 'center', justifyContent: 'center', borderWidth: stroke.hairline, borderColor: colors.border },
+  choiceChipCompactSelected: { backgroundColor: s.ink, borderColor: s.ink },
   choiceLabel: { textAlign: 'center', flexShrink: 1, fontFamily: fontFamily.medium, ...typography.labelMedium, color: s.inkMuted, },
   choiceLabelSelected: { fontFamily: fontFamily.bold, color: s.forest },
+  choiceChipCompactLabelSelected: { fontFamily: fontFamily.semibold, color: colors.surfaceContainerLowest },
   fieldLabel: { fontFamily: fontFamily.semibold, fontSize: typography.labelMedium.fontSize, lineHeight: typography.labelMedium.lineHeight, color: s.ink },
 });

@@ -19,7 +19,6 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
-  Clock,
   Flag,
   MoreHorizontal,
   Pencil,
@@ -467,7 +466,9 @@ export function TaskDetailScreen() {
                   accessibilityLabel="Pilih tanggal mulai blok"
                   style={styles.pickerBtn}
                 >
-                  <CalendarDays size={15} color={c.peachInk} />
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Tanggal
+                  </AppText>
                   <AppText variant="labelLarge" color={c.ink} numberOfLines={1}>
                     {formatIndonesianDateShort(day)}
                   </AppText>
@@ -478,7 +479,9 @@ export function TaskDetailScreen() {
                   accessibilityLabel="Pilih jam mulai blok"
                   style={styles.pickerBtn}
                 >
-                  <Clock size={15} color={c.skyInk} />
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Jam
+                  </AppText>
                   <AppText variant="labelLarge" tabularNums color={c.ink}>
                     {start}
                   </AppText>
@@ -496,7 +499,9 @@ export function TaskDetailScreen() {
                   accessibilityLabel="Pilih tanggal selesai blok"
                   style={styles.pickerBtn}
                 >
-                  <CalendarDays size={15} color={c.peachInk} />
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Tanggal
+                  </AppText>
                   <AppText variant="labelLarge" color={c.ink} numberOfLines={1}>
                     {formatIndonesianDateShort(endDay)}
                   </AppText>
@@ -507,7 +512,9 @@ export function TaskDetailScreen() {
                   accessibilityLabel="Pilih jam selesai blok"
                   style={styles.pickerBtn}
                 >
-                  <Clock size={15} color={c.skyInk} />
+                  <AppText variant="labelSmall" color={c.muted}>
+                    Jam
+                  </AppText>
                   <AppText variant="labelLarge" tabularNums color={c.ink}>
                     {end}
                   </AppText>
@@ -1443,15 +1450,15 @@ const styles = StyleSheet.create({
   },
   pickerBtn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 54,
     borderRadius: 14,
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
     paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    gap: 2,
   },
   segmentedTray: {
     flexDirection: 'row',

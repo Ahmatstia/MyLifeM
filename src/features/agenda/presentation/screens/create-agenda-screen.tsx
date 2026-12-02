@@ -11,16 +11,6 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import {
-  Briefcase,
-  Users,
-  GraduationCap,
-  Heart,
-  Clock,
-  CalendarDays,
-  MapPin,
-  ChevronRight,
-} from 'lucide-react-native';
 import { todayColors as c } from '@/theme/today';
 import { radius, space, fontFamily } from '@/theme/tokens';
 import {
@@ -42,14 +32,13 @@ import type { AgendaEventType } from '../../domain/entities/agenda.entity';
 const EVENT_TYPES: {
   type: AgendaEventType;
   label: string;
-  icon: typeof Briefcase;
   bg: string;
   ink: string;
 }[] = [
-  { type: 'LEARNING', label: 'Belajar', icon: GraduationCap, bg: c.sky, ink: c.skyInk },
-  { type: 'PERSONAL', label: 'Pribadi', icon: Heart, bg: c.peach, ink: c.peachInk },
-  { type: 'WORK', label: 'Kerja', icon: Briefcase, bg: c.mint, ink: c.mintInk },
-  { type: 'MEETING', label: 'Rapat', icon: Users, bg: c.lilac, ink: c.lilacInk },
+  { type: 'LEARNING', label: 'Belajar', bg: c.sky, ink: c.skyInk },
+  { type: 'PERSONAL', label: 'Pribadi', bg: c.peach, ink: c.peachInk },
+  { type: 'WORK', label: 'Kerja', bg: c.mint, ink: c.mintInk },
+  { type: 'MEETING', label: 'Rapat', bg: c.lilac, ink: c.lilacInk },
 ];
 
 const REMINDER_OPTIONS = [
@@ -217,7 +206,6 @@ export const CreateAgendaScreen: React.FC = () => {
           </AppText>
           <View style={styles.categoryGrid}>
             {EVENT_TYPES.map((et) => {
-              const Icon = et.icon;
               const active = eventType === et.type;
               return (
                 <Pressable
@@ -230,7 +218,6 @@ export const CreateAgendaScreen: React.FC = () => {
                     active && { backgroundColor: et.bg, borderColor: et.ink },
                   ]}
                 >
-                  <Icon size={15} color={active ? et.ink : c.muted} />
                   <AppText
                     variant="labelMedium"
                     color={active ? et.ink : c.ink}
@@ -244,7 +231,7 @@ export const CreateAgendaScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Card 3: Tanggal & Waktu (Native Pickers) */}
+        {/* Card 3: Tanggal & Waktu */}
         <View style={styles.card}>
           <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
             WAKTU & PENGINGAT
@@ -256,10 +243,7 @@ export const CreateAgendaScreen: React.FC = () => {
             accessibilityLabel="Pilih tanggal agenda"
             style={({ pressed }) => [styles.dateRowBtn, pressed && styles.pressed]}
           >
-            <View style={[styles.iconBadge, { backgroundColor: c.peach }]}>
-              <CalendarDays size={15} color={c.peachInk} />
-            </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="labelSmall" color={c.muted}>
                 Tanggal
               </AppText>
@@ -267,16 +251,15 @@ export const CreateAgendaScreen: React.FC = () => {
                 {formatIndonesianDateShort(formDate)}
               </AppText>
             </View>
-            <ChevronRight size={16} color={c.muted} />
+            <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
+              Ubah
+            </AppText>
           </Pressable>
 
           <View style={styles.switchRow}>
-            <View style={styles.switchLeft}>
-              <Clock size={16} color={c.ink} />
-              <AppText variant="bodyMedium" color={c.ink} style={{ fontFamily: fontFamily.medium }}>
-                Sepanjang hari
-              </AppText>
-            </View>
+            <AppText variant="bodyMedium" color={c.ink} style={{ fontFamily: fontFamily.medium }}>
+              Sepanjang hari
+            </AppText>
             <Switch value={isAllDay} onValueChange={setIsAllDay} />
           </View>
 
@@ -292,7 +275,7 @@ export const CreateAgendaScreen: React.FC = () => {
                   <AppText variant="labelSmall" color={c.muted}>
                     Jam mulai
                   </AppText>
-                  <AppText variant="headlineSmall" tabularNums style={styles.pickerValue}>
+                  <AppText variant="titleLarge" tabularNums style={styles.pickerValue}>
                     {startTimeStr}
                   </AppText>
                 </Pressable>
@@ -306,7 +289,7 @@ export const CreateAgendaScreen: React.FC = () => {
                   <AppText variant="labelSmall" color={c.muted}>
                     Jam selesai
                   </AppText>
-                  <AppText variant="headlineSmall" tabularNums style={styles.pickerValue}>
+                  <AppText variant="titleLarge" tabularNums style={styles.pickerValue}>
                     {endTimeStr}
                   </AppText>
                 </Pressable>
@@ -348,17 +331,17 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 4: Lokasi */}
         <View style={styles.card}>
-          <View style={styles.locationRow}>
-            <MapPin size={16} color={c.muted} />
-            <TextInput
-              accessibilityLabel="Lokasi atau tautan"
-              value={location}
-              onChangeText={setLocation}
-              placeholder="Lokasi atau tautan meeting (opsional)"
-              placeholderTextColor={c.muted}
-              style={styles.locationInput}
-            />
-          </View>
+          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
+            LOKASI / TAUTAN (OPSIONAL)
+          </AppText>
+          <TextInput
+            accessibilityLabel="Lokasi atau tautan"
+            value={location}
+            onChangeText={setLocation}
+            placeholder="Masukkan lokasi atau tautan meeting"
+            placeholderTextColor={c.muted}
+            style={styles.locationInput}
+          />
         </View>
 
         <View style={styles.ctaWrap}>
@@ -376,14 +359,9 @@ const styles = StyleSheet.create({
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 16,
     gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   eyebrow: {
     letterSpacing: 0.8,
@@ -394,7 +372,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 26,
     color: c.ink,
-    minHeight: 36,
+    minHeight: 34,
   },
   hairline: {
     height: 1,
@@ -406,7 +384,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: c.ink,
-    minHeight: 48,
+    minHeight: 46,
     textAlignVertical: 'top',
   },
   categoryGrid: {
@@ -418,9 +396,8 @@ const styles = StyleSheet.create({
     flexBasis: '47%',
     flexGrow: 1,
     minHeight: 42,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: c.paper,
@@ -430,19 +407,15 @@ const styles = StyleSheet.create({
   dateRowBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: space[2],
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 16,
-    padding: 12,
-  },
-  iconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 54,
   },
   pickerValue: {
     fontFamily: fontFamily.display,
@@ -453,11 +426,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[2],
-  },
-  switchLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   bentoRow: {
     flexDirection: 'row',
@@ -471,9 +439,10 @@ const styles = StyleSheet.create({
     backgroundColor: c.paper,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 16,
-    padding: 12,
-    gap: 4,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 2,
   },
   reminderRow: {
     flexDirection: 'row',
@@ -481,8 +450,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   reminderChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
     backgroundColor: c.paper,
     borderWidth: 1,
@@ -494,17 +463,17 @@ const styles = StyleSheet.create({
     backgroundColor: c.ink,
     borderColor: c.ink,
   },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
   locationInput: {
-    flex: 1,
     fontFamily: fontFamily.regular,
     fontSize: 14,
     color: c.ink,
-    paddingVertical: 4,
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 46,
   },
   ctaWrap: {
     paddingTop: space[1],

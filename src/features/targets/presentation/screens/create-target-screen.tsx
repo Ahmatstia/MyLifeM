@@ -9,14 +9,6 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import {
-  GraduationCap,
-  Heart,
-  Briefcase,
-  Gamepad2,
-  Compass,
-  Flag,
-} from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { touchTarget, layout, radius, space, fontFamily, stroke, typography } from '@/theme/tokens';
@@ -34,9 +26,6 @@ import type { CategoryWithCount } from '@/features/categories/domain/entities/ca
 import type { TargetPriority } from '../../domain/entities/target.entity';
 
 const s = colors.sprout;
-
-const CATEGORY_ICONS = [GraduationCap, Heart, Briefcase, Gamepad2, Compass];
-const CATEGORY_TONES = ['leaf', 'rose', 'teal', 'grape', 'sun'] as const;
 
 export const CreateTargetScreen: React.FC = () => {
   const [title, setTitle] = useState('');
@@ -147,20 +136,18 @@ export const CreateTargetScreen: React.FC = () => {
             />
           </View>
 
-          {/* Kategori Squircle Tiles */}
+          {/* Kategori Pills */}
           <FieldLabel>Kategori</FieldLabel>
           {isLoadingCats ? (
             <ActivityIndicator size="small" color={s.forest} style={{ alignSelf: 'flex-start' }} />
           ) : (
             <View style={styles.categoryTilesRow}>
-              {categories.map((c, idx) => (
+              {categories.map((cat) => (
                 <ChoiceTile
-                  key={c.id}
-                  label={c.name}
-                  icon={CATEGORY_ICONS[idx % CATEGORY_ICONS.length]}
-                  tone={CATEGORY_TONES[idx % CATEGORY_TONES.length]}
-                  selected={categoryId === c.id}
-                  onPress={() => setCategoryId(c.id)}
+                  key={cat.id}
+                  label={cat.name}
+                  selected={categoryId === cat.id}
+                  onPress={() => setCategoryId(cat.id)}
                 />
               ))}
             </View>
@@ -179,7 +166,6 @@ export const CreateTargetScreen: React.FC = () => {
                   accessibilityState={{ selected }}
                   style={[styles.priorityPill, selected && styles.priorityPillSelected]}
                 >
-                  <Flag size={14} color={selected ? colors.surfaceContainerLowest : s.inkMuted} strokeWidth={2.3} />
                   <AppText
                     style={[styles.priorityPillText, selected && styles.priorityPillTextSelected]}
                   >

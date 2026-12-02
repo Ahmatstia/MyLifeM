@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { Plus } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { radius, space, fontFamily } from '@/theme/tokens';
@@ -98,7 +97,6 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
           size="standard"
           loading={isSubmitting}
           disabled={false}
-          leftIcon={<Plus size={16} color={colors.onPrimary} />}
           style={styles.addButton}
         />
       </View>
@@ -128,9 +126,9 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
                   </AppText>
                 </View>
 
-                <View style={styles.selectBadge}>
-                  <Plus size={16} color={colors.primary} />
-                </View>
+                <AppText variant="labelMedium" color="primary" style={{ fontFamily: fontFamily.semibold }}>
+                  Pilih
+                </AppText>
               </Pressable>
             ))}
           </View>

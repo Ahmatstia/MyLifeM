@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { Target as TargetIcon } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
 import { radius, space, fontFamily, stroke, typography, touchTarget } from '@/theme/tokens';
@@ -87,7 +86,6 @@ export const AddTargetModal: React.FC<AddTargetModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Buat Target Baru"
-      icon={<TargetIcon size={20} color={colors.primary} />}
       footer={
         <View style={styles.actionRow}>
           <Button

@@ -7,7 +7,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { X, Plus, Pencil, Trash2, Check } from 'lucide-react-native';
+import { X, Pencil, Trash2, Check } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formInputCompact } from '@/shared/ui/form-control-styles';
 import { radius, space, fontFamily } from '@/theme/tokens';
@@ -140,7 +140,6 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
           variant="filled"
           size="standard"
           loading={isSubmitting}
-          leftIcon={<Plus size={16} color={colors.onPrimary} />}
           style={styles.addButton}
         />
       </View>

@@ -7,9 +7,8 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { Clock, MapPin, FileText, Bell } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { formInputBase, formInputCompact, formLabelSpacing } from '@/shared/ui/form-control-styles';
+import { formInputBase, formLabelSpacing } from '@/shared/ui/form-control-styles';
 import { touchTarget, radius, space, fontFamily } from '@/theme/tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
@@ -317,34 +316,28 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           </AppText>
           <View style={styles.timeRow}>
             <View style={styles.timeInputCol}>
-              <View style={styles.timeBox}>
-                <Clock size={16} color={colors.primary} />
-                <TextInput accessibilityLabel="Jam mulai"
-                  style={styles.timeTextInput}
-                  value={startTime}
-                  onChangeText={setStartTime}
-                  placeholder="JJ:MM"
-                  maxLength={5}
-                  keyboardType="numbers-and-punctuation"
-                  placeholderTextColor={colors.onSurfaceVariant}
-                />
-              </View>
+              <TextInput accessibilityLabel="Jam mulai"
+                style={[styles.input, styles.timeTextInput]}
+                value={startTime}
+                onChangeText={setStartTime}
+                placeholder="JJ:MM"
+                maxLength={5}
+                keyboardType="numbers-and-punctuation"
+                placeholderTextColor={colors.onSurfaceVariant}
+              />
               <AppText variant="bodySmall" color="onSurfaceVariant">Mulai</AppText>
             </View>
 
             <View style={styles.timeInputCol}>
-              <View style={styles.timeBox}>
-                <Clock size={16} color={colors.primary} />
-                <TextInput accessibilityLabel="Jam selesai"
-                  style={styles.timeTextInput}
-                  value={endTime}
-                  onChangeText={setEndTime}
-                  placeholder="JJ:MM"
-                  maxLength={5}
-                  keyboardType="numbers-and-punctuation"
-                  placeholderTextColor={colors.onSurfaceVariant}
-                />
-              </View>
+              <TextInput accessibilityLabel="Jam selesai"
+                style={[styles.input, styles.timeTextInput]}
+                value={endTime}
+                onChangeText={setEndTime}
+                placeholder="JJ:MM"
+                maxLength={5}
+                keyboardType="numbers-and-punctuation"
+                placeholderTextColor={colors.onSurfaceVariant}
+              />
               <AppText variant="bodySmall" color="onSurfaceVariant">Selesai</AppText>
             </View>
           </View>
@@ -355,16 +348,13 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
             RUANG / LOKASI (OPSIONAL)
           </AppText>
-          <View style={styles.inputWithIcon}>
-            <MapPin size={18} color={colors.onSurfaceVariant} />
-            <TextInput accessibilityLabel="Lokasi atau tautan"
-              style={styles.flexInput}
-              value={location}
-              onChangeText={setLocation}
-              placeholder="Masukkan lokasi (opsional)"
-              placeholderTextColor={colors.onSurfaceVariant}
-            />
-          </View>
+          <TextInput accessibilityLabel="Lokasi atau tautan"
+            style={styles.input}
+            value={location}
+            onChangeText={setLocation}
+            placeholder="Masukkan lokasi (opsional)"
+            placeholderTextColor={colors.onSurfaceVariant}
+          />
         </View>
 
         {/* 6. Catatan */}
@@ -372,16 +362,13 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
             CATATAN (OPSIONAL)
           </AppText>
-          <View style={styles.inputWithIcon}>
-            <FileText size={18} color={colors.onSurfaceVariant} />
-            <TextInput accessibilityLabel="Catatan"
-              style={styles.flexInput}
-              value={notes}
-              onChangeText={setNotes}
-              placeholder="Masukkan catatan (opsional)"
-              placeholderTextColor={colors.onSurfaceVariant}
-            />
-          </View>
+          <TextInput accessibilityLabel="Catatan"
+            style={styles.input}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Masukkan catatan (opsional)"
+            placeholderTextColor={colors.onSurfaceVariant}
+          />
         </View>
 
         {/* 7. Pengingat Otomatis */}
@@ -399,7 +386,6 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                   accessibilityRole="button"
                   style={[styles.reminderChip, selected && styles.reminderChipSelected]}
                 >
-                  <Bell size={13} color={selected ? colors.onPrimary : colors.onSurfaceVariant} />
                   <AppText variant="labelSmall" color={selected ? 'onPrimary' : 'onSurface'}>
                     {opt.label}
                   </AppText>
@@ -526,25 +512,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     ...formInputBase,
   },
-  inputWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    paddingHorizontal: space[3],
-    minHeight: 48,
-    gap: space[3],
-  },
-  flexInput: {
-    flex: 1,
-    minHeight: 48,
-    fontSize: 15,
-    fontFamily: fontFamily.regular,
-    color: colors.onSurface,
-    ...formInputCompact,
-  },
   typeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -574,25 +541,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space[1],
   },
-  timeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    paddingHorizontal: space[3],
-    minHeight: 48,
-    gap: space[2],
-    width: '100%',
-  },
   timeTextInput: {
-    flex: 1,
+    width: '100%',
     fontSize: 16,
     fontFamily: fontFamily.semibold,
-    color: colors.onSurface,
     textAlign: 'center',
-    ...formInputCompact,
   },
   reminderRow: {
     flexDirection: 'row',

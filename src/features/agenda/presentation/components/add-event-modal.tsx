@@ -6,9 +6,8 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { CalendarPlus, Clock, MapPin, Bell } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { formInputBase, formInputCompact, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
+import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
 import { touchTarget, radius, space, fontFamily } from '@/theme/tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
@@ -120,7 +119,6 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
       onClose={handleClose}
       title="Agenda baru"
       subtitle={formDate}
-      icon={<CalendarPlus size={20} color={colors.primary} />}
       footer={
         <View style={styles.actionRow}>
           <Button
@@ -185,9 +183,6 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
                 },
               ]}
             >
-              <View
-                style={[styles.typeDot, { backgroundColor: item.color }]}
-              />
               <AppText
                 variant="labelSmall"
                 color={isSelected ? 'onPrimaryContainer' : 'onSurfaceVariant'}
@@ -228,20 +223,17 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
             <AppText variant="labelSmall" color="onSurfaceSubtle" style={styles.subLabel}>
               Mulai (JJ:MM)
             </AppText>
-            <View style={styles.timeInputContainer}>
-              <Clock size={16} color={colors.onSurfaceVariant} />
-              <TextInput
-                editable={!isSubmitting}
-                accessibilityLabel="Jam mulai"
-                value={startTimeStr}
-                onChangeText={setStartTimeStr}
-                placeholder="JJ:MM"
-                placeholderTextColor={colors.onSurfaceSubtle}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                style={styles.timeInput}
-              />
-            </View>
+            <TextInput
+              editable={!isSubmitting}
+              accessibilityLabel="Jam mulai"
+              value={startTimeStr}
+              onChangeText={setStartTimeStr}
+              placeholder="JJ:MM"
+              placeholderTextColor={colors.onSurfaceSubtle}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              style={styles.textInput}
+            />
           </View>
 
           <View style={styles.timeSeparator}>
@@ -252,20 +244,17 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
             <AppText variant="labelSmall" color="onSurfaceSubtle" style={styles.subLabel}>
               Selesai (JJ:MM)
             </AppText>
-            <View style={styles.timeInputContainer}>
-              <Clock size={16} color={colors.onSurfaceVariant} />
-              <TextInput
-                editable={!isSubmitting}
-                accessibilityLabel="Jam selesai"
-                value={endTimeStr}
-                onChangeText={setEndTimeStr}
-                placeholder="JJ:MM"
-                placeholderTextColor={colors.onSurfaceSubtle}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                style={styles.timeInput}
-              />
-            </View>
+            <TextInput
+              editable={!isSubmitting}
+              accessibilityLabel="Jam selesai"
+              value={endTimeStr}
+              onChangeText={setEndTimeStr}
+              placeholder="JJ:MM"
+              placeholderTextColor={colors.onSurfaceSubtle}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              style={styles.textInput}
+            />
           </View>
         </View>
       ) : null}
@@ -279,17 +268,14 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
       <AppText variant="labelLarge" style={styles.inputLabel}>
         Lokasi / Media
       </AppText>
-      <View style={styles.iconInputContainer}>
-        <MapPin size={16} color={colors.onSurfaceVariant} />
-        <TextInput accessibilityLabel="Lokasi atau tautan"
-          editable={!isSubmitting}
-          value={location}
-          onChangeText={setLocation}
-          placeholder="Masukkan lokasi atau tautan"
-          placeholderTextColor={colors.onSurfaceSubtle}
-          style={styles.flexInput}
-        />
-      </View>
+      <TextInput accessibilityLabel="Lokasi atau tautan"
+        editable={!isSubmitting}
+        value={location}
+        onChangeText={setLocation}
+        placeholder="Masukkan lokasi atau tautan"
+        placeholderTextColor={colors.onSurfaceSubtle}
+        style={styles.textInput}
+      />
 
       {/* Reminder */}
       <AppText variant="labelLarge" style={styles.inputLabel}>
@@ -310,12 +296,6 @@ export const AddEventModal: React.FC<AddEventModalProps> = ({
                 isSelected && styles.reminderChipSelected,
               ]}
             >
-              <Bell
-                size={12}
-                color={
-                  isSelected ? colors.onPrimaryContainer : colors.onSurfaceSubtle
-                }
-              />
               <AppText
                 variant="labelSmall"
                 color={isSelected ? 'onPrimaryContainer' : 'onSurfaceVariant'}
@@ -441,44 +421,6 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  timeInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.lg,
-    paddingHorizontal: space[3],
-    minHeight: 56,
-    gap: space[2],
-  },
-  timeInput: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.onSurface,
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
-    ...formInputCompact,
-  },
-  iconInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.lg,
-    paddingHorizontal: space[3],
-    minHeight: 56,
-    gap: space[2],
-  },
-  flexInput: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.onSurface,
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
-    ...formInputCompact,
   },
   reminderRow: {
     flexDirection: 'row',

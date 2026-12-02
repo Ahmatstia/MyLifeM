@@ -8,14 +8,6 @@ import {
   StyleSheet,
 } from 'react-native';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import {
-  Plus,
-  GraduationCap,
-  Heart,
-  Briefcase,
-  Gamepad2,
-  Check,
-} from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { layout, radius, space, fontFamily, typography, touchTarget } from '@/theme/tokens';
@@ -34,10 +26,10 @@ import type { QuickTaskCategory } from '../../domain/quick-task';
 const s = colors.sprout;
 
 const QUICK_CATEGORIES = [
-  { id: 'Belajar', label: 'Belajar', icon: GraduationCap, tone: 'leaf' as const },
-  { id: 'Kesehatan', label: 'Kesehatan', icon: Heart, tone: 'rose' as const },
-  { id: 'Kerja', label: 'Kerja', icon: Briefcase, tone: 'teal' as const },
-  { id: 'Hobi', label: 'Hobi', icon: Gamepad2, tone: 'grape' as const },
+  { id: 'Belajar', label: 'Belajar' },
+  { id: 'Kesehatan', label: 'Kesehatan' },
+  { id: 'Kerja', label: 'Kerja' },
+  { id: 'Hobi', label: 'Hobi' },
 ];
 
 const DURATION_OPTIONS = [null, 15, 30, 45, 60] as const;
@@ -111,15 +103,13 @@ export const CreatePriorityScreen: React.FC = () => {
             />
           </View>
 
-          {/* Kategori Squircle Tiles */}
+          {/* Kategori Pills */}
           <FieldLabel>Kategori</FieldLabel>
           <View style={styles.categoryTilesRow}>
             {QUICK_CATEGORIES.map((cat) => (
               <ChoiceTile
                 key={cat.id}
                 label={cat.label}
-                icon={cat.icon}
-                tone={cat.tone}
                 selected={selectedCategory === cat.id}
                 onPress={() => { if (!submitting.current) setSelectedCategory(cat.id as QuickTaskCategory); }}
               />
@@ -139,7 +129,6 @@ export const CreatePriorityScreen: React.FC = () => {
                   <AppText variant="titleSmall" tabularNums color={selected ? 'onPrimary' : 'onSurface'}>
                     {minutes ?? 'Auto'}
                   </AppText>
-                  {selected && <Check size={space[3]} color={colors.onPrimary} />}
                 </Pressable>
               );
             })}
@@ -168,9 +157,9 @@ export const CreatePriorityScreen: React.FC = () => {
                           {t.estimatedMinutes} menit{t.quickCategory ? `, ${t.quickCategory}` : ''}
                         </AppText>
                       </View>
-                      <View style={styles.selectCircle}>
-                        <Plus size={16} color={s.forest} strokeWidth={2.6} />
-                      </View>
+                      <AppText variant="labelMedium" color={s.forest} style={{ fontFamily: fontFamily.semibold }}>
+                        Pilih
+                      </AppText>
                     </View>
                   </SoftCard>
                 ))}
@@ -206,7 +195,6 @@ const styles = StyleSheet.create({
   categoryTilesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
     gap: space[2],
   },
   durationKeys: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
