@@ -22,7 +22,7 @@ export const Screen: React.FC<ScreenProps> = ({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = screenGutter(width - insets.left - insets.right);
-  const bottom = insideTabs ? 0 : insets.bottom;
+  const bottom = insideTabs ? 70 + insets.bottom + space[3] : insets.bottom;
   const content = [
     styles.content,
     contentContainerStyle,

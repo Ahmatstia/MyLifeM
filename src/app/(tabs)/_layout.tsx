@@ -19,6 +19,8 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const bottomInset = Math.max(0, insets.bottom);
+  const barWidth = Math.min(width - insets.left - insets.right - space[8], layout.maxWidth);
+  const sideInset = Math.max(space[4], Math.round((width - barWidth) / 2));
   const [isSidebarVisible, setIsSidebarVisible] = useState(false);
 
   useEffect(() => {
@@ -35,11 +37,12 @@ export default function TabLayout() {
           tabBarHideOnKeyboard: true,
           tabBarButton: (props) => <BottomNavButton {...props} />,
           tabBarStyle: {
-            width: Math.min(width - insets.left - insets.right - space[6], layout.maxWidth),
-            alignSelf: 'center',
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            marginHorizontal: sideInset,
+            bottom: bottomInset + space[2],
             height: 70 + Math.max(0, fontScale - 1) * 20,
-            marginBottom: bottomInset + space[2],
-            marginTop: space[1],
             backgroundColor: c.card,
             borderRadius: 28,
             borderWidth: 1,
