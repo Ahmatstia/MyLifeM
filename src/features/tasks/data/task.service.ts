@@ -559,6 +559,14 @@ export const taskService = {
     db.update(taskSteps).set({ isCompleted: step.isCompleted ? 0 : 1 }).where(eq(taskSteps.id, id)).run();
   },
 
+  async updateStep(id: string, title: string) {
+    const trimmed = title.trim();
+    if (!trimmed) throw new Error('Isi langkahnya terlebih dahulu.');
+    const step = db.select().from(taskSteps).where(eq(taskSteps.id, id)).get();
+    if (!step) throw new Error('Langkah tidak ditemukan.');
+    db.update(taskSteps).set({ title: trimmed }).where(eq(taskSteps.id, id)).run();
+  },
+
   async deleteStep(id: string) {
     const step = db.select().from(taskSteps).where(eq(taskSteps.id, id)).get();
     if (!step) throw new Error('Langkah tidak ditemukan.');

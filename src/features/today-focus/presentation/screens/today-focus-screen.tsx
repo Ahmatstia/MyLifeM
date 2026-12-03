@@ -1,9 +1,11 @@
 import { NotificationButton } from '@/shared/notifications/notification-button';
 import React, { useState, useEffect } from 'react';
 import {
+  Alert,
   useWindowDimensions,
   Pressable,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -13,15 +15,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import {
   Check,
   ChevronRight,
-  Clock,
   ListChecks,
   Pause,
   Play,
   Plus,
   SkipForward,
-  X,
 } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import {
@@ -37,19 +36,12 @@ import { useAgenda } from '@/features/agenda/presentation/hooks/use-agenda';
 import { PrayerTimesWidget } from '@/features/prayer-times/presentation/components/prayer-times-widget';
 import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-prayer-times';
 import { shiftDate, formatLocalDate, isTimeOnly, localDayBounds, localTimeToIso } from '@/shared/utils/local-date';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AddPriorityModal } from '../components/add-priority-modal';
-import { MinuteDial } from '../components/minute-dial';
+import { FocusHeroDial } from '../components/focus-hero-dial';
 import { SessionReflectionModal } from '../components/session-reflection-modal';
 import { useFocusTimer } from '../hooks/use-focus-timer';
 import { useTodayFocus } from '../hooks/use-today-focus';
-
-const s = colors.sprout;
-
-const DOT_GOLD = '#D9A441';
-const LINE_GOLD = '#E2CEA0';
-const DOT_TERRACOTTA = '#D96B48';
-const LINE_TERRACOTTA = '#E5AA94';
-const ACTIVE_TERRACOTTA = '#C25B3B';
 
 const QUICK_START_TIMES = ['08:00', '10:00', '13:00', '15:00', '19:00', '20:00'] as const;
 const QUICK_DURATIONS = [
@@ -167,7 +159,6 @@ export const TodayFocusScreen: React.FC = () => {
       taskBlockByTaskId.set(ev.taskId, ev);
     }
   }
-  // Event non-tugas atau event tugas yang belum ada di focusItems tetap tampil di timeline
   const standaloneEvents = rawEvents.filter(
     (event) => !event.taskId || !focusTaskIds.has(event.taskId)
   );
@@ -183,8 +174,7 @@ export const TodayFocusScreen: React.FC = () => {
     completedCount +
     standaloneEvents.filter((e) => e.isCompleted).length +
     activeOccurrences.filter((o) => o.isCompleted).length;
-  const progressPercent =
-    totalCombinedCount > 0 ? Math.round((completedCombinedCount / totalCombinedCount) * 100) : 0;
+  const pendingCombinedCount = Math.max(0, totalCombinedCount - completedCombinedCount);
 
   const picked = pending.find((item) => item.taskId === timer.activeTask?.id)?.task;
   const focusTask = timer.hasSession ? timer.activeTask : picked ?? nextTask;
@@ -204,6 +194,7 @@ export const TodayFocusScreen: React.FC = () => {
         ? 'Sesi dijeda'
         : 'Fokus berikutnya';
   const focusAction = timer.hasSession ? 'Lihat sesi fokus' : focusTask ? 'Buka fokus' : 'Pilih tugas';
+
   const dateLabel = todayDate
     ? new Date(`${todayDate}T12:00:00`).toLocaleDateString('id-ID', {
         weekday: 'long',
@@ -212,11 +203,27 @@ export const TodayFocusScreen: React.FC = () => {
       })
     : '';
 
-  const statusTone = timer.isRunning
-    ? { bg: c.goldSoft, dot: c.goldInk, text: c.goldInk }
-    : timer.hasSession
-      ? { bg: c.peach, dot: c.peachInk, text: c.peachInk }
-      : { bg: c.sky, dot: c.skyInk, text: c.skyInk };
+  const heroStatusTone = timer.reflection
+    ? { bg: botanical.teal, text: botanical.ivory }
+    : timer.hasSession && !timer.isRunning
+      ? { bg: botanical.peach, text: botanical.ink }
+      : { bg: botanical.citron, text: botanical.ink };
+
+  const dialMainLabel = timer.hasSession
+    ? timer.formattedTime
+    : String(hasEstimate ? estimate : 25);
+  const dialSubLabel = timer.hasSession
+    ? timer.isRunning
+      ? 'fokus'
+      : 'dijeda'
+    : 'menit';
+  const dialRatio = timer.hasSession
+    ? timer.progressRatio > 0
+      ? timer.progressRatio
+      : 0.25
+    : Math.min(1, (hasEstimate ? estimate : 25) / 60);
+
+  const heroTitleSize = focusTitle.length > 22 ? 24 : focusTitle.length > 14 ? 28 : 34;
 
   const handleHeroPress = () => {
     if (!focusTask && !timer.hasSession) {
@@ -290,6 +297,24 @@ export const TodayFocusScreen: React.FC = () => {
     }
   };
 
+  const confirmRemoveFromToday = (dailyId: string, title: string) => {
+    Alert.alert('Keluarkan dari Hari ini?', `"${title}" akan dihapus dari daftar fokus hari ini.`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Keluarkan',
+        style: 'destructive',
+        onPress: () =>
+          void (async () => {
+            await removeFromToday(dailyId);
+            await Promise.all([
+              refreshAgenda ? refreshAgenda() : Promise.resolve(),
+              syncReminders ? syncReminders(false) : Promise.resolve(),
+            ]);
+          })(),
+      },
+    ]);
+  };
+
   const matchesFilter = (completed: boolean) =>
     planFilter === 'ALL' || (planFilter === 'DONE' ? completed : !completed);
 
@@ -299,37 +324,27 @@ export const TodayFocusScreen: React.FC = () => {
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const dayStartMs = todayDate ? localDayBounds(todayDate).start.getTime() : 0;
 
-  // Gabungkan Agenda, Jadwal Rutin, dan Tugas Hari Ini menjadi satu Timeline terpadu
   type UnifiedTimelineEntry =
     | {
-        kind: 'EVENT';
+        kind: 'EVENT' | 'ROUTINE';
         key: string;
         sortOrder: number;
-        timeLabel: string;
+        timePrimary: string;
+        timeZone?: string;
         title: string;
+        subtitle?: string;
         isOngoing: boolean;
         isCompleted: boolean;
-        accent: 'gold' | 'terracotta';
         onToggle: () => void;
         onOpen: () => void;
-      }
-    | {
-        kind: 'ROUTINE';
-        key: string;
-        sortOrder: number;
-        timeLabel: string;
-        title: string;
-        isOngoing: boolean;
-        isCompleted: boolean;
-        accent: 'gold' | 'terracotta';
-        onToggle: () => void;
-        onOpen: () => void;
+        onFocus: () => void;
       }
     | {
         kind: 'TASK';
         key: string;
         sortOrder: number;
-        timeLabel: string;
+        timePrimary: string;
+        timeZone?: string;
         hasScheduledTime: boolean;
         blockId?: string;
         scheduledStart?: string;
@@ -338,7 +353,6 @@ export const TodayFocusScreen: React.FC = () => {
         isOngoing: boolean;
         isCompleted: boolean;
         isCancelled: boolean;
-        accent: 'gold' | 'terracotta';
       };
 
   const timelineEntries: UnifiedTimelineEntry[] = [];
@@ -350,16 +364,17 @@ export const TodayFocusScreen: React.FC = () => {
         kind: 'EVENT',
         key: `ev-${ev.id}`,
         sortOrder: -10,
-        timeLabel: 'Harian',
+        timePrimary: 'Harian',
         title: ev.title,
         isOngoing: false,
         isCompleted: ev.isCompleted,
-        accent: 'gold',
         onToggle: () => toggleEvent(ev.id, ev.isCompleted),
         onOpen: () =>
           ev.taskId
             ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
             : router.push('/(tabs)/agenda'),
+        onFocus: () =>
+          router.push({ pathname: '/focus', params: { taskTitle: ev.title } }),
       });
     } else {
       const start = formatDateToHHMM(ev.startTime);
@@ -376,16 +391,18 @@ export const TodayFocusScreen: React.FC = () => {
         kind: 'EVENT',
         key: `ev-${ev.id}`,
         sortOrder: startedBeforeToday ? 0 : start.minutes,
-        timeLabel: startedBeforeToday ? 'Lanjutan' : tz ? `${start.label} ${tz}` : start.label,
+        timePrimary: startedBeforeToday ? 'Lanjutan' : start.label,
+        timeZone: startedBeforeToday ? undefined : tz || undefined,
         title: ev.title,
         isOngoing,
         isCompleted: ev.isCompleted,
-        accent: isOngoing || ev.eventType === 'MEETING' || ev.eventType === 'WORK' ? 'terracotta' : 'gold',
         onToggle: () => toggleEvent(ev.id, ev.isCompleted),
         onOpen: () =>
           ev.taskId
             ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
             : router.push('/(tabs)/agenda'),
+        onFocus: () =>
+          router.push({ pathname: '/focus', params: { taskTitle: ev.title } }),
       });
     }
   }
@@ -400,16 +417,15 @@ export const TodayFocusScreen: React.FC = () => {
       kind: 'ROUTINE',
       key: `wk-${occ.schedule.id}`,
       sortOrder: startMinutes,
-      timeLabel: tz ? `${occ.schedule.startTime} ${tz}` : occ.schedule.startTime,
+      timePrimary: occ.schedule.startTime,
+      timeZone: tz || undefined,
       title: occ.schedule.title,
       isOngoing,
       isCompleted: occ.isCompleted,
-      accent:
-        isOngoing || occ.schedule.scheduleType === 'WORK' || occ.schedule.scheduleType === 'COLLEGE'
-          ? 'terracotta'
-          : 'gold',
       onToggle: () => toggleWeeklyOccurrence(occ.schedule.id, occ.isCompleted),
       onOpen: () => router.push('/(tabs)/agenda'),
+      onFocus: () =>
+        router.push({ pathname: '/focus', params: { taskTitle: occ.schedule.title } }),
     });
   }
 
@@ -441,7 +457,8 @@ export const TodayFocusScreen: React.FC = () => {
         kind: 'TASK',
         key: `task-${item.id}`,
         sortOrder: startedBeforeToday ? 0 : start.minutes,
-        timeLabel: startedBeforeToday ? 'Lanjutan' : tz ? `${start.label} ${tz}` : start.label,
+        timePrimary: startedBeforeToday ? 'Lanjutan' : start.label,
+        timeZone: startedBeforeToday ? undefined : tz || undefined,
         hasScheduledTime: true,
         blockId: block.id,
         scheduledStart: start.label,
@@ -450,7 +467,6 @@ export const TodayFocusScreen: React.FC = () => {
         isOngoing,
         isCompleted: item.isCompleted,
         isCancelled,
-        accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
       });
     } else {
       const isOngoing = !item.isCompleted && !isCancelled && isActive && timer.isRunning;
@@ -458,14 +474,16 @@ export const TodayFocusScreen: React.FC = () => {
         kind: 'TASK',
         key: `task-${item.id}`,
         sortOrder: 2000 + index,
-        timeLabel: '+ Jam',
+        timePrimary: '+ Jam',
         hasScheduledTime: false,
-        scheduledDuration: item.task.estimatedMinutes && item.task.estimatedMinutes > 0 ? item.task.estimatedMinutes : 60,
+        scheduledDuration:
+          item.task.estimatedMinutes && item.task.estimatedMinutes > 0
+            ? item.task.estimatedMinutes
+            : 60,
         item,
         isOngoing,
         isCompleted: item.isCompleted,
         isCancelled,
-        accent: isOngoing || item.task.targetId ? 'terracotta' : 'gold',
       });
     }
   });
@@ -477,16 +495,6 @@ export const TodayFocusScreen: React.FC = () => {
       scrollable
       insideTabs
       style={styles.screenBg}
-      floatingAction={
-        <Pressable
-          onPress={() => router.push({ pathname: '/tasks/new', params: { today: '1' } })}
-          accessibilityRole="button"
-          accessibilityLabel="Tambah Tugas Hari Ini"
-          style={({ pressed }) => [styles.fabSquare, pressed && styles.keyPressed]}
-        >
-          <Plus size={space[6]} color={c.card} />
-        </Pressable>
-      }
       overlay={
         <>
           <AddPriorityModal
@@ -531,7 +539,7 @@ export const TodayFocusScreen: React.FC = () => {
                           <AppText
                             variant="labelMedium"
                             tabularNums
-                            color={active ? c.card : c.ink}
+                            color={active ? botanical.ivory : botanical.ink}
                             style={active ? { fontFamily: fontFamily.semibold } : undefined}
                           >
                             {preset}
@@ -568,7 +576,7 @@ export const TodayFocusScreen: React.FC = () => {
                         >
                           <AppText
                             variant="labelMedium"
-                            color={active ? c.card : c.ink}
+                            color={active ? botanical.ivory : botanical.ink}
                             style={active ? { fontFamily: fontFamily.semibold } : undefined}
                           >
                             {opt.label}
@@ -611,29 +619,15 @@ export const TodayFocusScreen: React.FC = () => {
         </>
       }
     >
-      {/* Editorial Header */}
+      {/* 1. Header Botanical Pop */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          {dateLabel ? (
-            <AppText variant="labelSmall" style={styles.dateEyebrow}>
-              {dateLabel.toUpperCase()}
-            </AppText>
-          ) : null}
-          <AppText variant="displayMedium" accessibilityRole="header" style={styles.greetingTitle}>
+          {dateLabel ? <Text style={styles.dateEyebrow}>{dateLabel}</Text> : null}
+          <Text accessibilityRole="header" style={styles.greetingTitle}>
             Hari ini
-          </AppText>
+          </Text>
         </View>
-        <View style={styles.headerRight}>
-          {completedMinutes > 0 && (
-            <View style={styles.focusMinutesBadge}>
-              <Clock size={12} color={c.mintInk} />
-              <AppText variant="labelSmall" tabularNums color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
-                {completedMinutes}m
-              </AppText>
-            </View>
-          )}
-          <NotificationButton />
-        </View>
+        <NotificationButton />
       </View>
 
       {timer.error && (
@@ -664,84 +658,96 @@ export const TodayFocusScreen: React.FC = () => {
       ) : (
         !error && (
           <>
-            {/* Hero Focus Command Card (Compact — Full Timer opens on /focus) */}
+            {/* 2. Kartu Panggung Fokus Petrol dengan Lengkungan Kanan Atas & Dial Jam */}
             <View style={styles.heroCard}>
-              <View style={styles.heroTopRow}>
-                <View style={[styles.statusPill, { backgroundColor: statusTone.bg }]}>
-                  <View style={[styles.statusDot, { backgroundColor: statusTone.dot }]} />
-                  <AppText variant="labelSmall" color={statusTone.text} style={styles.statusText}>
-                    {focusState}
-                  </AppText>
-                </View>
-                {timer.hasSession || hasEstimate ? (
-                  <View style={styles.timePill}>
-                    <AppText variant="labelMedium" tabularNums color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
-                      {timer.hasSession ? timer.formattedTime : `${estimate} mnt`}
-                    </AppText>
-                  </View>
-                ) : null}
+              {/* Lingkaran dekoratif Teal berlapis di sisi kanan kartu Petrol */}
+              <View pointerEvents="none" style={styles.heroDecorLayer}>
+                <View style={styles.heroArcOuter} />
+                <View style={styles.heroArcInner} />
               </View>
 
-              <View style={[styles.heroBody, largeText && styles.heroBodyLarge]}>
-                <MinuteDial
-                  size={50}
-                  minutes={timer.hasSession ? timer.secondsLeft / 60 : hasEstimate ? estimate : undefined}
-                />
+              <View style={[styles.heroTopContent, largeText && styles.heroTopStacked]}>
                 <View
                   style={styles.heroCopy}
                   accessibilityLiveRegion={timer.hasSession ? 'none' : 'polite'}
                 >
-                  <AppText variant="titleLarge" style={styles.heroTitle} numberOfLines={largeText ? undefined : 2}>
+                  <View style={[styles.heroStatusPill, { backgroundColor: heroStatusTone.bg }]}>
+                    <Text style={[styles.heroStatusText, { color: heroStatusTone.text }]}>
+                      {focusState}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.heroTitle,
+                      { fontSize: heroTitleSize, lineHeight: Math.round(heroTitleSize * 1.12) },
+                    ]}
+                    numberOfLines={largeText ? undefined : 2}
+                  >
                     {focusTitle}
-                  </AppText>
-                  <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+                  </Text>
+
+                  <Text style={styles.heroSubtitle} numberOfLines={largeText ? undefined : 2}>
                     {timer.hasSession
                       ? timer.mode === 'STOPWATCH'
                         ? 'Stopwatch sedang aktif'
                         : 'Sesi fokus sedang aktif'
                       : focusTask
-                        ? 'Ketuk tombol di bawah untuk mulai fokus'
+                        ? 'Ketuk untuk mulai fokus'
                         : 'Tambahkan satu tugas untuk memulai'}
-                  </AppText>
+                  </Text>
                 </View>
+
+                <FocusHeroDial
+                  size={largeText ? 84 : 96}
+                  ratio={dialRatio}
+                  mainLabel={dialMainLabel}
+                  subLabel={dialSubLabel}
+                  compactText={timer.hasSession}
+                />
               </View>
 
-              <View style={styles.heroActions}>
+              <View style={[styles.heroActions, largeText && styles.heroActionsStacked]}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={focusAction}
                   accessibilityHint={focusTitle}
                   onPress={handleHeroPress}
-                  style={({ pressed }) => [styles.primaryBtn, pressed && styles.keyPressed]}
+                  style={({ pressed }) => [
+                    styles.heroPrimaryBtn,
+                    largeText && styles.stackedFill,
+                    pressed && styles.dockPressed,
+                  ]}
                 >
                   {focusTask || timer.hasSession ? (
-                    <Play size={15} color={c.card} fill={colors.onPrimary} />
+                    <Play size={15} color={botanical.ink} fill={botanical.ink} />
                   ) : (
-                    <Plus size={17} color={c.card} />
+                    <Plus size={17} color={botanical.ink} strokeWidth={2.5} />
                   )}
-                  <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
-                    {focusAction}
-                  </AppText>
+                  <Text style={styles.heroPrimaryText}>{focusAction}</Text>
                 </Pressable>
+
                 {!timer.hasSession && followingTask ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Ganti tugas fokus"
                     accessibilityHint={followingTask.title}
                     onPress={() => timer.setActiveTask(followingTask)}
-                    style={({ pressed }) => [styles.secondaryBtn, pressed && styles.keyPressed]}
+                    style={({ pressed }) => [
+                      styles.heroSecondaryBtn,
+                      largeText && styles.stackedFill,
+                      pressed && styles.keyPressed,
+                    ]}
                   >
-                    <SkipForward size={15} color={c.ink} />
-                    <AppText variant="labelMedium" color={c.ink}>
-                      Ganti
-                    </AppText>
+                    <SkipForward size={16} color={botanical.ivory} strokeWidth={2.1} />
+                    <Text style={styles.heroSecondaryText}>Ganti</Text>
                   </Pressable>
                 ) : null}
               </View>
             </View>
 
-            {/* 2-Column Bento Grid: Azan + Kapasitas */}
-            <View style={[styles.bentoGrid, largeText && styles.bentoGridStacked]}>
+            {/* 3. Baris 2 Blob Organik: Azan (Peach) & Kapasitas Hari Ini (Citron) */}
+            <View style={[styles.blobGrid, largeText && styles.blobGridStacked]}>
               <PrayerTimesWidget schedule={prayerSchedule} />
               <DayPlanPanel
                 revision={focusItems.map((item) => item.taskId + item.isCompleted).join(',')}
@@ -749,34 +755,29 @@ export const TodayFocusScreen: React.FC = () => {
               />
             </View>
 
-            {/* Rutinitas & Timeline — Unified Today Section */}
-            <View style={styles.timelineCard}>
+            {/* 4. Rutinitas dan timeline (Langsung di atas kanvas Ivory) */}
+            <View style={styles.timelineSection}>
               <View style={styles.timelineHeaderRow}>
-                <AppText variant="titleLarge" accessibilityRole="header" style={styles.sectionHeading}>
-                  Rutinitas & Timeline
-                </AppText>
-                {totalCombinedCount > 0 && (
-                  <View style={styles.progressBadge}>
-                    <AppText variant="labelSmall" color={c.mintInk} tabularNums style={{ fontFamily: fontFamily.semibold }}>
-                      {completedCombinedCount}/{totalCombinedCount}
-                    </AppText>
-                  </View>
-                )}
+                <Text accessibilityRole="header" style={styles.sectionHeading}>
+                  Rutinitas dan timeline
+                </Text>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/tasks/new', params: { today: '1' } })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tambah Tugas Hari Ini"
+                  style={({ pressed }) => [styles.headerAddBtn, pressed && styles.keyPressed]}
+                >
+                  <Plus size={22} color={botanical.ivory} strokeWidth={2.4} />
+                </Pressable>
               </View>
 
-              {totalCombinedCount > 0 && (
-                <View style={styles.headerProgressTrack}>
-                  <View style={[styles.headerProgressFill, { width: `${progressPercent}%` }]} />
-                </View>
-              )}
-
-              {/* Recessed Segmented Filter Control */}
+              {/* Pill Segmented Control: Semua | Belum N | Selesai M */}
               <View style={styles.segmentedTray}>
                 {(
                   [
                     ['ALL', 'Semua'],
-                    ['OPEN', 'Belum selesai'],
-                    ['DONE', 'Selesai'],
+                    ['OPEN', `Belum ${pendingCombinedCount}`],
+                    ['DONE', `Selesai ${completedCombinedCount}`],
                   ] as const
                 ).map(([value, label]) => {
                   const selected = planFilter === value;
@@ -792,14 +793,12 @@ export const TodayFocusScreen: React.FC = () => {
                         pressed && styles.keyPressed,
                       ]}
                     >
-                      <AppText
-                        variant="labelMedium"
-                        color={selected ? c.ink : c.muted}
-                        style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                      <Text
+                        style={[styles.segmentText, selected && styles.segmentTextActive]}
                         numberOfLines={1}
                       >
                         {label}
-                      </AppText>
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -808,22 +807,22 @@ export const TodayFocusScreen: React.FC = () => {
               {timelineEntries.length === 0 ? (
                 <View style={styles.emptyPlan}>
                   <View style={styles.emptyIcon}>
-                    <Check size={22} color={c.mintInk} />
+                    <Check size={22} color={botanical.tealInk} strokeWidth={2.5} />
                   </View>
-                  <AppText variant="titleMedium" color={c.ink}>
+                  <Text style={styles.emptyTitle}>
                     {totalCombinedCount === 0
                       ? 'Hari ini masih terbuka'
                       : planFilter === 'DONE'
                         ? 'Belum ada yang selesai'
                         : 'Semua rencana hari ini tuntas'}
-                  </AppText>
-                  <AppText variant="bodySmall" color={c.muted} align="center">
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
                     {totalCombinedCount === 0
                       ? 'Pilih tugas yang sudah ada atau buat jadwal baru untuk mengisi timeline hari ini.'
                       : planFilter === 'DONE'
                         ? 'Aktivitas yang kamu centang akan terkumpul di sini.'
                         : 'Waktunya istirahat sejenak atau tambah rencana baru.'}
-                  </AppText>
+                  </Text>
                   {totalCombinedCount === 0 && (
                     <View style={styles.emptyActionsRow}>
                       <Pressable
@@ -831,20 +830,19 @@ export const TodayFocusScreen: React.FC = () => {
                         onPress={() => setIsAddModalVisible(true)}
                         style={({ pressed }) => [styles.emptyAction, pressed && styles.keyPressed]}
                       >
-                        <ListChecks size={16} color={c.card} />
-                        <AppText variant="labelLarge" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
-                          Pilih tugas
-                        </AppText>
+                        <ListChecks size={16} color={botanical.ivory} />
+                        <Text style={styles.emptyActionText}>Pilih tugas</Text>
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => router.push('/today/new')}
-                        style={({ pressed }) => [styles.emptyActionSecondary, pressed && styles.keyPressed]}
+                        style={({ pressed }) => [
+                          styles.emptyActionSecondary,
+                          pressed && styles.keyPressed,
+                        ]}
                       >
-                        <Plus size={16} color={c.ink} />
-                        <AppText variant="labelLarge" color={c.ink}>
-                          Buat baru
-                        </AppText>
+                        <Plus size={16} color={botanical.ink} />
+                        <Text style={styles.emptyActionSecondaryText}>Buat baru</Text>
                       </Pressable>
                     </View>
                   )}
@@ -852,94 +850,105 @@ export const TodayFocusScreen: React.FC = () => {
               ) : (
                 <View style={styles.timelineList}>
                   {timelineEntries.map((entry, idx) => {
+                    const isFirst = idx === 0;
                     const isLast = idx === timelineEntries.length - 1;
-                    const dotColor = entry.isCompleted
-                      ? c.mintInk
-                      : entry.isOngoing
-                        ? ACTIVE_TERRACOTTA
-                        : entry.accent === 'terracotta'
-                          ? DOT_TERRACOTTA
-                          : DOT_GOLD;
-                    const lineColor = entry.accent === 'terracotta' ? LINE_TERRACOTTA : LINE_GOLD;
 
                     if (entry.kind !== 'TASK') {
                       return (
                         <View key={entry.key} style={styles.tlRow}>
                           <View style={styles.tlTimeCol}>
-                            <AppText
-                              variant="labelSmall"
-                              tabularNums
-                              color={entry.isOngoing ? c.ink : c.muted}
-                              style={[styles.tlTimeText, entry.isOngoing && styles.tlTimeOngoing]}
-                              numberOfLines={1}
-                            >
-                              {entry.timeLabel}
-                            </AppText>
+                            <Text style={styles.tlTimePrimary} numberOfLines={1}>
+                              {entry.timePrimary}
+                            </Text>
+                            {entry.timeZone ? (
+                              <Text style={styles.tlTimeZone}>{entry.timeZone}</Text>
+                            ) : null}
                           </View>
 
                           <View style={styles.tlRailCol}>
+                            <View
+                              style={[
+                                styles.tlRailSegment,
+                                isFirst && styles.tlRailHidden,
+                              ]}
+                            />
                             <Pressable
                               onPress={entry.onToggle}
                               accessibilityRole="checkbox"
                               accessibilityState={{ checked: entry.isCompleted }}
                               aria-checked={entry.isCompleted}
                               accessibilityLabel={`${entry.isCompleted ? 'Buka kembali' : 'Selesaikan'} ${entry.title}`}
-                              hitSlop={8}
+                              hitSlop={10}
                               style={styles.tlDotHit}
                             >
                               {entry.isCompleted ? (
                                 <View style={styles.tlDotDone}>
-                                  <Check size={9} color={c.mintInk} strokeWidth={3} />
+                                  <Check size={10} color={botanical.ivory} strokeWidth={3} />
                                 </View>
                               ) : (
                                 <View
                                   style={[
                                     styles.tlDot,
-                                    { backgroundColor: dotColor },
                                     entry.isOngoing && styles.tlDotOngoing,
                                   ]}
                                 />
                               )}
                             </Pressable>
-                            {!isLast && <View style={[styles.tlConnector, { backgroundColor: lineColor }]} />}
+                            <View
+                              style={[
+                                styles.tlRailSegment,
+                                isLast && styles.tlRailHidden,
+                              ]}
+                            />
                           </View>
 
-                          <View style={[styles.tlContentCol, !isLast && styles.tlContentSpacing]}>
-                            {entry.isOngoing ? (
-                              <Pressable
-                                onPress={entry.onOpen}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${entry.title}, sedang berjalan`}
-                                style={({ pressed }) => [styles.ongoingPill, pressed && styles.keyPressed]}
-                              >
-                                <AppText variant="titleSmall" style={styles.ongoingTitle} numberOfLines={2}>
-                                  {entry.title}
-                                </AppText>
-                                <AppText variant="bodySmall" style={styles.ongoingSub}>
-                                  Sedang Berjalan
-                                </AppText>
-                              </Pressable>
-                            ) : (
+                          <View style={styles.tlCardWrap}>
+                            <View
+                              style={[
+                                styles.tlPillCard,
+                                entry.isOngoing && styles.tlPillCardOngoing,
+                              ]}
+                            >
                               <Pressable
                                 onPress={entry.onOpen}
                                 accessibilityRole="button"
                                 accessibilityLabel={`Buka jadwal ${entry.title}`}
-                                style={({ pressed }) => [styles.tlItemPress, pressed && styles.keyPressed]}
+                                style={({ pressed }) => [styles.tlCardCopy, pressed && styles.keyPressed]}
                               >
-                                <AppText
-                                  style={[styles.tlTitle, entry.isCompleted && styles.tlTitleDone]}
+                                <Text
+                                  style={[
+                                    styles.tlCardTitle,
+                                    entry.isCompleted && styles.tlCardTitleDone,
+                                  ]}
                                   numberOfLines={largeText ? undefined : 2}
                                 >
                                   {entry.title}
-                                </AppText>
+                                </Text>
+                                {entry.isOngoing ? (
+                                  <Text style={styles.tlCardSubOngoing}>Sedang Berjalan</Text>
+                                ) : null}
                               </Pressable>
-                            )}
+
+                              {!entry.isCompleted ? (
+                                <Pressable
+                                  onPress={entry.onFocus}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Mulai fokus ${entry.title}`}
+                                  style={({ pressed }) => [
+                                    styles.tlPlayCircle,
+                                    pressed && styles.dockPressed,
+                                  ]}
+                                >
+                                  <Play size={15} color={botanical.petrol} fill={botanical.petrol} />
+                                </Pressable>
+                              ) : null}
+                            </View>
                           </View>
                         </View>
                       );
                     }
 
-                    // Task Entry rendered in Rutinitas & Timeline style
+                    // Task Entry
                     const { item, isCompleted, isCancelled, isOngoing, hasScheduledTime } = entry;
                     const isActive = timer.activeTask?.id === item.taskId;
                     const isFromManagedTask =
@@ -978,36 +987,35 @@ export const TodayFocusScreen: React.FC = () => {
                       });
                     };
 
+                    const taskSubLabel = isOngoing
+                      ? 'Sedang Berjalan'
+                      : isCancelled
+                        ? 'Dibatalkan'
+                        : item.task.estimatedMinutes && item.task.estimatedMinutes > 0
+                          ? `${item.task.estimatedMinutes} menit`
+                          : null;
+
                     return (
                       <View key={entry.key} style={styles.tlRow}>
                         <View style={styles.tlTimeCol}>
                           {isCompleted || isCancelled ? (
-                            <AppText
-                              variant="labelSmall"
-                              tabularNums
-                              color={c.muted}
-                              style={styles.tlTimeText}
-                              numberOfLines={1}
-                            >
-                              {hasScheduledTime ? entry.timeLabel : '—'}
-                            </AppText>
+                            <Text style={styles.tlTimeMuted} numberOfLines={1}>
+                              {hasScheduledTime ? entry.timePrimary : '—'}
+                            </Text>
                           ) : hasScheduledTime ? (
                             <Pressable
                               onPress={openScheduleSheet}
                               accessibilityRole="button"
-                              accessibilityLabel={`Ubah jam pengerjaan ${item.task.title}, saat ini ${entry.timeLabel}`}
-                              hitSlop={6}
-                              style={({ pressed }) => [pressed && styles.keyPressed]}
+                              accessibilityLabel={`Ubah jam pengerjaan ${item.task.title}, saat ini ${entry.timePrimary}`}
+                              hitSlop={8}
+                              style={({ pressed }) => [styles.tlTimeBtn, pressed && styles.keyPressed]}
                             >
-                              <AppText
-                                variant="labelSmall"
-                                tabularNums
-                                color={isOngoing ? c.ink : c.muted}
-                                style={[styles.tlTimeText, isOngoing && styles.tlTimeOngoing]}
-                                numberOfLines={1}
-                              >
-                                {entry.timeLabel}
-                              </AppText>
+                              <Text style={styles.tlTimePrimary} numberOfLines={1}>
+                                {entry.timePrimary}
+                              </Text>
+                              {entry.timeZone ? (
+                                <Text style={styles.tlTimeZone}>{entry.timeZone}</Text>
+                              ) : null}
                             </Pressable>
                           ) : (
                             <Pressable
@@ -1017,14 +1025,18 @@ export const TodayFocusScreen: React.FC = () => {
                               hitSlop={6}
                               style={({ pressed }) => [styles.addTimePill, pressed && styles.keyPressed]}
                             >
-                              <AppText variant="labelSmall" color={c.skyInk} style={styles.addTimePillText}>
-                                + Jam
-                              </AppText>
+                              <Text style={styles.addTimePillText}>+ Jam</Text>
                             </Pressable>
                           )}
                         </View>
 
                         <View style={styles.tlRailCol}>
+                          <View
+                            style={[
+                              styles.tlRailSegment,
+                              isFirst && styles.tlRailHidden,
+                            ]}
+                          />
                           <Pressable
                             onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
                             accessibilityRole="checkbox"
@@ -1034,107 +1046,101 @@ export const TodayFocusScreen: React.FC = () => {
                               (isCompleted || isCancelled ? 'Buka kembali ' : 'Selesaikan ') +
                               item.task.title
                             }
-                            hitSlop={8}
+                            hitSlop={10}
                             style={styles.tlDotHit}
                           >
                             {isCompleted ? (
                               <View style={styles.tlDotDone}>
-                                <Check size={9} color={c.mintInk} strokeWidth={3} />
+                                <Check size={10} color={botanical.ivory} strokeWidth={3} />
                               </View>
                             ) : (
                               <View
                                 style={[
                                   styles.tlDot,
-                                  { backgroundColor: isCancelled ? c.line : dotColor },
+                                  isCancelled && styles.tlDotCancelled,
                                   isOngoing && styles.tlDotOngoing,
                                 ]}
                               />
                             )}
                           </Pressable>
-                          {!isLast && <View style={[styles.tlConnector, { backgroundColor: lineColor }]} />}
+                          <View
+                            style={[
+                              styles.tlRailSegment,
+                              isLast && styles.tlRailHidden,
+                            ]}
+                          />
                         </View>
 
-                        <View style={[styles.tlContentCol, !isLast && styles.tlContentSpacing]}>
-                          <View style={styles.tlTaskBodyRow}>
+                        <View style={styles.tlCardWrap}>
+                          <View
+                            style={[
+                              styles.tlPillCard,
+                              isOngoing && styles.tlPillCardOngoing,
+                            ]}
+                          >
                             <Pressable
                               onPress={handleRowPress}
+                              onLongPress={() => confirmRemoveFromToday(item.id, item.task.title)}
                               accessibilityRole="button"
                               accessibilityLabel={`Buka ${originKicker}: ${item.task.title}`}
-                              style={({ pressed }) => [
-                                isOngoing ? styles.ongoingPill : styles.tlItemPress,
-                                { flex: 1 },
-                                pressed && styles.keyPressed,
-                              ]}
+                              style={({ pressed }) => [styles.tlCardCopy, pressed && styles.keyPressed]}
                             >
-                              <AppText
+                              <Text
                                 style={[
-                                  isOngoing ? styles.ongoingTitle : styles.tlTitle,
-                                  !isOngoing && isCompleted && styles.tlTitleDone,
-                                  !isOngoing && isCancelled && styles.tlTitleDone,
+                                  styles.tlCardTitle,
+                                  (isCompleted || isCancelled) && styles.tlCardTitleDone,
                                 ]}
                                 numberOfLines={largeText ? undefined : 2}
                               >
                                 {item.task.title}
-                              </AppText>
-                              {isOngoing ? (
-                                <AppText variant="bodySmall" style={styles.ongoingSub}>
-                                  Sedang Berjalan
-                                </AppText>
-                              ) : isCancelled ? (
-                                <AppText variant="bodySmall" color={c.muted} style={styles.tlSub}>
-                                  Dibatalkan
-                                </AppText>
+                              </Text>
+                              {taskSubLabel ? (
+                                <Text
+                                  style={[
+                                    styles.tlCardSub,
+                                    isOngoing && styles.tlCardSubOngoing,
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {taskSubLabel}
+                                </Text>
                               ) : null}
                             </Pressable>
 
-                            {!isCompleted && !isCancelled && (
-                              <View style={styles.tlTaskActions}>
-                                {isActive && timer.isRunning ? (
-                                  <Pressable
-                                    onPress={timer.pauseTimer}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={'Jeda fokus ' + item.task.title}
-                                    hitSlop={6}
-                                    style={[styles.tlMiniBtn, styles.tlMiniBtnActive]}
-                                  >
-                                    <Pause size={12} color={c.ink} strokeWidth={2.5} />
-                                  </Pressable>
-                                ) : (
-                                  <Pressable
-                                    onPress={() => {
-                                      if (!timer.hasSession) timer.setActiveTask(item.task);
-                                      router.push({
-                                        pathname: '/focus',
-                                        params: { taskId: item.task.id, taskTitle: item.task.title },
-                                      });
-                                    }}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={'Mulai fokus ' + item.task.title}
-                                    hitSlop={6}
-                                    style={({ pressed }) => [styles.tlMiniBtn, pressed && styles.keyPressed]}
-                                  >
-                                    <Play size={11} color={c.ink} fill={c.ink} />
-                                  </Pressable>
-                                )}
+                            {!isCompleted && !isCancelled ? (
+                              isActive && timer.isRunning ? (
                                 <Pressable
-                                  onPress={() =>
-                                    void (async () => {
-                                      await removeFromToday(item.id);
-                                      await Promise.all([
-                                        refreshAgenda ? refreshAgenda() : Promise.resolve(),
-                                        syncReminders ? syncReminders(false) : Promise.resolve(),
-                                      ]);
-                                    })()
-                                  }
+                                  onPress={timer.pauseTimer}
                                   accessibilityRole="button"
-                                  accessibilityLabel={'Hapus ' + item.task.title}
-                                  hitSlop={6}
-                                  style={({ pressed }) => [styles.tlDismissBtn, pressed && styles.keyPressed]}
+                                  accessibilityLabel={'Jeda fokus ' + item.task.title}
+                                  style={({ pressed }) => [
+                                    styles.tlPlayCircle,
+                                    styles.tlPlayCircleRunning,
+                                    pressed && styles.dockPressed,
+                                  ]}
                                 >
-                                  <X size={13} color={s.inkSubtle} />
+                                  <Pause size={15} color={botanical.ivory} fill={botanical.ivory} />
                                 </Pressable>
-                              </View>
-                            )}
+                              ) : (
+                                <Pressable
+                                  onPress={() => {
+                                    if (!timer.hasSession) timer.setActiveTask(item.task);
+                                    router.push({
+                                      pathname: '/focus',
+                                      params: { taskId: item.task.id, taskTitle: item.task.title },
+                                    });
+                                  }}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={'Mulai fokus ' + item.task.title}
+                                  style={({ pressed }) => [
+                                    styles.tlPlayCircle,
+                                    pressed && styles.dockPressed,
+                                  ]}
+                                >
+                                  <Play size={15} color={botanical.petrol} fill={botanical.petrol} />
+                                </Pressable>
+                              )
+                            ) : null}
                           </View>
                         </View>
                       </View>
@@ -1152,10 +1158,8 @@ export const TodayFocusScreen: React.FC = () => {
                 accessibilityLabel="Tinjau hari ini dan minggu ini"
                 style={({ pressed }) => [styles.reviewFooterBtn, pressed && styles.keyPressed]}
               >
-                <AppText variant="labelMedium" color={c.muted}>
-                  Tinjau hari ini & minggu ini
-                </AppText>
-                <ChevronRight size={15} color={c.muted} />
+                <Text style={styles.reviewFooterText}>Tinjau hari ini & minggu ini</Text>
+                <ChevronRight size={15} color={botanical.muted} />
               </Pressable>
             )}
           </>
@@ -1166,153 +1170,179 @@ export const TodayFocusScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screenBg: { backgroundColor: c.paper },
+  screenBg: {
+    backgroundColor: botanical.ivory,
+  },
+
+  /* ── HEADER ────────────────────────────────────────────────── */
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[3],
   },
-  headerCopy: { flex: 1, gap: 2 },
+  headerCopy: {
+    flex: 1,
+    gap: 2,
+  },
   dateEyebrow: {
-    color: c.muted,
-    letterSpacing: 0.9,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.semibold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.muted,
   },
-  greetingTitle: { fontFamily: fontFamily.display, color: c.ink },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
+  greetingTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 40,
+    lineHeight: 44,
+    color: botanical.ink,
+    letterSpacing: -1.0,
   },
-  focusMinutesBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: c.mint,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
+
   notice: { marginBottom: space[2] },
   loading: { gap: space[3], paddingVertical: space[4] },
-  skeletonLong: { width: '75%', height: space[3], borderRadius: radius.sm, backgroundColor: c.line },
-  skeletonShort: { width: '50%', height: space[3], borderRadius: radius.sm, backgroundColor: c.line },
+  skeletonLong: { width: '75%', height: space[3], borderRadius: radius.sm, backgroundColor: botanical.ivoryLine },
+  skeletonShort: { width: '50%', height: space[3], borderRadius: radius.sm, backgroundColor: botanical.ivoryLine },
 
-  // Hero Focus Card
+  /* ── PETROL HERO FOCUS CARD ────────────────────────────────── */
   heroCard: {
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 24,
-    padding: 16,
-    gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
+    backgroundColor: botanical.petrol,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 84,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    gap: 16,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  heroTopRow: {
+  heroDecorLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    overflow: 'hidden',
+  },
+  heroArcOuter: {
+    position: 'absolute',
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: botanical.petrolArcSoft,
+    right: -34,
+    top: -16,
+  },
+  heroArcInner: {
+    position: 'absolute',
+    width: 158,
+    height: 158,
+    borderRadius: 79,
+    backgroundColor: botanical.petrolArcStrong,
+    right: -12,
+    top: 4,
+  },
+  heroTopContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[2],
+    gap: 12,
   },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statusText: {
-    fontFamily: fontFamily.semibold,
-    letterSpacing: 0.3,
-  },
-  timePill: {
-    backgroundColor: c.paper,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  heroBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-  },
-  heroBodyLarge: {
+  heroTopStacked: {
     flexDirection: 'column',
     alignItems: 'flex-start',
   },
   heroCopy: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 6,
+  },
+  heroStatusPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  heroStatusText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 15,
   },
   heroTitle: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    color: botanical.ivory,
+    letterSpacing: -0.7,
+  },
+  heroSubtitle: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 14,
+    lineHeight: 19,
+    color: botanical.mutedOnPetrol,
   },
   heroActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
+    gap: 12,
   },
-  primaryBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radius.pill,
-    paddingHorizontal: space[4],
-    backgroundColor: c.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[2],
-  },
-  secondaryBtn: {
-    minHeight: 44,
-    paddingHorizontal: space[3],
-    borderRadius: radius.pill,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  keyPressed: { opacity: 0.72 },
-
-  // 2-Column Bento Grid
-  bentoGrid: {
-    flexDirection: 'row',
-    gap: space[3],
+  heroActionsStacked: {
+    flexDirection: 'column',
     alignItems: 'stretch',
   },
-  bentoGridStacked: {
+  stackedFill: {
+    flex: 0,
+    width: '100%',
+  },
+  heroPrimaryBtn: {
+    flex: 1.45,
+    minHeight: 50,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.citron,
+    borderBottomWidth: 3,
+    borderBottomColor: botanical.citronEdge,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  heroPrimaryText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 15,
+    color: botanical.ink,
+  },
+  heroSecondaryBtn: {
+    flex: 0.9,
+    minHeight: 50,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(246, 239, 223, 0.36)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  heroSecondaryText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 15,
+    color: botanical.ivory,
+  },
+
+  /* ── 2-COLUMN ORGANIC BLOB GRID ────────────────────────────── */
+  blobGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'stretch',
+  },
+  blobGridStacked: {
     flexDirection: 'column',
   },
 
-  // Unified Rutinitas & Timeline Card
-  timelineCard: {
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 24,
-    padding: 16,
-    gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+  /* ── RUTINITAS DAN TIMELINE ────────────────────────────────── */
+  timelineSection: {
+    gap: 14,
+    marginTop: 4,
   },
   timelineHeaderRow: {
     flexDirection: 'row',
@@ -1321,66 +1351,84 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   sectionHeading: {
-    color: c.ink,
-    fontFamily: fontFamily.display,
+    flex: 1,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 23,
+    lineHeight: 28,
+    color: botanical.ink,
+    letterSpacing: -0.4,
   },
-  progressBadge: {
-    backgroundColor: c.mint,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  headerProgressTrack: {
-    height: 4,
-    borderRadius: radius.pill,
-    backgroundColor: c.line,
-    overflow: 'hidden',
-  },
-  headerProgressFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-    backgroundColor: c.mintInk,
+  headerAddBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: botanical.petrol,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  // Recessed Segmented Control
+  /* ── PILL SEGMENTED FILTER ─────────────────────────────────── */
   segmentedTray: {
     flexDirection: 'row',
-    backgroundColor: '#EFE6D5',
-    borderRadius: 14,
+    backgroundColor: botanical.ivorySand,
+    borderRadius: radius.pill,
     padding: 4,
     gap: 4,
   },
   segmentItem: {
     flex: 1,
-    minHeight: 34,
-    borderRadius: 10,
+    minHeight: 42,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space[2],
+    paddingHorizontal: 8,
   },
   segmentItemActive: {
-    backgroundColor: c.card,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+  },
+  segmentText: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 13,
+    color: botanical.muted,
+  },
+  segmentTextActive: {
+    fontFamily: botanicalFont.bold,
+    color: botanical.ink,
   },
 
-  // Empty State
+  /* ── EMPTY STATE ───────────────────────────────────────────── */
   emptyPlan: {
-    paddingVertical: space[4],
-    paddingHorizontal: space[2],
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    gap: space[2],
+    gap: 8,
   },
   emptyIcon: {
-    backgroundColor: c.mint,
+    backgroundColor: botanical.tealSoft,
     borderRadius: radius.full,
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  emptyTitle: {
+    fontFamily: botanicalFont.displayBold,
+    fontSize: 17,
+    color: botanical.ink,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: botanical.muted,
+    textAlign: 'center',
   },
   emptyActionsRow: {
     flexDirection: 'row',
@@ -1390,175 +1438,201 @@ const styles = StyleSheet.create({
     marginTop: space[2],
   },
   emptyAction: {
-    minHeight: 42,
+    minHeight: 48,
     borderRadius: radius.pill,
-    backgroundColor: c.ink,
+    backgroundColor: botanical.petrol,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: space[4],
+    gap: 7,
+    paddingHorizontal: 18,
+  },
+  emptyActionText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    color: botanical.ivory,
   },
   emptyActionSecondary: {
-    minHeight: 42,
+    minHeight: 48,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1.5,
+    borderColor: botanical.ivoryLine,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: space[4],
+    paddingHorizontal: 16,
+  },
+  emptyActionSecondaryText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    color: botanical.ink,
   },
 
-  // Vertical Timeline Rows
+  /* ── VERTICAL TIMELINE ROWS ────────────────────────────────── */
   timelineList: {
-    paddingTop: space[1],
+    paddingTop: 2,
   },
   tlRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
   },
   tlTimeCol: {
-    width: 66,
-    paddingTop: 5,
+    width: 72,
+    justifyContent: 'center',
     paddingRight: 6,
   },
-  tlTimeText: {
-    fontSize: 11,
-    lineHeight: 15,
+  tlTimeBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
   },
-  tlTimeOngoing: {
-    fontFamily: fontFamily.semibold,
+  tlTimePrimary: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 15,
+    lineHeight: 18,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  tlTimeZone: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: botanical.muted,
+  },
+  tlTimeMuted: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 13,
+    color: botanical.muted,
+    fontVariant: ['tabular-nums'],
   },
   addTimePill: {
     alignSelf: 'flex-start',
-    backgroundColor: c.sky,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: botanical.teal,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  addTimePillText: {
-    fontSize: 10,
-    lineHeight: 14,
-    fontFamily: fontFamily.semibold,
-  },
-  tlRailCol: {
-    width: 22,
+    paddingHorizontal: 11,
+    minHeight: 34,
+    justifyContent: 'center',
     alignItems: 'center',
   },
+  addTimePillText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 15,
+    color: botanical.tealInk,
+  },
+  tlRailCol: {
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tlRailSegment: {
+    width: 2.5,
+    flex: 1,
+    backgroundColor: '#DECDB3',
+  },
+  tlRailHidden: {
+    backgroundColor: 'transparent',
+  },
   tlDotHit: {
-    height: 26,
-    width: 22,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tlDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: botanical.peach,
   },
   tlDotOngoing: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: botanical.coral,
+  },
+  tlDotCancelled: {
+    backgroundColor: '#CEC4B2',
   },
   tlDotDone: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: c.mint,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: botanical.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tlConnector: {
-    width: 2,
-    flex: 1,
-    minHeight: 20,
-    borderRadius: 1,
-    marginVertical: 2,
-  },
-  tlContentCol: {
+  tlCardWrap: {
     flex: 1,
     minWidth: 0,
     paddingLeft: 8,
+    paddingVertical: 6,
   },
-  tlContentSpacing: {
-    paddingBottom: 14,
-  },
-  tlTaskBodyRow: {
+  tlPillCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    paddingLeft: 18,
+    paddingRight: 9,
+    paddingVertical: 9,
+    minHeight: 62,
   },
-  tlItemPress: {
-    minHeight: 26,
+  tlPillCardOngoing: {
+    borderColor: botanical.petrol,
+    borderWidth: 1.5,
+  },
+  tlCardCopy: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
     justifyContent: 'center',
-    paddingVertical: 2,
+    gap: 1,
   },
-  tlTitle: {
-    fontFamily: fontFamily.medium,
-    fontSize: 14,
-    lineHeight: 20,
-    color: c.ink,
+  tlCardTitle: {
+    fontFamily: botanicalFont.displayBold,
+    fontSize: 17,
+    lineHeight: 21,
+    color: botanical.ink,
   },
-  tlTitleDone: {
+  tlCardTitleDone: {
     textDecorationLine: 'line-through',
-    color: c.muted,
+    color: botanical.muted,
   },
-  tlSub: {
-    fontSize: 11,
-    lineHeight: 15,
+  tlCardSub: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 17,
+    color: botanical.muted,
   },
-  ongoingPill: {
-    backgroundColor: ACTIVE_TERRACOTTA,
-    borderRadius: radius.lg,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    gap: 2,
-    shadowColor: ACTIVE_TERRACOTTA,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  ongoingTitle: {
-    color: '#FFFBF3',
-    fontFamily: fontFamily.semibold,
-    fontSize: 14,
-    lineHeight: 19,
-  },
-  ongoingSub: {
-    color: 'rgba(255, 251, 243, 0.85)',
+  tlCardSubOngoing: {
+    fontFamily: botanicalFont.bold,
     fontSize: 12,
     lineHeight: 16,
+    color: botanical.tealInk,
   },
-  tlTaskActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  tlMiniBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+  tlPlayCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: botanical.citron,
+    borderBottomWidth: 2.5,
+    borderBottomColor: botanical.citronEdge,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingLeft: 2,
   },
-  tlMiniBtnActive: {
-    backgroundColor: c.gold,
-    borderColor: c.gold,
-  },
-  tlDismissBtn: {
-    width: 24,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
+  tlPlayCircleRunning: {
+    backgroundColor: botanical.petrol,
+    borderBottomColor: botanical.petrolDeep,
+    paddingLeft: 0,
   },
 
-  // Schedule Task Time Sheet
+  /* ── SCHEDULE SHEET & FOOTER ───────────────────────────────── */
   scheduleSheetContent: {
     gap: space[3],
   },
@@ -1571,18 +1645,18 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   presetChip: {
-    minHeight: 36,
-    paddingHorizontal: 12,
+    minHeight: 38,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   presetChipActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   sheetActions: {
     gap: space[2],
@@ -1597,17 +1671,16 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
     marginTop: space[1],
   },
-  fabSquare: {
-    width: 56,
-    height: 56,
-    borderRadius: 20,
-    backgroundColor: c.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 5,
+  reviewFooterText: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 13,
+    color: botanical.muted,
+  },
+  keyPressed: {
+    opacity: 0.72,
+  },
+  dockPressed: {
+    opacity: 0.85,
+    transform: [{ translateY: 1 }],
   },
 });

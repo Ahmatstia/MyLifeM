@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { router } from 'expo-router';
-import { MapPin, Sun, Moon, Sunrise, Sunset, ChevronRight, ArrowUpRight } from 'lucide-react-native';
+import { MapPin, Sun, Moon, Sunrise, Sunset, ArrowUpRight } from 'lucide-react-native';
 import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import { todayColors as c } from '@/theme/today';
 import { AppText } from '@/shared/ui/app-text';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import type { TodayPrayerSchedule } from '../../domain/entities/prayer-times.entity';
 
 export interface PrayerTimesWidgetProps {
@@ -40,32 +41,22 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
             ? `Jadwal azan: ${nextPrayer.name} pukul ${nextPrayer.formattedTime}${remainingText ? `, ${remainingText}` : ''}, lokasi ${cityName}. Ketuk untuk lihat semua jadwal.`
             : `Jadwal azan, lokasi ${cityName}`
         }
-        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.blob, pressed && styles.pressed]}
       >
-        <View style={styles.tileHeader}>
-          <View style={styles.tileHeaderLeft}>
-            <View style={styles.iconBadge}>
-              <NextIcon size={14} color={c.goldInk} strokeWidth={2.2} />
-            </View>
-            <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-              AZAN
-            </AppText>
-          </View>
-          <ChevronRight size={14} color={c.muted} />
-        </View>
-
-        <View style={styles.tileBody}>
-          <AppText variant="labelMedium" color={c.goldInk} numberOfLines={1}>
+        <View style={styles.blobHeader}>
+          <NextIcon size={17} color={botanical.ink} strokeWidth={2.2} />
+          <Text style={styles.prayerName} numberOfLines={1}>
             {nextPrayer ? nextPrayer.name : 'Jadwal salat'}
-          </AppText>
-          <AppText variant="headlineSmall" tabularNums style={styles.timeValue} numberOfLines={1}>
-            {nextPrayer ? nextPrayer.formattedTime : '--:--'}
-          </AppText>
+          </Text>
         </View>
 
-        <AppText variant="bodySmall" color={c.muted} numberOfLines={1} style={styles.metaText}>
-          {remainingText ? `${remainingText} · ${shortCity}` : shortCity}
-        </AppText>
+        <Text style={styles.timeValue} numberOfLines={1} adjustsFontSizeToFit>
+          {nextPrayer ? nextPrayer.formattedTime : '--:--'}
+        </Text>
+
+        <Text style={styles.metaText} numberOfLines={1}>
+          {remainingText ? `${remainingText} di ${shortCity}` : `Di ${shortCity}`}
+        </Text>
       </Pressable>
 
       <AppBottomSheet
@@ -103,15 +94,15 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
                   <View style={styles.cellLeft}>
                     <AppText
                       variant="titleSmall"
-                      color={prayer.isNext ? c.card : c.ink}
-                      style={{ fontFamily: fontFamily.semibold }}
+                      color={prayer.isNext ? botanical.ivory : botanical.ink}
+                      style={{ fontFamily: botanicalFont.bold }}
                     >
                       {prayer.name}
                     </AppText>
                     {statusText ? (
                       <AppText
                         variant="labelSmall"
-                        color={prayer.isNext ? c.goldSoft : prayer.isCurrent ? c.mintInk : c.muted}
+                        color={prayer.isNext ? botanical.citron : prayer.isCurrent ? botanical.tealInk : botanical.muted}
                       >
                         {statusText}
                       </AppText>
@@ -120,8 +111,8 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
                   <AppText
                     variant="titleMedium"
                     tabularNums
-                    color={prayer.isNext ? c.card : c.ink}
-                    style={{ fontFamily: fontFamily.display }}
+                    color={prayer.isNext ? botanical.ivory : botanical.ink}
+                    style={{ fontFamily: botanicalFont.displayExtraBold }}
                   >
                     {prayer.formattedTime}
                   </AppText>
@@ -136,11 +127,11 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
             accessibilityLabel={`Ubah lokasi jadwal azan, saat ini ${cityName}`}
             style={({ pressed }) => [styles.locationBtn, pressed && styles.pressed]}
           >
-            <MapPin size={16} color={c.goldInk} />
-            <AppText variant="labelLarge" color={c.goldInk} style={{ flex: 1 }}>
+            <MapPin size={16} color={botanical.petrol} />
+            <AppText variant="labelLarge" color={botanical.ink} style={{ flex: 1, fontFamily: fontFamily.semibold }}>
               Ubah lokasi azan ({cityName})
             </AppText>
-            <ArrowUpRight size={16} color={c.goldInk} />
+            <ArrowUpRight size={16} color={botanical.petrol} />
           </Pressable>
         </View>
       </AppBottomSheet>
@@ -149,61 +140,48 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
 };
 
 const styles = StyleSheet.create({
-  tile: {
+  blob: {
     flex: 1,
     minWidth: 0,
-    minHeight: 118,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 22,
-    padding: 14,
+    minHeight: 126,
+    backgroundColor: botanical.peach,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderBottomRightRadius: 34,
+    borderBottomLeftRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
     justifyContent: 'space-between',
-    gap: space[2],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  tileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[1],
-  },
-  tileHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
   },
-  iconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    backgroundColor: c.goldSoft,
+  blobHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 7,
   },
-  eyebrow: {
-    letterSpacing: 0.6,
-    fontFamily: fontFamily.semibold,
-  },
-  tileBody: {
-    gap: 1,
+  prayerName: {
+    flex: 1,
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.ink,
   },
   timeValue: {
-    fontFamily: fontFamily.display,
-    fontSize: 22,
-    lineHeight: 26,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 34,
+    lineHeight: 38,
+    color: botanical.petrol,
+    letterSpacing: -0.7,
+    fontVariant: ['tabular-nums'],
   },
   metaText: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontFamily: botanicalFont.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: 'rgba(23, 38, 43, 0.78)',
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.78,
   },
   sheetContent: {
     gap: space[4],
@@ -217,10 +195,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: c.card,
+    borderRadius: 18,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
   },
   cellLeft: {
     flexDirection: 'row',
@@ -228,12 +206,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   selectedCell: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   currentCell: {
-    backgroundColor: c.mint,
-    borderColor: 'rgba(44, 107, 79, 0.25)',
+    backgroundColor: botanical.tealSoft,
+    borderColor: 'rgba(30, 138, 140, 0.25)',
   },
   passedCell: {
     opacity: 0.62,
@@ -246,7 +224,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3],
     paddingVertical: space[2],
     borderRadius: radius.lg,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
     borderColor: c.line,
   },

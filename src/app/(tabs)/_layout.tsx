@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Flag, ListTodo, Home, CalendarDays, Menu } from 'lucide-react-native';
+import { Flag, ListTodo, Home, CalendarDays, Equal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fontFamily, typography, space, layout } from '@/theme/tokens';
-import { todayColors as c } from '@/theme/today';
+import { space, layout } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { BottomNavButton, BottomNavIcon } from '@/shared/ui/bottom-nav-button';
 import {
   AppSidebarDrawer,
@@ -29,12 +29,12 @@ export default function TabLayout() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.paper }}>
+    <View style={{ flex: 1, backgroundColor: botanical.ivory }}>
       <Tabs
         safeAreaInsets={{ bottom: 0 }}
         screenOptions={{
           headerShown: false,
-          sceneStyle: { backgroundColor: c.paper },
+          sceneStyle: { backgroundColor: botanical.ivory },
           animation: 'none',
           tabBarHideOnKeyboard: true,
           tabBarButton: (props) => <BottomNavButton {...props} />,
@@ -45,31 +45,30 @@ export default function TabLayout() {
             marginHorizontal: sideInset,
             bottom: bottomInset + space[2],
             height: 70 + Math.max(0, fontScale - 1) * 20,
-            backgroundColor: c.card,
-            borderRadius: 28,
-            borderWidth: 1,
-            borderTopWidth: 1,
-            borderColor: c.line,
-            paddingBottom: space[1],
-            paddingTop: space[1],
-            paddingHorizontal: space[1],
-            shadowColor: c.ink,
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: 0.07,
-            shadowRadius: 12,
-            elevation: 3,
+            backgroundColor: botanical.petrol,
+            borderRadius: 36,
+            borderWidth: 0,
+            borderTopWidth: 0,
+            paddingBottom: 4,
+            paddingTop: 4,
+            paddingHorizontal: 6,
+            shadowColor: botanical.petrolDeep,
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.18,
+            shadowRadius: 16,
+            elevation: 6,
           },
-          tabBarActiveTintColor: c.ink,
+          tabBarActiveTintColor: botanical.ink,
           tabBarActiveBackgroundColor: 'transparent',
-          tabBarInactiveTintColor: c.muted,
+          tabBarInactiveTintColor: 'rgba(246, 239, 223, 0.85)',
           tabBarInactiveBackgroundColor: 'transparent',
           tabBarLabelPosition: 'below-icon',
-          tabBarItemStyle: { marginHorizontal: 0 },
-          tabBarIconStyle: { width: 38, height: 30 },
+          tabBarItemStyle: { marginHorizontal: 2 },
+          tabBarIconStyle: { width: 32, height: 24 },
           tabBarLabelStyle: {
-            fontSize: typography.labelSmall.fontSize,
-            lineHeight: typography.labelSmall.lineHeight,
-            fontFamily: fontFamily.display,
+            fontSize: 11,
+            lineHeight: 14,
+            fontFamily: botanicalFont.bold,
             marginTop: 2,
           },
         }}
@@ -79,7 +78,7 @@ export default function TabLayout() {
           options={{
             title: 'Target',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={Flag} focused={focused} tint={c.peach} />
+              <BottomNavIcon icon={Flag} focused={focused} />
             ),
           }}
         />
@@ -88,16 +87,16 @@ export default function TabLayout() {
           options={{
             title: 'Tugas',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={ListTodo} focused={focused} tint={c.lilac} />
+              <BottomNavIcon icon={ListTodo} focused={focused} />
             ),
           }}
         />
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Hari Ini',
+            title: 'Hari ini',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={Home} focused={focused} tint={c.gold} />
+              <BottomNavIcon icon={Home} focused={focused} />
             ),
           }}
         />
@@ -106,7 +105,7 @@ export default function TabLayout() {
           options={{
             title: 'Kalender',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={CalendarDays} focused={focused} tint={c.sky} />
+              <BottomNavIcon icon={CalendarDays} focused={focused} />
             ),
           }}
         />
@@ -115,7 +114,7 @@ export default function TabLayout() {
           options={{
             title: 'Menu',
             tabBarIcon: ({ focused }) => (
-              <BottomNavIcon icon={Menu} focused={focused} tint={c.mint} />
+              <BottomNavIcon icon={Equal} focused={focused} />
             ),
           }}
           listeners={{

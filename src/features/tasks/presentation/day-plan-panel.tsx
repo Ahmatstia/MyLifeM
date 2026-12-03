@@ -1,13 +1,15 @@
 import React, { useCallback, useState, useRef } from 'react';
-import { View, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, TextInput, Pressable, StyleSheet, Text } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { SlidersHorizontal, ChevronRight } from 'lucide-react-native';
 import { AppText, Button, Banner, AppBottomSheet } from '@/shared/ui';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { useDeviceCalendar } from '@/shared/hooks/use-device-calendar';
+import { botanical, botanicalFont } from './components/botanical-tokens';
+
+const TOTAL_DOTS = 10;
 
 export function DayPlanPanel({ revision, onChange }: { revision: string; onChange: () => Promise<void> }) {
   const { date: today } = useDeviceCalendar();
@@ -38,10 +40,10 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
 
   const pending = items.filter((t) => ['TODO', 'IN_PROGRESS'].includes(t.status) && t.selectedDates.includes(today));
   const known = pending.reduce((sum, t) => sum + (t.estimate ?? 0), 0);
-  const unknown = pending.filter((t) => t.estimate === null).length;
   const overCapacity = known > available;
-  const fillPercent =
-    available > 0 ? Math.min(100, Math.round((known / available) * 100)) : overCapacity ? 100 : 0;
+  const rawDots =
+    available > 0 ? Math.round((known / available) * TOTAL_DOTS) : overCapacity ? TOTAL_DOTS : 0;
+  const filledDots = Math.min(TOTAL_DOTS, known > 0 && rawDots === 0 ? 1 : rawDots);
 
   const suggestions = items
     .filter(
@@ -80,47 +82,55 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
         onPress={() => setSheetVisible(true)}
         accessibilityRole="button"
         accessibilityLabel={`Atur rencana hari ini, kapasitas ${known} dari ${available} menit`}
-        style={({ pressed }) => [styles.tile, overCapacity && styles.tileOver, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.blob,
+          overCapacity && styles.blobOver,
+          pressed && styles.pressed,
+        ]}
       >
-        <View style={styles.tileHeader}>
-          <View style={styles.tileHeaderLeft}>
-            <View style={[styles.iconBadge, overCapacity && styles.iconBadgeOver]}>
-              <SlidersHorizontal size={13} color={overCapacity ? c.peachInk : c.mintInk} strokeWidth={2.2} />
-            </View>
-            <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-              KAPASITAS
-            </AppText>
-          </View>
-          <ChevronRight size={14} color={c.muted} />
-        </View>
-
-        <View style={styles.tileBody}>
-          <AppText variant="headlineSmall" tabularNums style={styles.metricValue} numberOfLines={1}>
-            {known}
-            <AppText variant="labelMedium" color={c.muted} tabularNums>
-              /{available}m
-            </AppText>
-          </AppText>
-          <View style={styles.meterTrack}>
-            <View
-              style={[
-                styles.meterFill,
-                { width: `${fillPercent}%`, backgroundColor: overCapacity ? c.peachInk : c.mintInk },
-              ]}
-            />
-          </View>
-        </View>
-
-        <AppText
-          variant="bodySmall"
-          color={overCapacity ? c.peachInk : c.muted}
+        <Text
+          style={[styles.blobTitle, overCapacity && styles.textLight]}
           numberOfLines={1}
-          style={styles.metaText}
         >
-          {overCapacity
-            ? 'Melebihi waktu tersedia'
-            : `${pending.length} tugas aktif${unknown ? ` · ${unknown} tanpa estimasi` : ''}`}
-        </AppText>
+          Kapasitas hari ini
+        </Text>
+
+        <View style={styles.metricRow}>
+          <Text
+            style={[styles.metricNumber, overCapacity && styles.textLight]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {known}
+          </Text>
+          <Text
+            style={[styles.metricUnit, overCapacity && styles.textLightMuted]}
+            numberOfLines={1}
+          >
+            {` /${available} mnt`}
+          </Text>
+        </View>
+
+        <View style={styles.dotsRow} accessible={false}>
+          {Array.from({ length: TOTAL_DOTS }, (_, idx) => {
+            const active = idx < filledDots;
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.dot,
+                  overCapacity
+                    ? active
+                      ? styles.dotOverFilled
+                      : styles.dotOverEmpty
+                    : active
+                      ? styles.dotFilled
+                      : styles.dotEmpty,
+                ]}
+              />
+            );
+          })}
+        </View>
       </Pressable>
 
       <AppBottomSheet
@@ -155,7 +165,7 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
                 >
                   <AppText
                     variant="labelSmall"
-                    color={active ? c.card : c.ink}
+                    color={active ? botanical.ivory : botanical.ink}
                     style={active ? { fontFamily: fontFamily.semibold } : undefined}
                   >
                     {preset.label}
@@ -240,77 +250,81 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
 }
 
 const styles = StyleSheet.create({
-  tile: {
+  blob: {
     flex: 1,
     minWidth: 0,
-    minHeight: 118,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 22,
-    padding: 14,
+    minHeight: 126,
+    backgroundColor: botanical.citron,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
     justifyContent: 'space-between',
-    gap: space[2],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 6,
   },
-  tileOver: {
-    borderColor: c.peachInk,
+  blobOver: {
+    backgroundColor: botanical.coral,
   },
-  tileHeader: {
+  blobTitle: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.ink,
+  },
+  metricRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'nowrap',
+  },
+  metricNumber: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 34,
+    lineHeight: 38,
+    color: botanical.petrol,
+    letterSpacing: -0.7,
+    fontVariant: ['tabular-nums'],
+  },
+  metricUnit: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.petrol,
+    fontVariant: ['tabular-nums'],
+  },
+  textLight: {
+    color: botanical.ivory,
+  },
+  textLightMuted: {
+    color: 'rgba(246, 239, 223, 0.86)',
+  },
+  dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[1],
+    gap: 3,
+    paddingTop: 2,
   },
-  tileHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  dot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
   },
-  iconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    backgroundColor: c.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
+  dotFilled: {
+    backgroundColor: botanical.petrol,
   },
-  iconBadgeOver: {
-    backgroundColor: c.peach,
+  dotEmpty: {
+    backgroundColor: 'rgba(18, 61, 74, 0.22)',
   },
-  eyebrow: {
-    letterSpacing: 0.6,
-    fontFamily: fontFamily.semibold,
+  dotOverFilled: {
+    backgroundColor: botanical.ivory,
   },
-  tileBody: {
-    gap: 6,
-  },
-  metricValue: {
-    fontFamily: fontFamily.display,
-    fontSize: 22,
-    lineHeight: 26,
-    color: c.ink,
-  },
-  meterTrack: {
-    height: 5,
-    borderRadius: radius.pill,
-    backgroundColor: c.paper,
-    overflow: 'hidden',
-  },
-  meterFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-  },
-  metaText: {
-    fontSize: 11,
-    lineHeight: 15,
+  dotOverEmpty: {
+    backgroundColor: 'rgba(246, 239, 223, 0.3)',
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.78,
   },
   sheetContent: {
     gap: space[3],
@@ -323,15 +337,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 40,
     borderRadius: radius.pill,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   presetChipActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   capacityRow: {
     flexDirection: 'row',
@@ -345,9 +359,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     padding: space[3],
     borderRadius: radius.lg,
   },
