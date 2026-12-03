@@ -133,6 +133,14 @@ export const taskService = {
     const targetMap = new Map(db.select().from(targets).all().map((t) => [t.id, t.title]));
     const stageMap = new Map(db.select().from(stages).all().map((t) => [t.id, t.targetId]));
     const selected = db.select().from(dailyFocusItems).all();
+    const blockTaskIds = new Set(
+      db
+        .select({ taskId: agendaEvents.taskId, isCompleted: agendaEvents.isCompleted })
+        .from(agendaEvents)
+        .all()
+        .filter((b) => b.taskId && !b.isCompleted)
+        .map((b) => b.taskId as string)
+    );
     return db
       .select()
       .from(tasks)
@@ -150,6 +158,7 @@ export const taskService = {
           targetName: owner ? (targetMap.get(owner) ?? null) : null,
           owner: owner ?? null,
           selectedDates: selected.filter((p) => p.taskId === task.id).map((p) => p.date),
+          hasScheduledBlocks: blockTaskIds.has(task.id),
         };
       });
   },
@@ -325,6 +334,8 @@ export const taskService = {
     db.transaction((tx) => {
       const existing = tx.select().from(tasks).where(eq(tasks.id, id)).get();
       if (!existing) throw new Error('Tugas tidak ditemukan.');
+      // Hapus seluruh sesi pengerjaan milik tugas ini agar tidak berubah menjadi acara selesai yatim di Kalender.
+      tx.delete(agendaEvents).where(eq(agendaEvents.taskId, id)).run();
       tx.delete(tasks).where(eq(tasks.id, id)).run();
       removeOrphanQuickTaskDetails(tx);
     });
@@ -353,7 +364,7 @@ export const taskService = {
         })
         .run();
       tx.insert(taskProfiles)
-        .values({ id, planningState: 'READY', estimateKnown: 1 })
+        .values({ id, planningState: 'READY', estimateKnown: Number(task.estimatedMinutes > 0) })
         .onConflictDoUpdate({ target: taskProfiles.id, set: { planningState: 'READY' } })
         .run();
       action(tx, id, 'SELECT', day);
@@ -423,25 +434,32 @@ export const taskService = {
 
   async park(id: string, state: PlanningState) {
     if (!['INBOX', 'READY', 'SOMEDAY', 'WAITING'].includes(state)) throw new Error('Pilihan tidak valid.');
+    const isParking = state === 'SOMEDAY' || state === 'WAITING';
     db.transaction((tx) => {
-      action(tx, id, state === 'SOMEDAY' ? 'SOMEDAY' : state === 'WAITING' ? 'WAITING' : 'REMOVE');
+      const task = tx.select().from(tasks).where(eq(tasks.id, id)).get();
+      if (!task) throw new Error('Tugas tidak ditemukan.');
+      action(tx, id, state === 'SOMEDAY' ? 'SOMEDAY' : state === 'WAITING' ? 'WAITING' : 'REOPEN');
       tx.insert(taskProfiles)
-        .values({ id, planningState: state, estimateKnown: 1 })
+        .values({ id, planningState: state, estimateKnown: Number(task.estimatedMinutes > 0) })
         .onConflictDoUpdate({ target: taskProfiles.id, set: { planningState: state } })
         .run();
-      tx.delete(dailyFocusItems)
-        .where(and(eq(dailyFocusItems.taskId, id), sql`${dailyFocusItems.date} >= ${formatLocalDate()}`))
-        .run();
-      tx.delete(agendaEvents)
-        .where(and(eq(agendaEvents.taskId, id), sql`julianday(${agendaEvents.startTime}) > julianday(${now()})`))
-        .run();
-      tx.update(taskProfiles)
-        .set({ executionDate: null, executionTime: null, alertMode: 'NONE', snoozedUntilIso: null })
-        .where(eq(taskProfiles.id, id))
-        .run();
+      if (isParking) {
+        tx.delete(dailyFocusItems)
+          .where(and(eq(dailyFocusItems.taskId, id), sql`${dailyFocusItems.date} >= ${formatLocalDate()}`))
+          .run();
+        tx.delete(agendaEvents)
+          .where(and(eq(agendaEvents.taskId, id), sql`julianday(${agendaEvents.startTime}) > julianday(${now()})`))
+          .run();
+        tx.update(taskProfiles)
+          .set({ executionDate: null, executionTime: null, alertMode: 'NONE', snoozedUntilIso: null })
+          .where(eq(taskProfiles.id, id))
+          .run();
+      }
     });
-    clearRingingAlarmIfMatches(id);
-    await sync();
+    if (isParking) {
+      clearRingingAlarmIfMatches(id);
+      await sync();
+    }
   },
 
   async steps(id: string) {
@@ -464,6 +482,12 @@ export const taskService = {
     const step = db.select().from(taskSteps).where(eq(taskSteps.id, id)).get();
     if (!step) throw new Error('Langkah tidak ditemukan.');
     db.update(taskSteps).set({ isCompleted: step.isCompleted ? 0 : 1 }).where(eq(taskSteps.id, id)).run();
+  },
+
+  async deleteStep(id: string) {
+    const step = db.select().from(taskSteps).where(eq(taskSteps.id, id)).get();
+    if (!step) throw new Error('Langkah tidak ditemukan.');
+    db.delete(taskSteps).where(eq(taskSteps.id, id)).run();
   },
 
   async blocks(id: string) {
@@ -602,7 +626,11 @@ export const taskService = {
       .run();
   },
 
-  async targets() {
-    return db.select().from(targets).all();
+  async targets(includeTargetId?: string | null) {
+    return db
+      .select()
+      .from(targets)
+      .all()
+      .filter((t) => t.status === 'ACTIVE' || (includeTargetId != null && t.id === includeTargetId));
   },
 };

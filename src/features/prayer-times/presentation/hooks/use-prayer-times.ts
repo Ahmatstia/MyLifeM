@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import type { TodayPrayerSchedule } from '../../domain/entities/prayer-times.entity';
 import { getTodayPrayerTimes } from '../../data/services/prayer-times.service';
 import {
@@ -34,7 +35,13 @@ export function usePrayerTimes(
 
     update();
     const interval = setInterval(update, 60000);
-    return () => clearInterval(interval);
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') update();
+    });
+    return () => {
+      clearInterval(interval);
+      appSub.remove();
+    };
   }, [latitude, longitude, cityName]);
 
   return schedule;

@@ -17,6 +17,7 @@ export interface AddPriorityModalProps {
   visible: boolean;
   availableTasks: TaskEntity[];
   currentCount: number;
+  selectedTaskIds?: string[];
   onClose: () => void;
   onAddQuickTask: (title: string) => Promise<boolean>;
   onSelectExistingTask: (taskId: string) => Promise<boolean>;
@@ -26,6 +27,7 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
   visible,
   availableTasks,
   currentCount,
+  selectedTaskIds,
   onClose,
   onAddQuickTask,
   onSelectExistingTask,
@@ -33,13 +35,14 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
   const [quickTitle, setQuickTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const selectedSet = new Set(selectedTaskIds ?? []);
+  const selectableTasks = availableTasks.filter((t) => !selectedSet.has(t.id));
 
   const handleQuickAdd = async () => {
     if (!quickTitle.trim()) {
       setErrorMessage('Judul tugas tidak boleh kosong.');
       return;
     }
-
 
     setErrorMessage(null);
     setIsSubmitting(true);
@@ -50,14 +53,20 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
     if (success) {
       setQuickTitle('');
       onClose();
+    } else {
+      setErrorMessage('Tugas cepat belum tersimpan. Coba lagi.');
     }
   };
 
   const handleSelectTask = async (taskId: string) => {
-
+    setErrorMessage(null);
+    setIsSubmitting(true);
     const success = await onSelectExistingTask(taskId);
+    setIsSubmitting(false);
     if (success) {
       onClose();
+    } else {
+      setErrorMessage('Tugas belum dapat ditambahkan ke Hari Ini. Coba lagi.');
     }
   };
 
@@ -102,14 +111,14 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
       </View>
 
       {/* Existing Tasks from DB */}
-      {availableTasks.length > 0 && (
+      {selectableTasks.length > 0 && (
         <>
           <AppText variant="labelLarge" style={styles.sectionLabel}>
             Atau Pilih Dari Tugas Tersimpan
           </AppText>
 
           <View style={styles.tasksList}>
-            {availableTasks.map((t) => (
+            {selectableTasks.map((t) => (
               <Pressable
                 key={t.id}
                 onPress={() => handleSelectTask(t.id)}

@@ -1,5 +1,6 @@
 import { normalizeTaskStatus } from '@/shared/domain/task-status';
 import { writeTaskStatus } from '@/shared/data/task-status';
+import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { isDateOnly, localDayBounds, parseInstant } from '@/shared/utils/local-date';
@@ -22,7 +23,10 @@ import type {
   SaveSessionInput,
 } from '../../domain/entities/daily-focus.entity';
 import type { DailyFocusRepository } from '../../domain/repositories/daily-focus.repository';
-import { managedTaskRepository } from '@/features/task-manager/data/repositories/managed-task.repository';
+import {
+  clearRingingAlarmIfMatches,
+  managedTaskRepository,
+} from '@/features/task-manager/data/repositories/managed-task.repository';
 import { QUICK_TASK_DETAILS_PREFIX, validateQuickTaskOptions, type QuickTaskOptions, type QuickTaskDetails } from '../../domain/quick-task';
 import { readQuickTaskDetails } from '@/shared/data/quick-task-details';
 
@@ -161,6 +165,7 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
   }
 
   async removeFocusItem(id: string): Promise<void> {
+    let removedBlocks = false;
     db.transaction(tx => {
       const item = tx.select().from(dailyFocusItems).where(eq(dailyFocusItems.id, id)).get();
       if (!item) return;
@@ -170,13 +175,20 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
       for (const block of blocks) {
         if (occursOnDate({ isAllDay: Boolean(block.isAllDay), startTime: block.startTime, endTime: block.endTime }, item.date)) {
           tx.delete(agendaEvents).where(eq(agendaEvents.id, block.id)).run();
+          removedBlocks = true;
         }
       }
     });
+    if (removedBlocks) {
+      notifyTaskChanges();
+    }
   }
 
   async toggleTaskCompletion(taskId: string, isCompleted: boolean): Promise<void> {
     db.transaction(tx => writeTaskStatus(tx, taskId, isCompleted ? 'COMPLETED' : 'TODO', new Date().toISOString()));
+    if (isCompleted) {
+      clearRingingAlarmIfMatches(taskId);
+    }
   }
 
   async createQuickTask(
@@ -199,8 +211,9 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
       priority: 'MEDIUM' as const,
       status: 'TODO' as const,
       estimatedMinutes: options.estimatedMinutes ?? 25,
+      estimatedHours: (options.estimatedMinutes ?? 25) / 60,
       actualMinutes: 0,
-      dueDate: date,
+      dueDate: null,
       isCompleted: 0,
       completedAt: null,
       createdAt: now,

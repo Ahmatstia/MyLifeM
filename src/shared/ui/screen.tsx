@@ -20,9 +20,10 @@ export const Screen: React.FC<ScreenProps> = ({
   style, contentContainerStyle,
 }) => {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const gutter = screenGutter(width - insets.left - insets.right);
-  const bottom = insideTabs ? 70 + insets.bottom + space[3] : insets.bottom;
+  const tabBarClearance = 70 + Math.max(0, fontScale - 1) * 20;
+  const bottom = insideTabs ? tabBarClearance + insets.bottom + space[3] : insets.bottom;
   const content = [
     styles.content,
     contentContainerStyle,

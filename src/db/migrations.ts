@@ -33,6 +33,12 @@ async function initialize(): Promise<void> {
     await saveMigrationBackup(JSON.stringify({ ...JSON.parse(before), capturedAt: new Date().toISOString() }));
     connection.withTransactionSync(() => {
       if (snapshot(connection) !== before) throw new Error('Data berubah selama pencadangan. Coba lagi.');
+      const hasWeeklyInV1 = connection.getFirstSync<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'weekly_schedules'"
+      );
+      if (!hasWeeklyInV1) {
+        connection.execSync(WEEKLY_SCHEDULES_DDL);
+      }
       connection.execSync(PLANNING_DDL);
       connection.execSync('DROP TRIGGER IF EXISTS task_history_delete;' + INTEGRITY_DDL);
       migrateTaskPlanning(connection);

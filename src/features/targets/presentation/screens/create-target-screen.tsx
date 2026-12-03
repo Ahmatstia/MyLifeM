@@ -9,23 +9,30 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import { colors } from '@/theme/colors';
-import { formInputBase } from '@/shared/ui/form-control-styles';
-import { touchTarget, layout, radius, space, fontFamily, stroke, typography } from '@/theme/tokens';
+import { todayColors as c } from '@/theme/today';
+import { touchTarget, radius, space, fontFamily } from '@/theme/tokens';
 import {
   Screen,
   AppText,
+  Banner,
+  Button,
   FormScreenHeader,
   ChoiceTile,
-  SunButton,
-  FieldLabel,
 } from '@/shared/ui';
+import {
+  VisualDatePickerSheet,
+  formatIndonesianDateShort,
+} from '@/shared/ui/date-time-picker-sheet';
 import { categoryRepository } from '@/features/categories/data/repositories/category.repository.impl';
 import { targetRepository } from '../../data/repositories/target.repository.impl';
 import type { CategoryWithCount } from '@/features/categories/domain/entities/category.entity';
 import type { TargetPriority } from '../../domain/entities/target.entity';
 
-const s = colors.sprout;
+const PRIORITY_OPTIONS: { value: TargetPriority; label: string }[] = [
+  { value: 'LOW', label: 'Santai' },
+  { value: 'MEDIUM', label: 'Utama' },
+  { value: 'HIGH', label: 'Penting' },
+];
 
 export const CreateTargetScreen: React.FC = () => {
   const [title, setTitle] = useState('');
@@ -33,6 +40,8 @@ export const CreateTargetScreen: React.FC = () => {
   const [categories, setCategories] = useState<CategoryWithCount[]>([]);
   const [categoryId, setCategoryId] = useState<string>('');
   const [priority, setPriority] = useState<TargetPriority>('MEDIUM');
+  const [targetDate, setTargetDate] = useState<string | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [isLoadingCats, setIsLoadingCats] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -77,6 +86,7 @@ export const CreateTargetScreen: React.FC = () => {
         categoryId,
         description: description.trim() || undefined,
         priority,
+        targetDate,
       });
       setIsSubmitting(false);
       backOrHome();
@@ -86,151 +96,232 @@ export const CreateTargetScreen: React.FC = () => {
     }
   };
 
-  const priorityOptions: { value: TargetPriority; label: string }[] = [
-    { value: 'LOW', label: 'Santai' },
-    { value: 'MEDIUM', label: 'Utama' },
-    { value: 'HIGH', label: 'Mendesak' },
-  ];
-
   return (
     <Screen
       scrollable
       style={styles.screenBg}
+      overlay={
+        <VisualDatePickerSheet
+          visible={datePickerOpen}
+          value={targetDate}
+          title="Tenggat target"
+          allowClear
+          onClose={() => setDatePickerOpen(false)}
+          onSelect={(next) => setTargetDate(next)}
+        />
+      }
     >
-
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardContainer}
       >
-        <FormScreenHeader title="Target Baru" onBack={() => backOrHome()} />
+        <FormScreenHeader title="Target Baru" onBack={backOrHome} />
 
-        {errorMessage && (
-            <View style={styles.errorBox}>
-              <AppText variant="bodySmall" color="onErrorContainer">
-                {errorMessage}
+        {errorMessage && <Banner variant="error" message={errorMessage} />}
+
+        {/* Card 1: Detail Utama (Bebas Ikon) */}
+        <View style={styles.card}>
+          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
+            DETAIL TARGET
+          </AppText>
+
+          <TextInput
+            accessibilityLabel="Nama target"
+            value={title}
+            onChangeText={(text) => {
+              setTitle(text);
+              if (errorMessage) setErrorMessage(null);
+            }}
+            placeholder="Apa tujuan besar yang ingin kamu wujudkan?"
+            placeholderTextColor={c.muted}
+            multiline
+            style={styles.heroTitleInput}
+            autoFocus
+          />
+
+          <View style={styles.hairline} />
+
+          <TextInput
+            accessibilityLabel="Deskripsi target"
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Tuliskan hasil konkret yang menandakan target ini tercapai (opsional)"
+            placeholderTextColor={c.muted}
+            multiline
+            style={styles.notesInput}
+          />
+        </View>
+
+        {/* Card 2: Kategori, Tenggat & Prioritas (Bebas Ikon) */}
+        <View style={styles.card}>
+          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
+            PENGATURAN TARGET
+          </AppText>
+
+          <View style={styles.fieldGroup}>
+            <AppText variant="labelMedium" color={c.muted}>
+              Kategori
+            </AppText>
+            {isLoadingCats ? (
+              <ActivityIndicator size="small" color={c.ink} style={{ alignSelf: 'flex-start' }} />
+            ) : (
+              <View style={styles.categoryTilesRow}>
+                {categories.map((cat) => (
+                  <ChoiceTile
+                    key={cat.id}
+                    label={cat.name}
+                    selected={categoryId === cat.id}
+                    onPress={() => setCategoryId(cat.id)}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <AppText variant="labelMedium" color={c.muted}>
+              Tenggat (opsional)
+            </AppText>
+            <Pressable
+              onPress={() => setDatePickerOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Pilih tanggal tenggat target"
+              style={({ pressed }) => [
+                styles.pickerTile,
+                targetDate && styles.pickerTileFilled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <AppText
+                variant="bodyMedium"
+                color={targetDate ? c.ink : c.muted}
+                style={targetDate ? { fontFamily: fontFamily.semibold } : undefined}
+              >
+                {targetDate ? formatIndonesianDateShort(targetDate) : 'Fleksibel (tanpa tenggat)'}
               </AppText>
-            </View>
-          )}
-
-          <View style={styles.titleFields}>
-            <FieldLabel>Nama target</FieldLabel>
-            <TextInput accessibilityLabel="Nama target"
-              value={title}
-              onChangeText={(text) => {
-                setTitle(text);
-                if (errorMessage) setErrorMessage(null);
-              }}
-              placeholder="Masukkan nama target"
-              placeholderTextColor={s.inkSubtle}
-              style={formInputBase}
-              autoFocus
-            />
-            <FieldLabel>Deskripsi (opsional)</FieldLabel>
-            <TextInput accessibilityLabel="Deskripsi target"
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Masukkan deskripsi target"
-              placeholderTextColor={s.inkSubtle}
-              multiline
-              style={formInputBase}
-            />
+            </Pressable>
           </View>
 
-          {/* Kategori Pills */}
-          <FieldLabel>Kategori</FieldLabel>
-          {isLoadingCats ? (
-            <ActivityIndicator size="small" color={s.forest} style={{ alignSelf: 'flex-start' }} />
-          ) : (
-            <View style={styles.categoryTilesRow}>
-              {categories.map((cat) => (
-                <ChoiceTile
-                  key={cat.id}
-                  label={cat.name}
-                  selected={categoryId === cat.id}
-                  onPress={() => setCategoryId(cat.id)}
-                />
-              ))}
-            </View>
-          )}
-
-          {/* Tingkat Prioritas */}
-          <FieldLabel>Prioritas</FieldLabel>
-          <View style={styles.priorityRow}>
-            {priorityOptions.map((opt) => {
-              const selected = priority === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setPriority(opt.value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[styles.priorityPill, selected && styles.priorityPillSelected]}
-                >
-                  <AppText
-                    style={[styles.priorityPillText, selected && styles.priorityPillTextSelected]}
+          <View style={styles.fieldGroup}>
+            <AppText variant="labelMedium" color={c.muted}>
+              Prioritas
+            </AppText>
+            <View style={styles.priorityRow}>
+              {PRIORITY_OPTIONS.map((opt) => {
+                const selected = priority === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setPriority(opt.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[styles.priorityPill, selected && styles.priorityPillSelected]}
                   >
-                    {opt.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+                    <AppText
+                      variant="labelMedium"
+                      color={selected ? c.card : c.muted}
+                      style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                    >
+                      {opt.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+        </View>
 
-          <View style={styles.ctaWrap}>
-            <SunButton title="Simpan" onPress={handleSubmit} loading={isSubmitting} />
-          </View>
+        <Button
+          title={isSubmitting ? 'Menyimpan…' : 'Simpan Target'}
+          onPress={handleSubmit}
+          loading={isSubmitting}
+          disabled={isSubmitting}
+        />
       </KeyboardAvoidingView>
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  titleFields: { gap: layout.fieldGap },
   screenBg: {
-    backgroundColor: s.cream,
+    backgroundColor: c.paper,
   },
-  keyboardContainer: { flex: 1, gap: layout.sectionGap },
-  errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.md,
-    padding: space[3],
+  keyboardContainer: {
+    flex: 1,
+    gap: space[4],
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  card: {
+    backgroundColor: c.card,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: c.line,
+    padding: 18,
+    gap: 14,
+  },
+  eyebrow: {
+    letterSpacing: 0.9,
+    fontFamily: fontFamily.semibold,
+  },
+  heroTitleInput: {
+    fontFamily: fontFamily.display,
+    fontSize: 20,
+    lineHeight: 27,
+    color: c.ink,
+    minHeight: 44,
+    paddingVertical: 4,
+  },
+  hairline: {
+    height: 1,
+    backgroundColor: c.line,
+  },
+  notesInput: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: c.ink,
+    minHeight: 68,
+    textAlignVertical: 'top',
+  },
+  fieldGroup: {
+    gap: 8,
   },
   categoryTilesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space[2],
+    gap: 8,
+  },
+  pickerTile: {
+    backgroundColor: c.paper,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    minHeight: touchTarget.min,
+    justifyContent: 'center',
+  },
+  pickerTileFilled: {
+    borderColor: c.gold,
+    backgroundColor: c.goldSoft,
   },
   priorityRow: {
     flexDirection: 'row',
-    gap: space[2],
+    gap: 8,
   },
   priorityPill: {
     minHeight: touchTarget.min,
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[1],
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: c.paper,
     borderRadius: radius.xl,
-    paddingVertical: space[3],
-    borderWidth: stroke.hairline,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: c.line,
   },
   priorityPillSelected: {
-    backgroundColor: s.forest,
-    borderColor: s.forest,
-  },
-  priorityPillText: {
-    fontFamily: fontFamily.semibold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
-  },
-  priorityPillTextSelected: {
-    fontFamily: fontFamily.bold,
-    color: colors.surfaceContainerLowest,
-  },
-  ctaWrap: {
-    marginTop: space[4],
+    backgroundColor: c.ink,
+    borderColor: c.ink,
   },
 });

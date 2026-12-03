@@ -7,10 +7,10 @@ import { formInputBase } from '@/shared/ui/form-control-styles';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
-import { formatLocalDate } from '@/shared/utils/local-date';
+import { useDeviceCalendar } from '@/shared/hooks/use-device-calendar';
 
 export function DayPlanPanel({ revision, onChange }: { revision: string; onChange: () => Promise<void> }) {
-  const today = formatLocalDate();
+  const { date: today } = useDeviceCalendar();
   const saving = useRef(false);
   const [items, setItems] = useState<UnifiedTask[]>([]);
   const [capacity, setCapacity] = useState('120');
@@ -40,7 +40,8 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
   const known = pending.reduce((sum, t) => sum + (t.estimate ?? 0), 0);
   const unknown = pending.filter((t) => t.estimate === null).length;
   const overCapacity = known > available;
-  const fillPercent = available > 0 ? Math.min(100, Math.round((known / available) * 100)) : 0;
+  const fillPercent =
+    available > 0 ? Math.min(100, Math.round((known / available) * 100)) : overCapacity ? 100 : 0;
 
   const suggestions = items
     .filter(
@@ -118,7 +119,7 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
         >
           {overCapacity
             ? 'Melebihi waktu tersedia'
-            : `${pending.length} tugas aktif${unknown ? ` · +${unknown}` : ''}`}
+            : `${pending.length} tugas aktif${unknown ? ` · ${unknown} tanpa estimasi` : ''}`}
         </AppText>
       </Pressable>
 
@@ -133,6 +134,36 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
           <AppText variant="bodySmall" color={c.muted}>
             Isi waktu fokus yang benar-benar tersedia di luar kuliah, kerja, istirahat, dan janji tetap.
           </AppText>
+          <View style={styles.presetRow}>
+            {[
+              { label: '1 jam', mins: 60 },
+              { label: '2 jam', mins: 120 },
+              { label: '3 jam', mins: 180 },
+              { label: '4 jam', mins: 240 },
+            ].map((preset) => {
+              const active = Number(capacity) === preset.mins;
+              return (
+                <Pressable
+                  key={preset.mins}
+                  disabled={busy}
+                  onPress={() => {
+                    setCapacity(String(preset.mins));
+                    void act(() => taskService.setCapacity(preset.mins, today));
+                  }}
+                  accessibilityRole="button"
+                  style={[styles.presetChip, active && styles.presetChipActive]}
+                >
+                  <AppText
+                    variant="labelSmall"
+                    color={active ? c.card : c.ink}
+                    style={active ? { fontFamily: fontFamily.semibold } : undefined}
+                  >
+                    {preset.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
           <View style={styles.capacityRow}>
             <TextInput
               accessibilityLabel="Waktu fokus tersedia dalam menit"
@@ -144,7 +175,14 @@ export function DayPlanPanel({ revision, onChange }: { revision: string; onChang
             <Button
               title="Simpan"
               disabled={busy}
-              onPress={() => void act(() => taskService.setCapacity(Number(capacity), today))}
+              onPress={() => {
+                const trimmed = capacity.trim();
+                if (!trimmed || !/^\d+$/.test(trimmed)) {
+                  setError('Isi jumlah menit berupa angka (0–1440).');
+                  return;
+                }
+                void act(() => taskService.setCapacity(Number(trimmed), today));
+              }}
             />
           </View>
 
@@ -276,6 +314,24 @@ const styles = StyleSheet.create({
   },
   sheetContent: {
     gap: space[3],
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  presetChip: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: radius.pill,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetChipActive: {
+    backgroundColor: c.ink,
+    borderColor: c.ink,
   },
   capacityRow: {
     flexDirection: 'row',

@@ -40,6 +40,7 @@ export interface CreateTargetInput {
   description?: string;
   pillarId?: string;
   priority?: TargetPriority;
+  targetDate?: string | null;
 }
 
 export interface UpdateTargetInput {
@@ -47,6 +48,7 @@ export interface UpdateTargetInput {
   title?: string;
   description?: string;
   priority?: TargetPriority;
+  targetDate?: string | null;
 }
 
 /**

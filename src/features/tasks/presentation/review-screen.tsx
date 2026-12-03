@@ -58,9 +58,11 @@ export function ReviewScreen() {
   const currentDay = useRef(day);
 
   const selectDay = (nextDay: string) => {
+    if (saving.current) return;
     currentDay.current = nextDay;
     loadedDay.current = null;
     setData(undefined);
+    setNotes({ accomplishment: '', obstacle: '', nextAction: '' });
     setDay(nextDay);
     setSaved(false);
   };
@@ -107,7 +109,10 @@ export function ReviewScreen() {
   };
 
   const unfinished = items.filter(
-    (t) => ['TODO', 'IN_PROGRESS'].includes(t.status) && t.selectedDates.includes(day)
+    (t) =>
+      ['TODO', 'IN_PROGRESS'].includes(t.status) &&
+      !['SOMEDAY', 'WAITING'].includes(t.planningState) &&
+      t.selectedDates.includes(day)
   );
   const totalFocusMinutes = data?.sessions.reduce((sum, item) => sum + item.durationMinutes, 0) ?? 0;
 
@@ -142,6 +147,7 @@ export function ReviewScreen() {
       {/* Date Navigation Strip */}
       <View style={styles.dateBar}>
         <Pressable
+          disabled={busy}
           onPress={() => selectDay(shiftDate(day, -1))}
           accessibilityRole="button"
           accessibilityLabel="Hari sebelumnya"
@@ -151,6 +157,7 @@ export function ReviewScreen() {
         </Pressable>
 
         <Pressable
+          disabled={busy}
           onPress={() => setDatePickerOpen(true)}
           accessibilityRole="button"
           accessibilityLabel="Pilih tanggal tinjauan"
@@ -160,12 +167,19 @@ export function ReviewScreen() {
           <AppText variant="labelLarge" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
             {formatIndonesianDateShort(day)}
           </AppText>
-          <AppText variant="bodySmall" color={c.muted} tabularNums>
-            ({day})
-          </AppText>
+          {day === today ? (
+            <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+              · Hari ini
+            </AppText>
+          ) : (
+            <AppText variant="bodySmall" color={c.muted} tabularNums>
+              ({day})
+            </AppText>
+          )}
         </Pressable>
 
         <Pressable
+          disabled={busy}
           onPress={() => selectDay(shiftDate(day, 1))}
           accessibilityRole="button"
           accessibilityLabel="Hari berikutnya"
@@ -174,6 +188,31 @@ export function ReviewScreen() {
           <ChevronRight size={18} color={c.ink} />
         </Pressable>
       </View>
+
+      {day !== today && (
+        <View style={{ alignItems: 'center' }}>
+          <Pressable
+            disabled={busy}
+            onPress={() => selectDay(today)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              {
+                paddingHorizontal: 14,
+                paddingVertical: 7,
+                borderRadius: radius.pill,
+                backgroundColor: c.goldSoft,
+                borderWidth: 1,
+                borderColor: c.gold,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+              Kembali ke hari ini
+            </AppText>
+          </Pressable>
+        </View>
+      )}
 
       {error ? (
         <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={load} />

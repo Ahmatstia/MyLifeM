@@ -376,6 +376,9 @@ export const FocusTimerWidget: React.FC<FocusTimerWidgetProps> = ({
             pressed && styles.pressed,
           ]}
         >
+          <AppText variant="labelSmall" color={mode === 'POMODORO' ? c.goldInk : c.muted} style={{ fontSize: 10 }}>
+            Pomodoro
+          </AppText>
           <AppText
             variant="titleSmall"
             tabularNums
@@ -402,6 +405,9 @@ export const FocusTimerWidget: React.FC<FocusTimerWidgetProps> = ({
             pressed && styles.pressed,
           ]}
         >
+          <AppText variant="labelSmall" color={mode === 'DEEP_FLOW' ? c.skyInk : c.muted} style={{ fontSize: 10 }}>
+            Deep Flow
+          </AppText>
           <AppText
             variant="titleSmall"
             tabularNums

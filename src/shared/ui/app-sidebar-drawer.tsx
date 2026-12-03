@@ -93,8 +93,6 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
             focusable={false}
             tabIndex={-1}
             onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Tutup menu samping"
           />
         </View>
 
@@ -285,9 +283,9 @@ const styles = StyleSheet.create({
     color: c.ink,
   },
   closeCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: touchTarget.min,
+    height: touchTarget.min,
+    borderRadius: 16,
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.line,

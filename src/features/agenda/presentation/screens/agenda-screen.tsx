@@ -92,11 +92,32 @@ export const AgendaScreen: React.FC = () => {
     }
   });
 
-  // Kalender fokus pada Agenda/Acara & Jadwal Rutin lintas tanggal (tugas dikelola di Hari Ini & Tugas)
-  const calendarEvents = events.filter((event) => !event.taskId);
+  // Tampilkan seluruh agenda & blok waktu pengerjaan tugas pada tanggal terpilih
+  const calendarEvents = events;
   const allDay = calendarEvents.filter((event) => event.isAllDay);
   const timed = calendarEvents.filter((event) => !event.isAllDay);
-  const conflicts = conflictingEventIds(calendarEvents);
+  const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
+  const conflictCandidates = [
+    ...calendarEvents,
+    ...activeOccurrences.map((occ) => ({
+      id: `weekly-${occ.schedule.id}`,
+      title: occ.schedule.title,
+      description: null,
+      targetId: null,
+      projectId: null,
+      taskId: null,
+      startTime: occ.startIso,
+      endTime: occ.endIso,
+      isAllDay: false,
+      eventType: 'WORK' as const,
+      location: occ.schedule.location,
+      reminderMinutes: occ.schedule.reminderMinutes,
+      isCompleted: occ.isCompleted,
+      createdAt: occ.schedule.createdAt,
+      updatedAt: occ.schedule.updatedAt,
+    })),
+  ];
+  const conflicts = conflictingEventIds(conflictCandidates);
 
   const handleDeleteAgenda = (id: string, title: string) => {
     Alert.alert('Hapus agenda?', title, [
@@ -119,7 +140,6 @@ export const AgendaScreen: React.FC = () => {
     setIsWeeklyModalVisible(true);
   };
 
-  const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
   const routineOccurrences = weeklyOccurrences.filter(
     (occ) => occ.schedule.scheduleType === 'ROUTINE'
   );
@@ -156,6 +176,42 @@ export const AgendaScreen: React.FC = () => {
         >
           <Plus size={space[6]} color={c.card} />
         </Pressable>
+      }
+      overlay={
+        <>
+          {isAddEventModalVisible && (
+            <AddEventModal
+              visible
+              onClose={() => setIsAddEventModalVisible(false)}
+              onSubmit={addEvent}
+              selectedDate={selectedDate}
+            />
+          )}
+
+          <AddEditWeeklyScheduleModal
+            visible={isWeeklyModalVisible}
+            initialData={editingWeeklySchedule}
+            defaultDayOfWeek={weeklyModalDefaultDay}
+            initialScheduleType={weeklyModalInitialType}
+            onClose={() => {
+              setIsWeeklyModalVisible(false);
+              setEditingWeeklySchedule(undefined);
+              setWeeklyModalInitialType(undefined);
+            }}
+            onSubmit={async (input, days) => {
+              let ok = false;
+              if (editingWeeklySchedule) {
+                ok = await editSchedule(editingWeeklySchedule.id, input);
+              } else if (days && days.length > 1 && addSchedulesForDays) {
+                ok = await addSchedulesForDays(days, input);
+              } else {
+                ok = await addSchedule(input);
+              }
+              if (ok && refreshAgenda) await refreshAgenda();
+              return ok;
+            }}
+          />
+        </>
       }
     >
       <View style={styles.editorialHeader}>
@@ -311,15 +367,6 @@ export const AgendaScreen: React.FC = () => {
                 </>
               )
             )}
-
-            {isAddEventModalVisible && (
-              <AddEventModal
-                visible
-                onClose={() => setIsAddEventModalVisible(false)}
-                onSubmit={addEvent}
-                selectedDate={selectedDate}
-              />
-            )}
           </>
         )}
 
@@ -347,30 +394,13 @@ export const AgendaScreen: React.FC = () => {
                 onSelectDay={setSelectedDay}
                 onAddSchedule={handleOpenAddWeekly}
                 onEditSchedule={handleOpenEditWeekly}
-                onDeleteSchedule={removeSchedule}
+                onDeleteSchedule={async (id) => {
+                  const ok = await removeSchedule(id);
+                  if (ok && refreshAgenda) await refreshAgenda();
+                  return ok;
+                }}
               />
             )}
-
-            <AddEditWeeklyScheduleModal
-              visible={isWeeklyModalVisible}
-              initialData={editingWeeklySchedule}
-              defaultDayOfWeek={weeklyModalDefaultDay}
-              initialScheduleType={weeklyModalInitialType}
-              onClose={() => {
-                setIsWeeklyModalVisible(false);
-                setEditingWeeklySchedule(undefined);
-                setWeeklyModalInitialType(undefined);
-              }}
-              onSubmit={async (input, days) => {
-                if (editingWeeklySchedule) {
-                  return editSchedule(editingWeeklySchedule.id, input);
-                } else if (days && days.length > 1 && addSchedulesForDays) {
-                  return addSchedulesForDays(days, input);
-                } else {
-                  return addSchedule(input);
-                }
-              }}
-            />
           </>
         )}
     </Screen>

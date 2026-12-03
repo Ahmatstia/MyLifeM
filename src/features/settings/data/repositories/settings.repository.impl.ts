@@ -2,10 +2,6 @@ import * as SQLite from 'expo-sqlite';
 import { db, getSqliteDb, TABLES_DDL, INDEXES_DDL } from '@/db/client';
 import {
   userSettings,
-  targets,
-  tasks,
-  focusSessions,
-  agendaEvents,
 } from '@/db/schema';
 import type { SettingsRepository } from '../../domain/repositories/settings.repository';
 import {
@@ -18,6 +14,7 @@ import { readBackupData, replaceBackupData, replaceIfUnchanged } from '../backup
 import { INTEGRITY_DDL } from '@/db/integrity';
 import { setPrayerLocation } from '@/features/prayer-times/data/prayer-location-store';
 import { consolidateProjects } from '@/db/project-consolidation';
+import { migrateTaskPlanning } from '@/db/task-planning-migration';
 
 export class SettingsRepositoryImpl implements SettingsRepository {
   private readSettings(connection: Pick<typeof db, 'select'>): UserSettingsEntity {
@@ -278,16 +275,15 @@ export class SettingsRepositoryImpl implements SettingsRepository {
 
   async getDatabaseStats(): Promise<DatabaseStats> {
     try {
-      const allTargets = await db.select().from(targets);
-      const allTasks = await db.select().from(tasks);
-      const allFocus = await db.select().from(focusSessions);
-      const allAgenda = await db.select().from(agendaEvents);
+      const connection = getSqliteDb();
+      const count = (table: string) =>
+        connection.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM "${table}"`)?.n ?? 0;
 
       return {
-        targetsCount: allTargets.length,
-        tasksCount: allTasks.length,
-        focusSessionsCount: allFocus.length,
-        agendaEventsCount: allAgenda.length,
+        targetsCount: count('targets'),
+        tasksCount: count('tasks'),
+        focusSessionsCount: count('focus_sessions'),
+        agendaEventsCount: count('agenda_events'),
       };
     } catch (error) {
       console.error('[SettingsRepositoryImpl] getDatabaseStats error:', error);
@@ -315,13 +311,31 @@ export class SettingsRepositoryImpl implements SettingsRepository {
       staging.execSync(TABLES_DDL + INDEXES_DDL);
       staging.execSync(INTEGRITY_DDL);
       staging.withTransactionSync(() => {
-        replaceBackupData(staging, backup.data); consolidateProjects(staging);
+        replaceBackupData(staging, backup.data);
+        consolidateProjects(staging);
+        migrateTaskPlanning(staging);
         parseBackup(serializeBackup(readBackupData(staging)));
       });
     } finally {
       staging.closeSync();
     }
-    replaceIfUnchanged(getSqliteDb(), backup.data, safetyJson);
+    const connection = getSqliteDb();
+    replaceIfUnchanged(connection, backup.data, safetyJson);
+    try {
+      const rows = connection.getAllSync<{ key: string; value: string }>(
+        "SELECT key, value FROM user_settings WHERE key IN ('prayer_city', 'prayer_latitude', 'prayer_longitude')"
+      );
+      const map = new Map(rows.map((r) => [r.key, r.value]));
+      const lat = parseFloat(map.get('prayer_latitude') ?? '');
+      const lng = parseFloat(map.get('prayer_longitude') ?? '');
+      setPrayerLocation({
+        cityName: map.get('prayer_city') || DEFAULT_SETTINGS.prayerCity,
+        latitude: Number.isFinite(lat) ? lat : DEFAULT_SETTINGS.prayerLatitude,
+        longitude: Number.isFinite(lng) ? lng : DEFAULT_SETTINGS.prayerLongitude,
+      });
+    } catch {
+      // Abaikan jika tabel tidak memiliki baris lokasi; nilai default sudah aman.
+    }
   }
 }
 

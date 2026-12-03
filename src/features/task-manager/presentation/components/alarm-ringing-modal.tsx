@@ -71,6 +71,35 @@ export const AlarmRingingModal: React.FC = () => {
       autoStopTimer = null;
     };
 
+    const startPlaybackWithAutoStop = (task: ManagedTaskEntity, testing: boolean, currentGeneration: number) => {
+      clearAutoStop();
+      const { primaryUri, fallbackUri } = resolvePlaybackUris(task);
+      void TaskAlarmAudioService.startAlarmRinging(primaryUri, fallbackUri).catch(() => {
+        if (currentGeneration === generation) setActionError('Suara alarm belum dapat diputar.');
+      });
+
+      if (testing) {
+        autoStopTimer = setTimeout(() => {
+          if (currentGeneration !== generation) return;
+          TaskAlarmAudioService.stopAlarmRinging();
+          clearRingingAlarm();
+        }, TEST_ALARM_DURATION_MS);
+      } else {
+        // Batas bunyi maksimal 2 menit: hentikan otomatis, tugas tetap belum selesai.
+        autoStopTimer = setTimeout(() => {
+          if (currentGeneration !== generation) return;
+          TaskAlarmAudioService.stopAlarmRinging();
+          clearRingingAlarm();
+          const expire = managedTaskRepository.expireTaskAlarm
+            ? managedTaskRepository.expireTaskAlarm(task.id)
+            : managedTaskRepository.dismissTaskAlarm(task.id);
+          void expire.catch(() => {
+            // Alarm sudah dibungkam secara lokal untuk kejadian ini.
+          });
+        }, MAX_ALARM_RING_DURATION_MS);
+      }
+    };
+
     const unsubscribe = subscribeRingingAlarm((task, testing) => {
       const currentGeneration = ++generation;
       clearAutoStop();
@@ -81,31 +110,7 @@ export const AlarmRingingModal: React.FC = () => {
       setIsTest(testing);
 
       if (task && active) {
-        const { primaryUri, fallbackUri } = resolvePlaybackUris(task);
-        void TaskAlarmAudioService.startAlarmRinging(primaryUri, fallbackUri).catch(() => {
-          if (currentGeneration === generation) setActionError('Suara alarm belum dapat diputar.');
-        });
-
-        if (testing) {
-          autoStopTimer = setTimeout(() => {
-            if (currentGeneration !== generation) return;
-            TaskAlarmAudioService.stopAlarmRinging();
-            clearRingingAlarm();
-          }, TEST_ALARM_DURATION_MS);
-        } else {
-          // Batas bunyi maksimal 2 menit: hentikan otomatis, tugas tetap belum selesai.
-          autoStopTimer = setTimeout(() => {
-            if (currentGeneration !== generation) return;
-            TaskAlarmAudioService.stopAlarmRinging();
-            clearRingingAlarm();
-            const expire = managedTaskRepository.expireTaskAlarm
-              ? managedTaskRepository.expireTaskAlarm(task.id)
-              : managedTaskRepository.dismissTaskAlarm(task.id);
-            void expire.catch(() => {
-              // Alarm sudah dibungkam secara lokal untuk kejadian ini.
-            });
-          }, MAX_ALARM_RING_DURATION_MS);
-        }
+        startPlaybackWithAutoStop(task, testing, currentGeneration);
       } else {
         TaskAlarmAudioService.stopAlarmRinging();
       }
@@ -115,12 +120,11 @@ export const AlarmRingingModal: React.FC = () => {
       const wasActive = active;
       active = state === 'active';
       if (!active) {
+        clearAutoStop();
         TaskAlarmAudioService.stopAlarmRinging();
       } else if (!wasActive && currentTask && !testingAlarm) {
-        const { primaryUri, fallbackUri } = resolvePlaybackUris(currentTask);
-        void TaskAlarmAudioService.startAlarmRinging(primaryUri, fallbackUri).catch(() =>
-          setActionError('Suara alarm belum dapat diputar.')
-        );
+        const currentGeneration = ++generation;
+        startPlaybackWithAutoStop(currentTask, false, currentGeneration);
       }
     });
 
@@ -170,7 +174,12 @@ export const AlarmRingingModal: React.FC = () => {
   const handleDismiss = () => runAction(() => managedTaskRepository.dismissTaskAlarm(ringingTask.id));
   const handleSnoozeFiveMinutes = () =>
     runAction(() => managedTaskRepository.snoozeTaskAlarm(ringingTask.id, SNOOZE_DURATION_MINUTES));
-  const handleMarkDone = () => runAction(() => managedTaskRepository.toggleTaskCompletion(ringingTask.id));
+  const handleMarkDone = () =>
+    runAction(() =>
+      managedTaskRepository.completeTaskFromAlarm
+        ? managedTaskRepository.completeTaskFromAlarm(ringingTask.id)
+        : managedTaskRepository.toggleTaskCompletion(ringingTask.id)
+    );
 
   const displaySoundName = ringingTask.resolvedAlarmSound?.name ?? ringingTask.alarmTrackName;
 

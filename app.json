@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "mylife",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F6F3F6",
+    "backgroundColor": "#F8EFDF",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -21,7 +21,7 @@
         "SCHEDULE_EXACT_ALARM"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#DDEDE5",
+        "backgroundColor": "#F8EFDF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -45,7 +45,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F3F6",
+          "backgroundColor": "#F8EFDF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -58,7 +58,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#572C50"
+          "color": "#D9A441"
         }
       ],
       "expo-font",

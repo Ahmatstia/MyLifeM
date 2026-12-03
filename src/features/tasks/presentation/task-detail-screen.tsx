@@ -27,6 +27,7 @@ import {
   Sun,
   Timer,
   Trash2,
+  X,
 } from 'lucide-react-native';
 import {
   Screen,
@@ -183,14 +184,15 @@ export function TaskDetailScreen() {
   const openNewBlock = () => {
     setBlockId(undefined);
     setScheduleError('');
-    setDay(today);
-    setEndDay(today);
     const now = new Date();
-    const nextH = (now.getHours() + 1) % 24;
+    const startsTomorrow = now.getHours() >= 23;
+    const baseDay = startsTomorrow ? shiftDate(today, 1) : today;
+    const nextH = startsTomorrow ? 0 : now.getHours() + 1;
     const endH = (nextH + 1) % 24;
+    setDay(baseDay);
+    setEndDay(endH < nextH ? shiftDate(baseDay, 1) : baseDay);
     setStart(`${String(nextH).padStart(2, '0')}:00`);
     setEnd(`${String(endH).padStart(2, '0')}:00`);
-    if (endH < nextH) setEndDay(shiftDate(today, 1));
     setReminder('10');
     setScheduleOpen(true);
   };
@@ -926,6 +928,19 @@ export function TaskDetailScreen() {
                     >
                       {item.title}
                     </AppText>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => void act(() => taskService.deleteStep(item.id))}
+                      accessibilityRole="button"
+                      accessibilityLabel={'Hapus langkah ' + item.title}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        { padding: 6, borderRadius: 10 },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <X size={14} color={c.muted} />
+                    </Pressable>
                   </View>
                 ))}
               </View>

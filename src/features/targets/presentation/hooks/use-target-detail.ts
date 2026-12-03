@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useFocusedResource } from '@/shared/hooks/use-focused-resource';
 import { targetRepository } from '../../data/repositories/target.repository.impl';
 import { stageRepository } from '@/features/stages/data/repositories/stage.repository.impl';
+import type { UpdateTargetInput } from '../../domain/entities/target.entity';
 import type {
   TaskItemEntity,
   TaskStatus,
@@ -119,6 +120,18 @@ export function useTargetDetail(targetId: string) {
     }
   };
 
+  const editTarget = async (updates: UpdateTargetInput): Promise<boolean> => {
+    try {
+      await targetRepository.updateTarget(targetId, updates);
+      await loadData();
+      return true;
+    } catch (err) {
+      console.error('[useTargetDetail] Update target error:', err);
+      setError('Perubahan target belum tersimpan. Coba lagi.');
+      return false;
+    }
+  };
+
   const deleteThisTarget = async (): Promise<boolean> => {
     try {
       await targetRepository.deleteTarget(targetId);
@@ -144,6 +157,7 @@ export function useTargetDetail(targetId: string) {
     editTask,
     removeTask,
     toggleTaskStatus,
+    editTarget,
     deleteThisTarget,
   };
 }

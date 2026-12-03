@@ -3,7 +3,10 @@ import { Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { notifyDataRestored } from '@/db/data-revision';
 import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
-import { managedTaskRepository } from '@/features/task-manager/data/repositories/managed-task.repository';
+import {
+  managedTaskRepository,
+  resetAlarmRuntimeState,
+} from '@/features/task-manager/data/repositories/managed-task.repository';
 import { parseBackup, summarizeBackup } from '../../data/backup-format';
 import { pickBackupFile, saveBackupFile, saveRecoveryBackup, readRecoveryBackup } from '../../data/services/backup-file.service';
 import type {
@@ -28,6 +31,7 @@ export function useSettings() {
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const pendingSaves = useRef(0);
   const busy = useRef(false);
+  const mounted = useRef(true);
   const [backupBusy, setBackupBusy] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -60,8 +64,10 @@ export function useSettings() {
   }, [loadData]);
 
   useEffect(() => {
+    mounted.current = true;
     loadData();
-    readRecoveryBackup().then(json => setRecoveryAvailable(json !== null)).catch(() => {});
+    readRecoveryBackup().then(json => { if (mounted.current) setRecoveryAvailable(json !== null); }).catch(() => {});
+    return () => { mounted.current = false; };
   }, [loadData]);
 
   const updateSetting = (partial: Partial<UserSettingsEntity>): Promise<boolean> => {
@@ -93,16 +99,20 @@ export function useSettings() {
   const runBackupAction = async (action: string, work: () => Promise<void>) => {
     if (busy.current) return;
     busy.current = true;
-    setBackupBusy(action);
-    setBackupError(null);
-    setBackupNotice(null);
+    if (mounted.current) {
+      setBackupBusy(action);
+      setBackupError(null);
+      setBackupNotice(null);
+    }
     try {
       await work();
     } catch (err) {
-      setBackupError(err instanceof Error ? err.message : 'Operasi cadangan gagal. Silakan coba lagi.');
+      if (mounted.current) {
+        setBackupError(err instanceof Error ? err.message : 'Operasi cadangan gagal. Silakan coba lagi.');
+      }
     } finally {
       busy.current = false;
-      setBackupBusy(null);
+      if (mounted.current) setBackupBusy(null);
     }
   };
 
@@ -126,6 +136,7 @@ export function useSettings() {
     await saveRecoveryBackup(safety);
     setRecoveryAvailable(true);
     await settingsRepository.restoreBackupJson(pendingBackup.json, safety);
+    resetAlarmRuntimeState?.();
     router.replace('/(tabs)');
     notifyDataRestored();
     // Everything after commit is feedback/side effects; failure here must never claim a rolled-back restore.

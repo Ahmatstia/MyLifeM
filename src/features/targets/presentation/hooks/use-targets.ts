@@ -1,5 +1,5 @@
 import { useFocusedResource } from '@/shared/hooks/use-focused-resource';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type {
   CreateTargetInput,
   UpdateTargetInput,
@@ -20,6 +20,12 @@ export function useTargets() {
   const { data, isLoading, error, refresh, setError } = useFocusedResource(`category:${selectedCategoryId ?? ''}`, read, 'Gagal memuat daftar target.');
   const { categories = [], pillars = [], targets = [] } = data || {};
   const loadData = refresh;
+
+  useEffect(() => {
+    if (selectedCategoryId && categories.length > 0 && !categories.some((cat) => cat.id === selectedCategoryId)) {
+      setSelectedCategoryId(null);
+    }
+  }, [selectedCategoryId, categories]);
 
   const addTarget = async (input: CreateTargetInput): Promise<boolean> => {
     try {

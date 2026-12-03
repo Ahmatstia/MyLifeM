@@ -20,6 +20,7 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   const [error, setError] = useState<string | null>(null);
   const [preferences, setPreferences] = useState(DEFAULT_SETTINGS);
   const [idleMode, setIdleMode] = useState<FocusTimerMode>('POMODORO');
+  const [customMinutes, setCustomMinutes] = useState<number | null>(null);
   const [selectedTask, setSelectedTask] = useState<(Pick<TaskEntity, 'id' | 'title'> & Partial<Pick<TaskEntity, 'focusMinutes'>>) | null>(null);
   const [useTaskDuration, setUseTaskDuration] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -65,8 +66,13 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   }, [state?.status, preferences.keepAwakeEnabled, foreground]);
   const haptic = () => { try { if (preferences.hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); } catch { /* Optional native feedback cannot undo a committed action. */ } };
   const mode = state?.mode ?? idleMode;
-  const selectedMinutes = state ? state.targetMs / 60_000 : mode === 'STOPWATCH' ? 0
-    : (useTaskDuration ? selectedTask?.focusMinutes : null) ?? (mode === 'POMODORO' ? preferences.pomodoroMinutes : preferences.deepFlowMinutes);
+  const selectedMinutes = state
+    ? state.targetMs / 60_000
+    : mode === 'STOPWATCH'
+      ? 0
+      : customMinutes ??
+        (useTaskDuration ? selectedTask?.focusMinutes : null) ??
+        (mode === 'POMODORO' ? preferences.pomodoroMinutes : preferences.deepFlowMinutes);
   const transition = (action: 'pause' | 'resume' | 'finish') => {
     try {
       if (!current.current) return;
@@ -74,23 +80,29 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     } catch (err) { setError(err instanceof Error ? err.message : 'Perubahan timer belum tersimpan.'); }
   };
   const startTimer = () => {
-    if (!ready || !settingsReady) return;
+    if (!ready) return;
     if (current.current?.status === 'PAUSED') { transition('resume'); return; }
-    if (current.current) return;
+    if (!settingsReady || current.current) return;
     try { accept(focusTimerRepository.start(mode, selectedMinutes, selectedTask?.id ?? null)); haptic(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Timer belum dimulai.'); }
   };
-  const changeMode = (next: FocusTimerMode) => {
+  const changeMode = (next: FocusTimerMode, minutes?: number) => {
     if (current.current) { setError('Akhiri dan catat sesi sebelum mengganti mode atau tugas.'); return; }
-    setIdleMode(next); setUseTaskDuration(false); setError(null);
+    setIdleMode(next);
+    setCustomMinutes(typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null);
+    setUseTaskDuration(false);
+    setError(null);
   };
   const setActiveTask = (task: Pick<TaskEntity, 'id' | 'title'> & Partial<Pick<TaskEntity, 'focusMinutes'>> | null) => {
     if (current.current) { setError('Akhiri dan catat sesi sebelum mengganti mode atau tugas.'); return; }
     setSelectedTask(task);
+    if (task?.focusMinutes != null) setCustomMinutes(null);
     setUseTaskDuration(task?.focusMinutes != null);
   };
   const resetTimer = () => {
     if (current.current) { setError('Gunakan Akhiri & catat agar aktivitas tidak hilang.'); return; }
+    setCustomMinutes(null);
+    setUseTaskDuration(false);
     setError(null);
   };
   const cancelTimer = () => {
@@ -119,7 +131,7 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   return { mode, selectedMinutes, secondsLeft, formattedTime: `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
     isRunning: state?.status === 'RUNNING', hasSession: state !== null, activeTask,
     progressRatio: selectedMinutes ? Math.min(1, elapsed / (selectedMinutes * 60_000)) : 0,
-    preferences, ready: ready && settingsReady, error, retry: () => { reload(); void settingsRepository.getSettings().then(value => { setPreferences(value); setSettingsReady(true); }).catch(() => setError('Pengaturan timer belum dapat dimuat. Coba lagi.')); }, reflection: state?.status === 'COMPLETED' ? state : null,
+    preferences, ready: state !== null ? ready : ready && settingsReady, error, retry: () => { reload(); void settingsRepository.getSettings().then(value => { setPreferences(value); setSettingsReady(true); }).catch(() => setError('Pengaturan timer belum dapat dimuat. Coba lagi.')); }, reflection: state?.status === 'COMPLETED' ? state : null,
     changeMode, setActiveTask, startTimer, pauseTimer: () => transition('pause'), finishTimer: () => transition('finish'), resetTimer, cancelTimer,
     dismissReflection, saveReflection };
 }

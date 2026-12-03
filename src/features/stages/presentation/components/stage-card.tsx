@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { router } from 'expo-router';
 import { View, StyleSheet, Pressable, Alert } from 'react-native';
 import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus } from 'lucide-react-native';
+import { todayColors as c } from '@/theme/today';
 import { colors } from '@/theme/colors';
-import { fontFamily, space, radius, stroke, typography, touchTarget } from '@/theme/tokens';
-import { AppText, Button, AppBottomSheet, SoftCard, SproutCheck } from '@/shared/ui';
+import { fontFamily, space, radius, typography, touchTarget } from '@/theme/tokens';
+import { AppText, Button, AppBottomSheet, SproutCheck } from '@/shared/ui';
 import {
   type StageWithTasks,
   type TaskItemEntity,
@@ -47,8 +49,14 @@ export const StageCard: React.FC<StageCardProps> = ({
   const [taskMenu, setTaskMenu] = useState<TaskItemEntity | null>(null);
   const complete = stage.status === 'COMPLETED';
 
+  const formatTaskEstimate = (hours: number) => {
+    if (!hours || hours <= 0) return 'Tanpa estimasi';
+    if (hours < 1) return `${Math.round(hours * 60)} mnt`;
+    return `${Math.round(hours * 10) / 10} jam`;
+  };
+
   return (
-    <SoftCard style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.header}>
         <Pressable
           onPress={() => setExpanded(!expanded)}
@@ -110,8 +118,13 @@ export const StageCard: React.FC<StageCardProps> = ({
                   size={26}
                 />
 
-                <View style={styles.taskText}>
-                  <AppText style={[styles.taskName, done && styles.strike]}>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: task.id } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={'Buka rincian tugas ' + task.name}
+                  style={styles.taskText}
+                >
+                  <AppText style={[styles.taskName, (done || cancelled) && styles.strike]}>
                     {task.name}
                   </AppText>
                   {task.description && (
@@ -120,20 +133,22 @@ export const StageCard: React.FC<StageCardProps> = ({
                     </AppText>
                   )}
                   <AppText style={styles.taskMeta}>
-                    {task.estimatedHours} jam ·{' '}
+                    {formatTaskEstimate(task.estimatedHours)} ·{' '}
                     {cancelled
                       ? 'Dibatalkan'
                       : done
                         ? 'Selesai'
                         : task.status === 'IN_PROGRESS'
                           ? 'Sedang dikerjakan'
-                          : task.priority === 'HIGH'
-                            ? 'Prioritas tinggi'
-                            : task.priority === 'LOW'
-                              ? 'Prioritas rendah'
-                              : 'Belum dimulai'}
+                          : task.priority === 'URGENT'
+                            ? 'Mendesak'
+                            : task.priority === 'HIGH'
+                              ? 'Prioritas tinggi'
+                              : task.priority === 'LOW'
+                                ? 'Prioritas rendah'
+                                : 'Belum dimulai'}
                   </AppText>
-                </View>
+                </Pressable>
 
                 <Pressable
                   onPress={() => setTaskMenu(task)}
@@ -254,14 +269,23 @@ export const StageCard: React.FC<StageCardProps> = ({
           />
         </View>
       </AppBottomSheet>
-    </SoftCard>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: space[3],
-    borderRadius: radius.lg,
+    marginBottom: space[2],
+    backgroundColor: c.card,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: c.line,
+    padding: 14,
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -277,33 +301,33 @@ const styles = StyleSheet.create({
   },
   headingText: {
     flex: 1,
-    gap: space[0.5],
+    gap: 2,
   },
   step: {
     width: 34,
     height: 34,
-    borderRadius: radius.md,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: s.leafSoft,
+    backgroundColor: c.goldSoft,
   },
   completedStep: {
-    backgroundColor: s.forest,
+    backgroundColor: c.mintInk,
   },
   stepNumText: {
     fontFamily: fontFamily.bold,
     fontSize: typography.bodyMedium.fontSize,
-    color: s.forest,
+    color: c.goldInk,
   },
   stageTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: fontFamily.display,
     fontSize: typography.titleMedium.fontSize,
-    color: s.ink,
+    color: c.ink,
   },
   stageSubtitle: {
     fontFamily: fontFamily.medium,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
   },
   menuButton: {
     width: touchTarget.min,
@@ -313,27 +337,27 @@ const styles = StyleSheet.create({
   },
   content: {
     marginTop: space[3],
-    borderTopWidth: stroke.hairline,
-    borderTopColor: colors.outlineVariant,
+    borderTopWidth: 1,
+    borderTopColor: c.line,
     paddingTop: space[3],
     gap: space[2],
   },
   description: {
     fontFamily: fontFamily.regular,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    color: c.muted,
     marginBottom: space[1],
   },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],
-    backgroundColor: s.cream,
-    borderRadius: radius.xl,
+    backgroundColor: c.paper,
+    borderRadius: 16,
     paddingHorizontal: space[3],
     paddingVertical: space[3],
-    borderWidth: stroke.hairline,
-    borderColor: colors.outlineVariant,
+    borderWidth: 1,
+    borderColor: c.line,
   },
   taskText: {
     flex: 1,

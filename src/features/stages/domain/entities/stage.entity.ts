@@ -8,7 +8,7 @@ export type { TaskStatus } from '@/shared/domain/task-status';
 
 export type StageParentType = 'TARGET';
 export type StageStatus = 'NO_TASKS' | 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
-export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 
 export interface TaskItemEntity {

@@ -80,7 +80,8 @@
     "test:web-bootstrap": "node scripts/check-web-bootstrap.cjs",
     "test:web": "node scripts/check-web.cjs",
     "test:task-planning": "node scripts/check-task-planning.cjs",
-    "test:task-alarm-revision": "node scripts/check-task-alarm-revision.cjs"
+    "test:task-alarm-revision": "node scripts/check-task-alarm-revision.cjs",
+    "test:audit-fixes": "node scripts/check-audit-fixes.cjs"
   },
   "private": true,
   "overrides": {

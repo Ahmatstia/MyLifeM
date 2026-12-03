@@ -26,7 +26,7 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
     if (onPressLocation) {
       onPressLocation();
     } else {
-      router.push('/settings');
+      router.push({ pathname: '/settings', params: { section: 'prayer' } });
     }
   };
 
@@ -72,25 +72,62 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
         title="Jadwal salat hari ini"
-        subtitle={cityName}
+        subtitle={
+          remainingText && nextPrayer
+            ? `${nextPrayer.name} dalam ${remainingText} · ${cityName}`
+            : cityName
+        }
       >
         <View style={styles.sheetContent}>
           <View style={styles.timetable}>
-            {prayers.map((prayer) => (
-              <View
-                key={prayer.key}
-                style={[styles.cell, prayer.isNext && styles.selectedCell]}
-                accessible
-                accessibilityLabel={`${prayer.name}, pukul ${prayer.formattedTime}${prayer.isNext ? ', berikutnya' : ''}`}
-              >
-                <AppText variant="labelMedium" color={prayer.isNext ? c.card : c.goldInk}>
-                  {prayer.name}
-                </AppText>
-                <AppText variant="titleMedium" tabularNums color={prayer.isNext ? c.card : c.ink}>
-                  {prayer.formattedTime}
-                </AppText>
-              </View>
-            ))}
+            {prayers.map((prayer) => {
+              const statusText = prayer.isNext
+                ? 'Berikutnya'
+                : prayer.isCurrent
+                  ? 'Berjalan'
+                  : prayer.isPassed
+                    ? 'Selesai'
+                    : '';
+              return (
+                <View
+                  key={prayer.key}
+                  style={[
+                    styles.cell,
+                    prayer.isNext && styles.selectedCell,
+                    prayer.isCurrent && !prayer.isNext && styles.currentCell,
+                    prayer.isPassed && !prayer.isCurrent && styles.passedCell,
+                  ]}
+                  accessible
+                  accessibilityLabel={`${prayer.name}, pukul ${prayer.formattedTime}${statusText ? `, ${statusText}` : ''}`}
+                >
+                  <View style={styles.cellLeft}>
+                    <AppText
+                      variant="titleSmall"
+                      color={prayer.isNext ? c.card : c.ink}
+                      style={{ fontFamily: fontFamily.semibold }}
+                    >
+                      {prayer.name}
+                    </AppText>
+                    {statusText ? (
+                      <AppText
+                        variant="labelSmall"
+                        color={prayer.isNext ? c.goldSoft : prayer.isCurrent ? c.mintInk : c.muted}
+                      >
+                        {statusText}
+                      </AppText>
+                    ) : null}
+                  </View>
+                  <AppText
+                    variant="titleMedium"
+                    tabularNums
+                    color={prayer.isNext ? c.card : c.ink}
+                    style={{ fontFamily: fontFamily.display }}
+                  >
+                    {prayer.formattedTime}
+                  </AppText>
+                </View>
+              );
+            })}
           </View>
 
           <Pressable
@@ -172,25 +209,34 @@ const styles = StyleSheet.create({
     gap: space[4],
   },
   timetable: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: space[2],
   },
   cell: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    paddingVertical: space[3],
-    paddingHorizontal: space[2],
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: space[1],
-    borderRadius: radius.lg,
-    backgroundColor: c.goldSoft,
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: c.gold,
+    borderColor: c.line,
+  },
+  cellLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   selectedCell: {
     backgroundColor: c.ink,
     borderColor: c.ink,
+  },
+  currentCell: {
+    backgroundColor: c.mint,
+    borderColor: 'rgba(44, 107, 79, 0.25)',
+  },
+  passedCell: {
+    opacity: 0.62,
   },
   locationBtn: {
     minHeight: touchTarget.min,

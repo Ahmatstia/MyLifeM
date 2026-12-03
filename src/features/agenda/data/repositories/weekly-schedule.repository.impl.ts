@@ -215,6 +215,7 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
         .update(weeklyScheduleLogs)
         .set({
           isCompleted: isCompleted ? 1 : 0,
+          isCancelled: isCompleted ? 0 : existing[0].isCancelled,
           completedAt: isCompleted ? now : null,
         })
         .where(eq(weeklyScheduleLogs.id, existing[0].id));
@@ -253,6 +254,8 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
         .update(weeklyScheduleLogs)
         .set({
           isCancelled: isCancelled ? 1 : 0,
+          isCompleted: isCancelled ? 0 : existing[0].isCompleted,
+          completedAt: isCancelled ? null : existing[0].completedAt,
         })
         .where(eq(weeklyScheduleLogs.id, existing[0].id));
     } else {

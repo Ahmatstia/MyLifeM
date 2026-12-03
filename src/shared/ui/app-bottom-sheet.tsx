@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/theme/colors';
-import { layout, screenGutter, fontFamily, radius, space, touchTarget, stroke } from '@/theme/tokens';
+import { todayColors as c } from '@/theme/today';
+import { layout, screenGutter, fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { AppText } from './app-text';
 
@@ -35,9 +35,8 @@ export interface AppBottomSheetProps {
 }
 
 /**
- * Full-screen form container modal yang menggantikan modal setengah layar sebelumnya.
- * Menampilkan formulir secara penuh 100% layar (edge-to-edge), dengan header terstruktur,
- * tombol tutup yang jelas, area formulir scrollable yang leluasa, dan footer aksi di bawah.
+ * Bottom sheet Editorial Bento dengan scrim hangat, sudut atas melengkung,
+ * handle tarik halus, konten scrollable yang rapi, dan footer aksi lengket di bawah.
  */
 export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   visible,
@@ -48,6 +47,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   headerRight,
   children,
   footer,
+  maxHeight = '88%',
   scrollable = true,
   contentContainerStyle,
   style,
@@ -60,39 +60,58 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   return (
     <Modal
       visible={visible}
-      transparent={false}
+      transparent
       animationType={reducedMotion ? 'none' : 'slide'}
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={[styles.overlay, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View style={styles.overlay}>
+        <Pressable
+          accessible={false}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardAvoid}
+          pointerEvents="box-none"
         >
           <View
             style={[
               styles.sheetContainer,
               {
-                paddingTop: insets.top + layout.screenTop,
-                paddingBottom: insets.bottom,
+                maxHeight,
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+                paddingBottom: footer ? 0 : Math.max(insets.bottom, space[3]),
               },
               style,
             ]}
           >
-            {/* Standard Full-Screen Header */}
+            {/* Subtle Grabber Handle */}
+            <View style={styles.handleWrap}>
+              <View style={styles.handleBar} />
+            </View>
+
+            {/* Editorial Sheet Header */}
             {(title || icon || headerRight !== undefined) && (
               <View style={[styles.header, { paddingHorizontal: gutter }]}>
                 <View style={styles.headerLeft}>
                   {icon && <View style={styles.iconCircle}>{icon}</View>}
                   <View style={styles.titleCol}>
                     {title && (
-                      <AppText accessibilityRole="header" variant="titleLarge" style={{ fontFamily: fontFamily.display }}>
+                      <AppText
+                        accessibilityRole="header"
+                        variant="titleLarge"
+                        color={c.ink}
+                        style={styles.titleText}
+                      >
                         {title}
                       </AppText>
                     )}
                     {subtitle && (
-                      <AppText variant="bodyMedium" color="onSurfaceVariant">
+                      <AppText variant="bodySmall" color={c.muted} numberOfLines={2}>
                         {subtitle}
                       </AppText>
                     )}
@@ -108,27 +127,45 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
                     accessibilityLabel="Tutup modal"
                     style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
                   >
-                    <X size={20} color={colors.onSurface} strokeWidth={2.4} />
+                    <X size={18} color={c.ink} strokeWidth={2.4} />
                   </Pressable>
                 )}
               </View>
             )}
 
-            {/* Full-Screen Content Area */}
+            {/* Content Area */}
             {scrollable ? (
               <ScrollView
                 style={styles.scroll}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={[styles.scrollContent, contentContainerStyle, { paddingHorizontal: gutter }]}
+                contentContainerStyle={[
+                  styles.scrollContent,
+                  contentContainerStyle,
+                  { paddingHorizontal: gutter },
+                ]}
               >
                 {children}
               </ScrollView>
             ) : (
-              <View style={[styles.staticContent, contentContainerStyle, { paddingHorizontal: gutter }]}>{children}</View>
+              <View style={[styles.staticContent, contentContainerStyle, { paddingHorizontal: gutter }]}>
+                {children}
+              </View>
             )}
 
-            {footer && <View style={[styles.footer, { paddingHorizontal: gutter }]}>{footer}</View>}
+            {footer && (
+              <View
+                style={[
+                  styles.footer,
+                  {
+                    paddingHorizontal: gutter,
+                    paddingBottom: Math.max(insets.bottom, space[3]),
+                  },
+                ]}
+              >
+                {footer}
+              </View>
+            )}
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -139,27 +176,50 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: colors.surfaceContainerLowest,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(38, 32, 24, 0.42)',
   },
   keyboardAvoid: {
-    flex: 1,
     width: '100%',
+    justifyContent: 'flex-end',
   },
   sheetContainer: {
-    flex: 1,
     alignSelf: 'center',
     maxWidth: layout.maxWidth,
     width: '100%',
-    backgroundColor: colors.surfaceContainerLowest,
+    backgroundColor: c.paper,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: c.line,
+    overflow: 'hidden',
+    shadowColor: c.ink,
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    elevation: 12,
+  },
+  handleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  handleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: c.line,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: space[1],
-    borderBottomWidth: stroke.hairline,
-    borderBottomColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLowest,
+    paddingTop: space[1],
+    paddingBottom: space[3],
+    borderBottomWidth: 1,
+    borderBottomColor: c.line,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -172,42 +232,48 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: colors.primaryContainer,
+    backgroundColor: c.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   titleCol: {
     flex: 1,
+    gap: 2,
   },
-  closeBtnPressed: { backgroundColor: colors.surfaceContainerHigh },
+  titleText: {
+    fontFamily: fontFamily.display,
+  },
   closeBtn: {
     width: touchTarget.min,
     height: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceContainerLow,
-    borderWidth: stroke.hairline,
-    borderColor: colors.outlineVariant,
+    borderRadius: 16,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  closeBtnPressed: {
+    backgroundColor: c.completed,
+    transform: [{ scale: 0.96 }],
   },
   scroll: {
-    flex: 1,
+    flexShrink: 1,
+  },
+  scrollContent: {
+    paddingTop: space[4],
+    paddingBottom: space[5],
+    gap: space[3],
+  },
+  staticContent: {
+    paddingTop: space[4],
+    paddingBottom: space[4],
+    gap: space[3],
   },
   footer: {
     paddingTop: space[3],
-    paddingBottom: space[2],
-    borderTopWidth: stroke.hairline,
-    borderTopColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLowest,
-  },
-  scrollContent: {
-    paddingVertical: space[4],
-    paddingBottom: space[6],
-    gap: layout.sectionGap,
-  },
-  staticContent: {
-    flex: 1,
-    paddingVertical: space[4],
-    gap: space[3],
+    borderTopWidth: 1,
+    borderTopColor: c.line,
+    backgroundColor: c.paper,
   },
 });

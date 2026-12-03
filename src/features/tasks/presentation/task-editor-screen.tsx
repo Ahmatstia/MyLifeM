@@ -101,6 +101,8 @@ export function TaskEditorScreen() {
   const isTodayMode = today === '1' && !id;
   const saving = useRef(false);
   const alarmCustomized = useRef(false);
+  const loadedIdRef = useRef<string | null>(null);
+  const createdTaskIdRef = useRef<string | null>(null);
 
   const [draft, setDraft] = useState<TaskDraft>({
     title: '',
@@ -138,10 +140,11 @@ export function TaskEditorScreen() {
       });
       void (async () => {
         try {
-          const [targetList, settings] = await Promise.all([
-            taskService.targets(),
+          const [settings, existingItem] = await Promise.all([
             settingsRepository.getSettings().catch(() => DEFAULT_SETTINGS),
+            id ? taskService.list().then((all) => all.find((t) => t.id === id) ?? null) : Promise.resolve(null),
           ]);
+          const targetList = await taskService.targets(existingItem?.owner ?? target ?? null);
           if (alive) {
             setOwners(targetList);
             setGlobalDefaultSound({
@@ -151,28 +154,30 @@ export function TaskEditorScreen() {
             });
           }
           if (id) {
-            const item = (await taskService.list()).find((t) => t.id === id);
-            if (!item) throw new Error('Tugas tidak ditemukan.');
-            const hasActiveAlarm =
-              Boolean(item.profile?.executionDate && item.profile?.executionTime) &&
-              (item.profile?.alertMode === 'ALARM' || item.profile?.alertMode === 'BOTH');
-            if (hasActiveAlarm) alarmCustomized.current = true;
-            if (alive) {
-              setDraft({
-                title: item.title,
-                description: item.description ?? '',
-                targetId: item.owner,
-                estimatedMinutes: item.estimate,
-                dueDate: item.dueDate,
-                deadlineTime: item.profile?.deadlineTime,
-                priority: (item.priority as TaskDraft['priority']) ?? 'MEDIUM',
-                alarmEnabled: hasActiveAlarm,
-                alarmDate: hasActiveAlarm ? (item.profile?.executionDate ?? null) : null,
-                alarmTime: hasActiveAlarm ? (item.profile?.executionTime ?? null) : null,
-                alarmTrackId: item.profile?.alarmTrackId ?? FOLLOW_DEFAULT_ALARM_TRACK_ID,
-                alarmTrackName: item.profile?.alarmTrackName ?? FOLLOW_DEFAULT_ALARM_TRACK_NAME,
-                alarmTrackUri: item.profile?.alarmTrackUri ?? null,
-              });
+            if (!existingItem) throw new Error('Tugas tidak ditemukan.');
+            if (loadedIdRef.current !== id) {
+              loadedIdRef.current = id;
+              const hasActiveAlarm =
+                Boolean(existingItem.profile?.executionDate && existingItem.profile?.executionTime) &&
+                (existingItem.profile?.alertMode === 'ALARM' || existingItem.profile?.alertMode === 'BOTH');
+              if (hasActiveAlarm) alarmCustomized.current = true;
+              if (alive) {
+                setDraft({
+                  title: existingItem.title,
+                  description: existingItem.description ?? '',
+                  targetId: existingItem.owner,
+                  estimatedMinutes: existingItem.estimate,
+                  dueDate: existingItem.dueDate,
+                  deadlineTime: existingItem.profile?.deadlineTime,
+                  priority: (existingItem.priority as TaskDraft['priority']) ?? 'MEDIUM',
+                  alarmEnabled: hasActiveAlarm,
+                  alarmDate: hasActiveAlarm ? (existingItem.profile?.executionDate ?? null) : null,
+                  alarmTime: hasActiveAlarm ? (existingItem.profile?.executionTime ?? null) : null,
+                  alarmTrackId: existingItem.profile?.alarmTrackId ?? FOLLOW_DEFAULT_ALARM_TRACK_ID,
+                  alarmTrackName: existingItem.profile?.alarmTrackName ?? FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+                  alarmTrackUri: existingItem.profile?.alarmTrackUri ?? null,
+                });
+              }
             }
           }
         } catch (e) {
@@ -185,7 +190,7 @@ export function TaskEditorScreen() {
         alive = false;
         unsubscribeWarning();
       };
-    }, [id])
+    }, [id, target])
   );
 
   const handleToggleAlarm = (nextEnabled: boolean) => {
@@ -196,7 +201,10 @@ export function TaskEditorScreen() {
     }
     setDraft((d) => {
       if (d.alarmDate && d.alarmTime) {
-        return { ...d, alarmEnabled: true };
+        const existingMs = Date.parse(localTimeToIso(d.alarmDate, d.alarmTime));
+        if (Number.isFinite(existingMs) && existingMs > Date.now()) {
+          return { ...d, alarmEnabled: true };
+        }
       }
       const suggested = suggestInitialAlarm(
         d.dueDate,
@@ -243,9 +251,11 @@ export function TaskEditorScreen() {
     setError('');
     try {
       const todayDate = formatLocalDate();
-      const taskId = id
-        ? (await taskService.update(id, draft), id)
+      const targetEditId = id ?? createdTaskIdRef.current;
+      const taskId = targetEditId
+        ? (await taskService.update(targetEditId, draft), targetEditId)
         : await taskService.create(draft, isTodayMode ? todayDate : undefined);
+      if (!id) createdTaskIdRef.current = taskId;
 
       if (isTodayMode && workStartTime) {
         const duration = draft.estimatedMinutes && draft.estimatedMinutes > 0 ? draft.estimatedMinutes : 60;
@@ -263,7 +273,7 @@ export function TaskEditorScreen() {
         await taskService.schedule(taskId, todayDate, workStartTime, endDay, endTime, safeReminder);
       }
 
-      if (isTodayMode) {
+      if (isTodayMode || id) {
         backOrHome();
       } else {
         router.replace({ pathname: '/tasks/[id]', params: { id: taskId } });
@@ -335,9 +345,16 @@ export function TaskEditorScreen() {
               } else if (timePickerKind === 'ALARM') {
                 if (!nextTime) return;
                 alarmCustomized.current = true;
+                const todayStr = formatLocalDate();
+                const candidateTodayMs = Date.parse(localTimeToIso(todayStr, nextTime));
+                const resolvedAlarmDate = isTodayMode
+                  ? Number.isFinite(candidateTodayMs) && candidateTodayMs <= Date.now()
+                    ? shiftDate(todayStr, 1)
+                    : todayStr
+                  : (draft.alarmDate ?? todayStr);
                 setDraft((d) => ({
                   ...d,
-                  alarmDate: isTodayMode ? formatLocalDate() : (d.alarmDate ?? formatLocalDate()),
+                  alarmDate: resolvedAlarmDate,
                   alarmTime: nextTime,
                 }));
               } else if (timePickerKind === 'DEADLINE') {

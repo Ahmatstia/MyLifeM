@@ -1,9 +1,27 @@
 import { Coordinates, CalculationMethod, PrayerTimes } from 'adhan';
 import type { PrayerKey, PrayerTimeItem, TodayPrayerSchedule } from '../../domain/entities/prayer-times.entity';
 
-function formatTime(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
+function resolveCityOffsetHours(cityName: string, longitude: number): number | null {
+  if (/\bWIB\b/i.test(cityName)) return 7;
+  if (/\bWITA\b/i.test(cityName)) return 8;
+  if (/\bWIT\b/i.test(cityName)) return 9;
+  if (longitude >= 95 && longitude <= 141.5) {
+    if (longitude >= 127) return 9;
+    if (longitude >= 115) return 8;
+    return 7;
+  }
+  return null;
+}
+
+function formatTime(date: Date, offsetHours: number | null): string {
+  if (offsetHours === null) {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes}`;
+  }
+  const shifted = new Date(date.getTime() + offsetHours * 3_600_000);
+  const hours = String(shifted.getUTCHours()).padStart(2, '0');
+  const minutes = String(shifted.getUTCMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
 }
 
@@ -14,6 +32,7 @@ export function getTodayPrayerTimes(
   cityName = 'Jakarta (WIB)'
 ): TodayPrayerSchedule {
   const coordinates = new Coordinates(latitude, longitude);
+  const offsetHours = resolveCityOffsetHours(cityName, longitude);
   // Singapore calculation method has Fajr 20° and Isha 18° which matches Kemenag RI
   const params = CalculationMethod.Singapore();
   params.madhab = 'shafi';
@@ -47,7 +66,7 @@ export function getTodayPrayerTimes(
       name: p.name,
       arabicName: p.arabicName,
       time: p.time,
-      formattedTime: formatTime(p.time),
+      formattedTime: formatTime(p.time, offsetHours),
       isNext,
       isPassed,
       isCurrent,
@@ -69,7 +88,7 @@ export function getTodayPrayerTimes(
       name: 'Subuh',
       arabicName: 'الفجر',
       time: tomorrowPt.fajr,
-      formattedTime: formatTime(tomorrowPt.fajr),
+      formattedTime: formatTime(tomorrowPt.fajr, offsetHours),
       isNext: true,
       isPassed: false,
       isCurrent: false,
@@ -83,8 +102,10 @@ export function getTodayPrayerTimes(
       const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
       if (diffHours > 0) {
         remainingText = `${diffHours}j ${diffMinutes}m lagi`;
-      } else {
+      } else if (diffMinutes > 0) {
         remainingText = `${diffMinutes}m lagi`;
+      } else {
+        remainingText = '< 1m lagi';
       }
     }
   }

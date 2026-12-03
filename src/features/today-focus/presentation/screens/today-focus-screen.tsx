@@ -36,7 +36,7 @@ import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
 import { useAgenda } from '@/features/agenda/presentation/hooks/use-agenda';
 import { PrayerTimesWidget } from '@/features/prayer-times/presentation/components/prayer-times-widget';
 import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-prayer-times';
-import { shiftDate, formatLocalDate } from '@/shared/utils/local-date';
+import { shiftDate, formatLocalDate, isTimeOnly, localDayBounds, localTimeToIso } from '@/shared/utils/local-date';
 import { AddPriorityModal } from '../components/add-priority-modal';
 import { MinuteDial } from '../components/minute-dial';
 import { SessionReflectionModal } from '../components/session-reflection-modal';
@@ -90,7 +90,10 @@ function formatDateToHHMM(iso: string): { label: string; minutes: number } {
 
 function defaultNextHourHHMM(): string {
   const d = new Date();
-  const nextHour = (d.getHours() + 1) % 24;
+  if (d.getHours() >= 23) {
+    return d.getMinutes() < 30 ? '23:30' : '23:45';
+  }
+  const nextHour = d.getHours() + 1;
   return `${String(nextHour).padStart(2, '0')}:00`;
 }
 
@@ -135,12 +138,16 @@ export const TodayFocusScreen: React.FC = () => {
   const [scheduleBusy, setScheduleBusy] = useState(false);
   const [scheduleError, setScheduleError] = useState('');
 
-  useOpenAddFromParam(() => router.push('/today/new'));
+  useOpenAddFromParam(() => router.push({ pathname: '/tasks/new', params: { today: '1' } }));
   const timer = useFocusTimer({ onSessionRecorded: refresh });
   const { focusTask: requestedTask } = useLocalSearchParams<{ focusTask?: string }>();
 
   useEffect(() => {
-    if (!requestedTask || timer.hasSession) return;
+    if (!requestedTask) return;
+    if (timer.hasSession) {
+      router.setParams({ focusTask: undefined });
+      return;
+    }
     const chosen = focusItems.find((item) => item.taskId === requestedTask);
     if (chosen) {
       timer.setActiveTask(chosen.task);
@@ -165,13 +172,13 @@ export const TodayFocusScreen: React.FC = () => {
     (event) => !event.taskId || !focusTaskIds.has(event.taskId)
   );
 
-  const completedCount = focusItems.filter((item) => item.isCompleted).length;
   const activeItems = focusItems.filter((item) => item.task.status !== 'CANCELLED');
+  const completedCount = activeItems.filter((item) => item.isCompleted).length;
   const pending = activeItems.filter((item) => !item.isCompleted);
   const nextTask = pending[0]?.task;
 
   const activeOccurrences = weeklyOccurrences.filter((occ) => !occ.isCancelled);
-  const totalCombinedCount = focusItems.length + standaloneEvents.length + activeOccurrences.length;
+  const totalCombinedCount = activeItems.length + standaloneEvents.length + activeOccurrences.length;
   const completedCombinedCount =
     completedCount +
     standaloneEvents.filter((e) => e.isCompleted).length +
@@ -228,16 +235,27 @@ export const TodayFocusScreen: React.FC = () => {
 
   const handleSaveTaskTime = async () => {
     if (!scheduleDraft || scheduleBusy) return;
+    const startTrim = scheduleDraft.startTime.trim();
+    if (!isTimeOnly(startTrim)) {
+      setScheduleError('Format jam mulai harus HH:mm, misalnya 14:00.');
+      return;
+    }
     setScheduleBusy(true);
     setScheduleError('');
     try {
       const day = todayDate || formatLocalDate();
-      const startTrim = scheduleDraft.startTime.trim();
       const startMins = parseHHMMToMinutes(startTrim);
       const endMinsTotal = startMins + scheduleDraft.durationMinutes;
       const crossesMidnight = endMinsTotal >= 1440;
       const endDay = crossesMidnight ? shiftDate(day, 1) : day;
       const endTime = minutesToHHMM(endMinsTotal);
+      const startMs = Date.parse(localTimeToIso(day, startTrim));
+      const safeReminder =
+        Number.isFinite(startMs) && startMs - 10 * 60_000 > Date.now()
+          ? 10
+          : Number.isFinite(startMs) && startMs > Date.now()
+            ? 0
+            : null;
 
       await taskService.schedule(
         scheduleDraft.taskId,
@@ -245,7 +263,7 @@ export const TodayFocusScreen: React.FC = () => {
         startTrim,
         endDay,
         endTime,
-        10,
+        safeReminder,
         scheduleDraft.blockId
       );
       await Promise.all([refresh(), refreshAgenda ? refreshAgenda() : Promise.resolve()]);
@@ -277,7 +295,9 @@ export const TodayFocusScreen: React.FC = () => {
 
   const tz = getLocalZoneLabel();
   const now = new Date();
+  const nowMs = now.getTime();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const dayStartMs = todayDate ? localDayBounds(todayDate).start.getTime() : 0;
 
   // Gabungkan Agenda, Jadwal Rutin, dan Tugas Hari Ini menjadi satu Timeline terpadu
   type UnifiedTimelineEntry =
@@ -343,16 +363,20 @@ export const TodayFocusScreen: React.FC = () => {
       });
     } else {
       const start = formatDateToHHMM(ev.startTime);
-      const end = ev.endTime
-        ? formatDateToHHMM(ev.endTime)
-        : { label: '', minutes: start.minutes + 60 };
-      const effectiveEnd = end.minutes > start.minutes ? end.minutes : start.minutes + 60;
-      const isOngoing = !ev.isCompleted && nowMinutes >= start.minutes && nowMinutes < effectiveEnd;
+      const startMs = Date.parse(ev.startTime);
+      const endMs = ev.endTime ? Date.parse(ev.endTime) : startMs + 60 * 60_000;
+      const startedBeforeToday = Number.isFinite(startMs) && dayStartMs > 0 && startMs < dayStartMs;
+      const isOngoing =
+        !ev.isCompleted &&
+        Number.isFinite(startMs) &&
+        Number.isFinite(endMs) &&
+        nowMs >= startMs &&
+        nowMs < endMs;
       timelineEntries.push({
         kind: 'EVENT',
         key: `ev-${ev.id}`,
-        sortOrder: start.minutes,
-        timeLabel: tz ? `${start.label} ${tz}` : start.label,
+        sortOrder: startedBeforeToday ? 0 : start.minutes,
+        timeLabel: startedBeforeToday ? 'Lanjutan' : tz ? `${start.label} ${tz}` : start.label,
         title: ev.title,
         isOngoing,
         isCompleted: ev.isCompleted,
@@ -390,31 +414,38 @@ export const TodayFocusScreen: React.FC = () => {
   }
 
   focusItems.forEach((item, index) => {
-    if (!matchesFilter(item.isCompleted)) return;
-    const isActive = timer.activeTask?.id === item.taskId;
     const isCancelled = item.task.status === 'CANCELLED';
+    if (planFilter === 'OPEN' && (item.isCompleted || isCancelled)) return;
+    if (planFilter === 'DONE' && !item.isCompleted) return;
+    const isActive = timer.activeTask?.id === item.taskId;
     const block = taskBlockByTaskId.get(item.taskId);
 
     if (block) {
       const start = formatDateToHHMM(block.startTime);
-      const end = block.endTime
-        ? formatDateToHHMM(block.endTime)
-        : { label: '', minutes: start.minutes + (item.task.estimatedMinutes || 60) };
-      const effectiveEnd = end.minutes > start.minutes ? end.minutes : start.minutes + 60;
+      const startMs = Date.parse(block.startTime);
+      const endMs = block.endTime
+        ? Date.parse(block.endTime)
+        : startMs + (item.task.estimatedMinutes || 60) * 60_000;
+      const startedBeforeToday = Number.isFinite(startMs) && dayStartMs > 0 && startMs < dayStartMs;
+      const durationMins =
+        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+          ? Math.round((endMs - startMs) / 60_000)
+          : item.task.estimatedMinutes || 60;
       const isOngoing =
         !item.isCompleted &&
         !isCancelled &&
-        ((isActive && timer.isRunning) || (nowMinutes >= start.minutes && nowMinutes < effectiveEnd));
+        ((isActive && timer.isRunning) ||
+          (Number.isFinite(startMs) && Number.isFinite(endMs) && nowMs >= startMs && nowMs < endMs));
 
       timelineEntries.push({
         kind: 'TASK',
         key: `task-${item.id}`,
-        sortOrder: start.minutes,
-        timeLabel: tz ? `${start.label} ${tz}` : start.label,
+        sortOrder: startedBeforeToday ? 0 : start.minutes,
+        timeLabel: startedBeforeToday ? 'Lanjutan' : tz ? `${start.label} ${tz}` : start.label,
         hasScheduledTime: true,
         blockId: block.id,
         scheduledStart: start.label,
-        scheduledDuration: Math.max(15, effectiveEnd - start.minutes),
+        scheduledDuration: Math.max(15, durationMins),
         item,
         isOngoing,
         isCompleted: item.isCompleted,
@@ -448,7 +479,7 @@ export const TodayFocusScreen: React.FC = () => {
       style={styles.screenBg}
       floatingAction={
         <Pressable
-          onPress={() => router.push('/today/new')}
+          onPress={() => router.push({ pathname: '/tasks/new', params: { today: '1' } })}
           accessibilityRole="button"
           accessibilityLabel="Tambah Tugas Hari Ini"
           style={({ pressed }) => [styles.fabSquare, pressed && styles.keyPressed]}
@@ -462,6 +493,7 @@ export const TodayFocusScreen: React.FC = () => {
             visible={isAddModalVisible}
             availableTasks={availableTasks}
             currentCount={focusItems.length}
+            selectedTaskIds={focusItems.map((i) => i.taskId)}
             onClose={() => setIsAddModalVisible(false)}
             onAddQuickTask={addQuickTask}
             onSelectExistingTask={addTaskToToday}

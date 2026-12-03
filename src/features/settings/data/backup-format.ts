@@ -270,7 +270,14 @@ function parseMigrationArchive(input: Record<string, unknown>): BackupDocument {
     if (!record(table) || typeof table.name !== 'string' || tables.has(table.name) || !TABLE_SPECS.some(spec => spec.name === table.name) || !Array.isArray(table.rows) || table.rows.some(row => !record(row))) return invalid('tabel arsip pra-migrasi tidak sesuai.');
     tables.set(table.name, table.rows);
   }
-  if (Number(input.version) >= 1 && tables.size !== TABLE_SPECS.length && tables.size !== TABLE_SPECS.length - 5) return invalid('tabel arsip versi 1 tidak lengkap.');
+  if (
+    Number(input.version) >= 1 &&
+    tables.size !== TABLE_SPECS.length &&
+    tables.size !== TABLE_SPECS.length - 5 &&
+    !(Number(input.version) === 1 && tables.size === TABLE_SPECS.length - 7)
+  ) {
+    return invalid('tabel arsip versi 1 tidak lengkap.');
+  }
   const data = Object.fromEntries(TABLE_SPECS.map(spec => {
     const columns = Number(input.version) >= 1 ? spec.columns : spec.columns.filter(column => !(spec.key === 'stages' && ['targetId', 'projectId'].includes(column.key)) && !(spec.key === 'focusSessions' && column.key === 'taskTitle'));
     const defaults: Record<string, unknown> = { categoryId: null, stageId: null, name: null, estimatedHours: 1, sortOrder: 0 };

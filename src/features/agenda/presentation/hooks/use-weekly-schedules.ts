@@ -3,15 +3,17 @@ import { useFocusEffect } from 'expo-router';
 import { weeklyScheduleRepository } from '../../data/repositories/weekly-schedule.repository.impl';
 import { syncCalendarReminders, subscribeCalendarReminderStatus } from '../../data/services/calendar-reminder.service';
 import { AgendaNotificationService } from '../../data/services/agenda-notification.service';
-import type {
-  WeeklyScheduleEntity,
-  CreateWeeklyScheduleInput,
-  UpdateWeeklyScheduleInput,
+import {
+  getDayOfWeekFromDate,
+  type WeeklyScheduleEntity,
+  type CreateWeeklyScheduleInput,
+  type UpdateWeeklyScheduleInput,
 } from '../../domain/entities/weekly-schedule.entity';
+import { formatLocalDate } from '@/shared/utils/local-date';
 
 export function useWeeklySchedules() {
   const [schedules, setSchedules] = useState<WeeklyScheduleEntity[]>([]);
-  const [selectedDay, setSelectedDay] = useState<number>(1); // 1 = Senin
+  const [selectedDay, setSelectedDay] = useState<number>(() => getDayOfWeekFromDate(formatLocalDate()));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reminderWarning, setReminderWarning] = useState<string | null>(null);

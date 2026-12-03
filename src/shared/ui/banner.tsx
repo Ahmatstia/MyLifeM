@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Pressable, type ViewStyle, StyleSheet } from 'react-native';
 import { Info, AlertTriangle, AlertCircle, CheckCircle2 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { todayColors as c } from '@/theme/today';
 import { radius, space } from '@/theme/tokens';
 import { AppText } from './app-text';
 
@@ -22,35 +23,42 @@ export const Banner: React.FC<BannerProps> = ({
   onActionPress,
   style,
 }) => {
-  let backgroundColor: string = colors.primaryContainer;
-  let onContainerColor: string = colors.onPrimaryContainer;
+  let backgroundColor: string = c.sky;
+  let onContainerColor: string = c.skyInk;
+  let borderColor: string = 'rgba(61, 102, 130, 0.22)';
   let IconComponent = Info;
 
   switch (variant) {
     case 'info':
-      backgroundColor = colors.primaryContainer;
-      onContainerColor = colors.onPrimaryContainer;
+      backgroundColor = c.sky;
+      onContainerColor = c.skyInk;
+      borderColor = 'rgba(61, 102, 130, 0.22)';
       IconComponent = Info;
       break;
     case 'warning':
-      backgroundColor = colors.warningContainer;
-      onContainerColor = colors.onWarningContainer;
+      backgroundColor = c.goldSoft;
+      onContainerColor = c.goldInk;
+      borderColor = 'rgba(114, 82, 31, 0.22)';
       IconComponent = AlertTriangle;
       break;
     case 'error':
       backgroundColor = colors.errorContainer;
       onContainerColor = colors.onErrorContainer;
+      borderColor = 'rgba(134, 80, 46, 0.24)';
       IconComponent = AlertCircle;
       break;
     case 'success':
-      backgroundColor = colors.successContainer;
-      onContainerColor = colors.onSuccessContainer;
+      backgroundColor = c.mint;
+      onContainerColor = c.mintInk;
+      borderColor = 'rgba(44, 107, 79, 0.22)';
       IconComponent = CheckCircle2;
       break;
   }
 
   const containerStyle: ViewStyle = {
     backgroundColor,
+    borderWidth: 1,
+    borderColor,
     borderRadius: radius.lg,
     padding: space[4], // 16 dp
     flexDirection: 'row',

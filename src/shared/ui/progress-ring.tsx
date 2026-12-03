@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors } from '@/theme/colors';
+import { fontFamily } from '@/theme/tokens';
 import { AppText } from './app-text';
 
 export interface ProgressRingProps {
@@ -33,6 +34,8 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   const radiusPx = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radiusPx;
   const ratio = total > 0 ? Math.min(Math.max(value / total, 0), 1) : 0;
+  const percent = Math.round(ratio * 100);
+  const compact = size <= 60;
 
   const trackColor = tone === 'onHero' ? colors.primaryContainer : colors.surfaceContainerHighest;
   const fillColor = tone === 'onHero' ? colors.onPrimary : colors.primary;
@@ -41,7 +44,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   return (
     <View
       accessible
-      accessibilityLabel={`${value} dari ${total} ${label.toLowerCase()}`}
+      accessibilityLabel={`${value} dari ${total} ${label.toLowerCase()} (${percent}%)`}
       style={[{ width: size, height: size }, style]}
     >
       <Svg width={size} height={size} style={styles.svg}>
@@ -70,12 +73,26 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         />
       </Svg>
       <View style={styles.center} pointerEvents="none">
-        <AppText variant="titleMedium" color={textColor} tabularNums align="center">
-          {value} dari {total}
-        </AppText>
-        <AppText variant="labelSmall" color={textColor} align="center">
-          {label}
-        </AppText>
+        {compact ? (
+          <AppText
+            variant="labelSmall"
+            color={textColor}
+            tabularNums
+            align="center"
+            style={styles.compactText}
+          >
+            {percent}%
+          </AppText>
+        ) : (
+          <>
+            <AppText variant="titleMedium" color={textColor} tabularNums align="center">
+              {value} dari {total}
+            </AppText>
+            <AppText variant="labelSmall" color={textColor} align="center">
+              {label}
+            </AppText>
+          </>
+        )}
       </View>
     </View>
   );
@@ -89,5 +106,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  compactText: {
+    fontFamily: fontFamily.bold,
+    fontSize: 11,
+    lineHeight: 14,
   },
 });

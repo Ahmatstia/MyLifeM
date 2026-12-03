@@ -87,7 +87,7 @@ export function TaskListScreen() {
   const isActive = (t: UnifiedTask) => ['TODO', 'IN_PROGRESS'].includes(t.status);
   const isParked = (t: UnifiedTask) => ['SOMEDAY', 'WAITING'].includes(t.planningState);
   const isNotParked = (t: UnifiedTask) => !isParked(t);
-  const isScheduled = (t: UnifiedTask) => Boolean(t.dueDate || t.profile?.executionDate);
+  const isScheduled = (t: UnifiedTask) => Boolean(t.dueDate || t.profile?.executionDate || t.hasScheduledBlocks);
 
   const counts = {
     INBOX: items.filter((t) => isActive(t) && t.planningState === 'INBOX').length,
@@ -377,9 +377,9 @@ export function TaskListScreen() {
                   <SproutCheck
                     checked={done}
                     disabled={busy}
-                    accessibilityLabel={(done ? 'Buka kembali ' : 'Selesaikan ') + item.title}
+                    accessibilityLabel={(done || cancelled ? 'Buka kembali ' : 'Selesaikan ') + item.title}
                     onPress={() =>
-                      void act(() => taskService.setStatus(item.id, done ? 'TODO' : 'COMPLETED'))
+                      void act(() => taskService.setStatus(item.id, done || cancelled ? 'TODO' : 'COMPLETED'))
                     }
                     size={22}
                   />

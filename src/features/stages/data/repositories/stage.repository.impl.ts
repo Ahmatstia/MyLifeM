@@ -4,7 +4,7 @@ import { writeTaskStatus } from '@/shared/data/task-status';
 import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
 import { eq, and, asc, desc, inArray } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { stages, tasks } from '@/db/schema';
+import { stages, tasks, taskProfiles, agendaEvents } from '@/db/schema';
 import type { StageRepository } from '../../domain/repositories/stage.repository';
 import {
   type StageWithTasks,
@@ -41,9 +41,14 @@ export class StageRepositoryImpl implements StageRepository {
       for (const t of taskRows) {
         if (t.stageId && stageIds.includes(t.stageId)) {
           let normPriority: TaskPriority = 'MEDIUM';
-          if (t.priority === 'LOW' || t.priority === 'HIGH') {
+          if (t.priority === 'LOW' || t.priority === 'HIGH' || t.priority === 'URGENT') {
             normPriority = t.priority;
           }
+
+          const rawHours =
+            t.estimatedHours != null && Number.isFinite(Number(t.estimatedHours))
+              ? Number(t.estimatedHours)
+              : (t.estimatedMinutes ?? 0) / 60;
 
           allTasks.push({
             id: t.id,
@@ -51,7 +56,7 @@ export class StageRepositoryImpl implements StageRepository {
             name: t.name || t.title,
             description: t.description,
             priority: normPriority,
-            estimatedHours: t.estimatedHours ? Number(t.estimatedHours) : Math.max(1, Math.round((t.estimatedMinutes || 60) / 60)),
+            estimatedHours: Math.round(rawHours * 10) / 10,
             status: normalizeTaskStatus(t.status),
             orderIndex: t.sortOrder || 0,
             createdAt: t.createdAt,
@@ -182,14 +187,15 @@ export class StageRepositoryImpl implements StageRepository {
       const swapIndex = direction === 'UP' ? currentIndex - 1 : currentIndex + 1;
       if (swapIndex < 0 || swapIndex >= allInParent.length) return;
 
-      const other = allInParent[swapIndex];
-
-      // Swap sortOrders
-      const targetOrder = target.sortOrder;
-      const otherOrder = other.sortOrder;
-
-      tx.update(stages).set({ sortOrder: otherOrder }).where(eq(stages.id, target.id)).run();
-      tx.update(stages).set({ sortOrder: targetOrder }).where(eq(stages.id, other.id)).run();
+      // Normalisasi sortOrder secara sekuensial agar nilai duplikat tetap bisa ditukar.
+      const reordered = [...allInParent];
+      const [moved] = reordered.splice(currentIndex, 1);
+      reordered.splice(swapIndex, 0, moved);
+      reordered.forEach((item, index) => {
+        if (item.sortOrder !== index) {
+          tx.update(stages).set({ sortOrder: index }).where(eq(stages.id, item.id)).run();
+        }
+      });
     });
   }
 
@@ -219,21 +225,29 @@ export class StageRepositoryImpl implements StageRepository {
     const status: TaskStatus = input.status || 'TODO';
     const priority: TaskPriority = input.priority || 'MEDIUM';
 
-    await db.insert(tasks).values({
-      id,
-      stageId: input.stageId,
-      targetId: parentTargetId,
-      projectId: null,
-      title: cleanName,
-      name: cleanName,
-      description: input.description?.trim() || null,
-      priority,
-      ...taskStatusFields(status, now),
-      estimatedHours: hours,
-      estimatedMinutes: Math.round(hours * 60),
-      sortOrder: 0,
-      createdAt: now,
-      updatedAt: now,
+    db.transaction((tx) => {
+      tx.insert(tasks)
+        .values({
+          id,
+          stageId: input.stageId,
+          targetId: parentTargetId,
+          projectId: null,
+          title: cleanName,
+          name: cleanName,
+          description: input.description?.trim() || null,
+          priority,
+          ...taskStatusFields(status, now),
+          estimatedHours: hours,
+          estimatedMinutes: Math.round(hours * 60),
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      tx.insert(taskProfiles)
+        .values({ id, planningState: 'READY', estimateKnown: 1 })
+        .onConflictDoUpdate({ target: taskProfiles.id, set: { estimateKnown: 1 } })
+        .run();
     });
 
     return {
@@ -284,12 +298,24 @@ export class StageRepositoryImpl implements StageRepository {
 
     db.transaction(tx => {
       tx.update(tasks).set(updates).where(eq(tasks.id, id)).run();
+      if (updates.title) {
+        tx.update(agendaEvents).set({ title: updates.title, updatedAt: updates.updatedAt }).where(eq(agendaEvents.taskId, id)).run();
+      }
+      if (input.estimatedHours !== undefined) {
+        tx.insert(taskProfiles)
+          .values({ id, planningState: 'READY', estimateKnown: 1 })
+          .onConflictDoUpdate({ target: taskProfiles.id, set: { estimateKnown: 1 } })
+          .run();
+      }
       if (input.status !== undefined) writeTaskStatus(tx, id, input.status, updates.updatedAt);
     });
 
     const updated = await db.select().from(tasks).where(eq(tasks.id, id));
     const res = updated[0];
-
+    const resolvedHours =
+      res.estimatedHours != null && Number.isFinite(Number(res.estimatedHours))
+        ? Math.round(Number(res.estimatedHours) * 10) / 10
+        : Math.round(((res.estimatedMinutes ?? 0) / 60) * 10) / 10;
 
     return {
       id: res.id,
@@ -297,7 +323,7 @@ export class StageRepositoryImpl implements StageRepository {
       name: res.name || res.title,
       description: res.description,
       priority: (res.priority as TaskPriority) || 'MEDIUM',
-      estimatedHours: Number(res.estimatedHours || 1.0),
+      estimatedHours: resolvedHours,
       status: normalizeTaskStatus(res.status),
       orderIndex: res.sortOrder || 0,
       createdAt: res.createdAt,

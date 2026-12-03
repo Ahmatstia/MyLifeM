@@ -4,7 +4,6 @@ import {
   View,
   TextInput,
   Pressable,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
 import { colors } from '@/theme/colors';
@@ -172,11 +171,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
       title={initialData ? 'Ubah Jadwal Rutin' : 'Jadwal Rutin Baru'}
       subtitle="Jadwal kegiatan atau jam kerja yang berulang setiap minggu."
     >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
+      <View style={styles.scrollContent}>
         {errorMessage && (
           <View style={styles.errorBox}>
             <AppText variant="bodySmall" color="error">
@@ -428,7 +423,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
             style={styles.actionBtn}
           />
         </View>
-      </ScrollView>
+      </View>
     </AppBottomSheet>
   );
 };

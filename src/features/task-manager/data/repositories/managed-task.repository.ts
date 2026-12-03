@@ -83,6 +83,13 @@ export function clearSilencedOccurrence(taskId: string): void {
   silencedOccurrences.delete(taskId);
 }
 
+export function resetAlarmRuntimeState(): void {
+  silencedOccurrences.clear();
+  currentRingingTask = null;
+  currentAlarmIsTest = false;
+  notifyAlarmListeners();
+}
+
 function alarmOccurrenceKey(task: ManagedTaskEntity): string {
   return task.snoozedUntilIso ? 'snooze:' + task.snoozedUntilIso : task.executionDate + 'T' + task.executionTime;
 }
@@ -136,27 +143,45 @@ export class ManagedTaskRepository {
     });
   }
 
-  private mutateTasks(update: (current: ManagedTaskEntity[], tx: TaskConnection) => ManagedTaskEntity[]): ManagedTaskEntity[] {
-    return db.transaction(tx => {
-      const updated = update(this.readTasks(tx), tx);
-      this.writeTasks(tx, updated);
-      return updated;
-    });
-  }
-
-  private writeTasks(connection: TaskConnection, list: ManagedTaskEntity[]): void {
-    list.forEach(validateManagedTask);
-    const existingProfiles = new Map(connection.select().from(taskProfiles).all().map(p => [p.id, p]));
-    for (const item of list) {
-      const existing = existingProfiles.get(item.id);
-      const persistedDeadlineTime = item.hasDeadline === false ? null : (existing ? (existing.deadlineTime ?? item.deadlineTime) : item.deadlineTime);
-      const fields = { id:item.id, planningState: existing?.planningState ?? 'READY', estimateKnown: existing?.estimateKnown ?? 1, context:item.courseOrContext, categoryType:item.categoryType,
-        executionDate:item.executionDate, executionTime:item.executionTime, deadlineTime: persistedDeadlineTime, alertMode:item.alertMode,
-        alarmTrackId:item.alarmTrackId, alarmTrackName:item.alarmTrackName, alarmTrackUri:item.alarmTrackUri,
-        snoozeMinutes:item.snoozeMinutes, snoozedUntilIso:item.snoozedUntilIso,lastAlarmFiredKey:item.lastAlarmFiredKey };
-      connection.insert(taskProfiles).values(fields).onConflictDoUpdate({target:taskProfiles.id,set:fields}).run();
-      connection.delete(taskSteps).where(eq(taskSteps.taskId,item.id)).run();
-      item.subtasks.forEach((step,index)=>connection.insert(taskSteps).values({id:step.id,taskId:item.id,title:step.title,isCompleted:Number(step.isCompleted),sortOrder:index}).run());
+  private writeTaskItem(
+    connection: TaskConnection,
+    item: ManagedTaskEntity,
+    options: { syncSteps?: boolean } = {}
+  ): void {
+    validateManagedTask(item);
+    const existing = connection.select().from(taskProfiles).where(eq(taskProfiles.id, item.id)).get();
+    // Pertahankan deadline_time asli (termasuk null untuk tenggat tanggal-saja) saat memperbarui status alarm.
+    const persistedDeadlineTime = existing
+      ? existing.deadlineTime
+      : item.hasDeadline === false
+        ? null
+        : item.deadlineTime;
+    const fields = {
+      id: item.id,
+      planningState: existing?.planningState ?? 'READY',
+      estimateKnown: existing?.estimateKnown ?? 1,
+      context: item.courseOrContext,
+      categoryType: item.categoryType,
+      executionDate: item.executionDate,
+      executionTime: item.executionTime,
+      deadlineTime: persistedDeadlineTime,
+      alertMode: item.alertMode,
+      alarmTrackId: item.alarmTrackId,
+      alarmTrackName: item.alarmTrackName,
+      alarmTrackUri: item.alarmTrackUri,
+      snoozeMinutes: item.snoozeMinutes,
+      snoozedUntilIso: item.snoozedUntilIso,
+      lastAlarmFiredKey: item.lastAlarmFiredKey,
+    };
+    connection.insert(taskProfiles).values(fields).onConflictDoUpdate({ target: taskProfiles.id, set: fields }).run();
+    if (options.syncSteps) {
+      connection.delete(taskSteps).where(eq(taskSteps.taskId, item.id)).run();
+      item.subtasks.forEach((step, index) =>
+        connection
+          .insert(taskSteps)
+          .values({ id: step.id, taskId: item.id, title: step.title, isCompleted: Number(step.isCompleted), sortOrder: index })
+          .run()
+      );
     }
   }
 
@@ -169,7 +194,14 @@ export class ManagedTaskRepository {
   private reconcileAlarms(askPermission = false): Promise<void> {
     // Native work follows commit, in order, and always reads the latest committed tasks.
     this.alarmUpdates = this.alarmUpdates.then(async () => {
-      await TaskAlarmNotificationService.reconcileTaskAlarms(this.readAlarmTasks(), askPermission);
+      const alarmTasks = this.readAlarmTasks();
+      if (currentRingingTask && !currentAlarmIsTest) {
+        const activeRinging = alarmTasks.find((t) => t.id === currentRingingTask!.id);
+        if (!activeRinging || activeRinging.isCompleted || (activeRinging.alertMode !== 'ALARM' && activeRinging.alertMode !== 'BOTH')) {
+          clearRingingAlarm();
+        }
+      }
+      await TaskAlarmNotificationService.reconcileTaskAlarms(alarmTasks, askPermission);
     }).catch(error => {
       console.warn('[ManagedTaskRepository] Pengingat belum dapat diselaraskan:', error);
     });
@@ -193,37 +225,45 @@ export class ManagedTaskRepository {
     return this.readTasks(db).filter(task => !cancelled.has(task.id));
   }
 
-  private syncCoreTasks(tx: TaskConnection, all: ManagedTaskEntity[], completionId?: string): void {
+  private syncCoreTask(tx: TaskConnection, item: ManagedTaskEntity, isCompletionAction: boolean): void {
     const nowIso = new Date().toISOString();
-    for (const item of all) {
-      const prefix = item.courseOrContext ? '[' + item.courseOrContext + '] ' : '';
-      const formattedTitle = prefix + item.title;
-      const subtitle = 'Jadwal kerjakan: ' + item.executionDate + ' ' + item.executionTime
-        + ' · Deadline: ' + item.deadlineDate + ' ' + item.deadlineTime;
-      const existing = tx.select().from(tasks).where(eq(tasks.id, item.id)).get();
-      // Only an explicit completion action may replace an existing core status.
-      const status = !existing || item.id === completionId
-        ? item.isCompleted ? 'COMPLETED' : 'TODO'
-        : normalizeTaskStatus(existing.status);
-      const fields = {
-        title: formattedTitle,
-        name: formattedTitle,
-        description: item.notes || subtitle,
-        priority: item.priority,
-        estimatedMinutes: item.estimatedMinutes,
-        estimatedHours: Math.max(0.25, item.estimatedMinutes / 60),
-        dueDate: item.deadlineDate,
-        updatedAt: nowIso,
-      };
-      if (!existing) {
-        tx.insert(tasks).values({
-          ...fields, id: item.id, status, isCompleted: status === 'COMPLETED' ? 1 : 0,
-          completedAt: item.completedAt, actualMinutes: 0, sortOrder: 0, createdAt: item.createdAt,
-        }).run();
-      }
+    const prefix = item.courseOrContext ? '[' + item.courseOrContext + '] ' : '';
+    const formattedTitle = prefix + item.title;
+    const subtitle =
+      'Jadwal kerjakan: ' +
+      item.executionDate +
+      ' ' +
+      item.executionTime +
+      ' · Deadline: ' +
+      item.deadlineDate +
+      ' ' +
+      item.deadlineTime;
+    const existing = tx.select().from(tasks).where(eq(tasks.id, item.id)).get();
+    if (!existing) {
+      const status = item.isCompleted ? 'COMPLETED' : 'TODO';
+      tx.insert(tasks)
+        .values({
+          id: item.id,
+          title: formattedTitle,
+          name: formattedTitle,
+          description: item.notes || subtitle,
+          priority: item.priority,
+          estimatedMinutes: item.estimatedMinutes,
+          estimatedHours: Math.max(0.25, item.estimatedMinutes / 60),
+          dueDate: item.deadlineDate,
+          status,
+          isCompleted: status === 'COMPLETED' ? 1 : 0,
+          completedAt: item.completedAt,
+          actualMinutes: 0,
+          sortOrder: 0,
+          createdAt: item.createdAt,
+          updatedAt: nowIso,
+        })
+        .run();
       writeTaskStatus(tx, item.id, status, nowIso);
-
-
+    } else if (isCompletionAction) {
+      const status = item.isCompleted ? 'COMPLETED' : 'TODO';
+      writeTaskStatus(tx, item.id, status, nowIso);
     }
   }
 
@@ -271,10 +311,11 @@ export class ManagedTaskRepository {
     };
 
     validateManagedTask(newTask);
-    this.mutateTasks((current, tx) => {
-      const updated = [newTask, ...current];
-      this.syncCoreTasks(tx, updated);
-      return updated;
+    db.transaction((tx) => {
+      // Pastikan membaca state profil saat ini terlebih dulu agar kontrak kegagalan baca terjaga.
+      this.readTasks(tx);
+      this.syncCoreTask(tx, newTask, true);
+      this.writeTaskItem(tx, newTask, { syncSteps: true });
     });
     notifyDataListeners();
     await this.reconcileAlarms(true);
@@ -282,15 +323,40 @@ export class ManagedTaskRepository {
   }
 
   async toggleTaskCompletion(id: string): Promise<void> {
-    this.mutateTasks((current, tx) => {
-      if (!current.some(item => item.id === id)) throw new Error('Tugas tidak ditemukan.');
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === id);
+      if (!current) throw new Error('Tugas tidak ditemukan.');
       const nowIso = new Date().toISOString();
-      const updated = current.map(item => item.id === id ? {
-        ...item, isCompleted: !item.isCompleted, completedAt: item.isCompleted ? null : nowIso,
-        snoozedUntilIso: null, updatedAt: nowIso,
-      } : item);
-      this.syncCoreTasks(tx, updated, id);
-      return updated;
+      const updated: ManagedTaskEntity = {
+        ...current,
+        isCompleted: !current.isCompleted,
+        completedAt: current.isCompleted ? null : nowIso,
+        snoozedUntilIso: null,
+        updatedAt: nowIso,
+      };
+      this.syncCoreTask(tx, updated, true);
+      this.writeTaskItem(tx, updated);
+    });
+    if (currentRingingTask?.id === id) clearRingingAlarm();
+    notifyDataListeners();
+    await this.reconcileAlarms();
+  }
+
+  /** Idempoten: selalu menandai tugas selesai dari layar alarm, tidak pernah membuka kembali tugas yang sudah selesai. */
+  async completeTaskFromAlarm(id: string): Promise<void> {
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === id);
+      if (!current) throw new Error('Tugas tidak ditemukan.');
+      const nowIso = new Date().toISOString();
+      const updated: ManagedTaskEntity = {
+        ...current,
+        isCompleted: true,
+        completedAt: current.completedAt ?? nowIso,
+        snoozedUntilIso: null,
+        updatedAt: nowIso,
+      };
+      this.syncCoreTask(tx, updated, true);
+      this.writeTaskItem(tx, updated);
     });
     if (currentRingingTask?.id === id) clearRingingAlarm();
     notifyDataListeners();
@@ -298,20 +364,25 @@ export class ManagedTaskRepository {
   }
 
   async toggleSubtask(taskId: string, subtaskId: string): Promise<void> {
-    this.mutateTasks(current => current.map(item => item.id === taskId ? {
-      ...item,
-      subtasks: item.subtasks.map(subtask => subtask.id === subtaskId
-        ? { ...subtask, isCompleted: !subtask.isCompleted } : subtask),
-      updatedAt: new Date().toISOString(),
-    } : item));
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === taskId);
+      if (!current) return;
+      const updated: ManagedTaskEntity = {
+        ...current,
+        subtasks: current.subtasks.map((subtask) =>
+          subtask.id === subtaskId ? { ...subtask, isCompleted: !subtask.isCompleted } : subtask
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      this.writeTaskItem(tx, updated, { syncSteps: true });
+    });
     notifyDataListeners();
   }
 
   async deleteTask(id: string): Promise<void> {
-    this.mutateTasks((current, tx) => {
+    db.transaction((tx) => {
       tx.delete(tasks).where(eq(tasks.id, id)).run();
       removeOrphanQuickTaskDetails(tx);
-      return current.filter(item => item.id !== id);
     });
     if (currentRingingTask?.id === id) clearRingingAlarm();
     notifyDataListeners();
@@ -321,9 +392,15 @@ export class ManagedTaskRepository {
   async snoozeTaskAlarm(id: string, minutes = 5): Promise<void> {
     if (!Number.isSafeInteger(minutes) || minutes <= 0) throw new Error('Durasi tunda harus berupa menit positif.');
     const snoozedUntilIso = new Date(Date.now() + minutes * 60_000).toISOString();
-    this.mutateTasks(current => current.map(item => item.id === id ? {
-      ...item, snoozedUntilIso, updatedAt: new Date().toISOString(),
-    } : item));
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === id);
+      if (!current) return;
+      this.writeTaskItem(tx, {
+        ...current,
+        snoozedUntilIso,
+        updatedAt: new Date().toISOString(),
+      });
+    });
     clearRingingAlarm();
     notifyDataListeners();
     await this.reconcileAlarms();
@@ -332,11 +409,16 @@ export class ManagedTaskRepository {
   async dismissTaskAlarm(id: string): Promise<void> {
     const now = new Date();
     const todayKey = formatLocalDate(now) + '-' + now.getHours() + ':' + now.getMinutes();
-    this.mutateTasks(current => current.map(item => item.id === id ? {
-      ...item, snoozedUntilIso: null,
-      lastAlarmFiredKey: item.executionDate + 'T' + item.executionTime + '|dismissed|' + todayKey,
-      updatedAt: now.toISOString(),
-    } : item));
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === id);
+      if (!current) return;
+      this.writeTaskItem(tx, {
+        ...current,
+        snoozedUntilIso: null,
+        lastAlarmFiredKey: current.executionDate + 'T' + current.executionTime + '|dismissed|' + todayKey,
+        updatedAt: now.toISOString(),
+      });
+    });
     clearRingingAlarm();
     notifyDataListeners();
     await this.reconcileAlarms();
@@ -349,11 +431,16 @@ export class ManagedTaskRepository {
   async expireTaskAlarm(id: string): Promise<void> {
     const now = new Date();
     const todayKey = formatLocalDate(now) + '-' + now.getHours() + ':' + now.getMinutes();
-    this.mutateTasks(current => current.map(item => item.id === id ? {
-      ...item, snoozedUntilIso: null,
-      lastAlarmFiredKey: item.executionDate + 'T' + item.executionTime + '|expired|' + todayKey,
-      updatedAt: now.toISOString(),
-    } : item));
+    db.transaction((tx) => {
+      const current = this.readTasks(tx).find((item) => item.id === id);
+      if (!current) return;
+      this.writeTaskItem(tx, {
+        ...current,
+        snoozedUntilIso: null,
+        lastAlarmFiredKey: current.executionDate + 'T' + current.executionTime + '|expired|' + todayKey,
+        updatedAt: now.toISOString(),
+      });
+    });
     clearRingingAlarm();
     notifyDataListeners();
     await this.reconcileAlarms();

@@ -1,7 +1,7 @@
 import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { summarizeTasks } from '@/shared/domain/task-status';
 import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, inArray, or } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { categories, lifePillars, targets, stages, tasks, type LifePillar } from '@/db/schema';
 import {
@@ -119,8 +119,48 @@ export class TargetRepositoryImpl implements TargetRepository {
   }
 
   async getTargetById(id: string): Promise<TargetEntity | null> {
-    const list = await this.getTargets();
-    return list.find((t) => t.id === id) || null;
+    const row = await db.select().from(targets).where(eq(targets.id, id)).get();
+    if (!row) return null;
+
+    const category = row.categoryId
+      ? await db.select().from(categories).where(eq(categories.id, row.categoryId)).get()
+      : null;
+
+    const targetStages = await db
+      .select({ id: stages.id })
+      .from(stages)
+      .where(and(eq(stages.parentType, 'TARGET'), eq(stages.parentId, id)));
+    const stageIds = targetStages.map((s) => s.id);
+
+    const targetTasks =
+      stageIds.length > 0
+        ? await db
+            .select()
+            .from(tasks)
+            .where(or(eq(tasks.targetId, id), inArray(tasks.stageId, stageIds)))
+        : await db.select().from(tasks).where(eq(tasks.targetId, id));
+
+    const { totalTasks, completedTasks, progressPercent, totalEstimatedHours } = summarizeTasks(targetTasks);
+
+    return {
+      id: row.id,
+      categoryId: row.categoryId,
+      categoryName: category?.name ?? 'Umum',
+      pillarId: row.pillarId,
+      title: row.title,
+      description: row.description,
+      status: (row.status as TargetEntity['status']) || 'ACTIVE',
+      priority: (row.priority as TargetEntity['priority']) || 'MEDIUM',
+      totalTasks,
+      completedTasks,
+      progressPercent,
+      totalEstimatedHours,
+      startDate: row.startDate,
+      targetDate: row.targetDate,
+      completedAt: row.completedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
   }
 
   async createTarget(input: CreateTargetInput): Promise<TargetEntity> {
@@ -148,6 +188,7 @@ export class TargetRepositoryImpl implements TargetRepository {
       status: 'ACTIVE',
       priority: input.priority || 'MEDIUM',
       startDate: now,
+      targetDate: input.targetDate ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -173,6 +214,9 @@ export class TargetRepositoryImpl implements TargetRepository {
     }
     if (updates.priority !== undefined) {
       patch.priority = updates.priority;
+    }
+    if (updates.targetDate !== undefined) {
+      patch.targetDate = updates.targetDate || null;
     }
 
     await db.update(targets).set(patch).where(eq(targets.id, id));

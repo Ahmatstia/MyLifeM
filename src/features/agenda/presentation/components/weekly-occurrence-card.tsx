@@ -46,6 +46,7 @@ export const WeeklyOccurrenceCard: React.FC<WeeklyOccurrenceCardProps> = ({
       <View style={styles.mainRow}>
         <SproutCheck
           checked={isCompleted}
+          disabled={isCancelled}
           onPress={onToggleComplete}
           accessibilityLabel={`Tandai ${schedule.title} ${isCompleted ? 'belum selesai' : 'selesai'}`}
           size={28}

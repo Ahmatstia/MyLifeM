@@ -93,12 +93,6 @@ export const SettingsScreen: React.FC = () => {
   const [customLng, setCustomLng] = useState('');
   const [customLocError, setCustomLocError] = useState<string | null>(null);
 
-  const [durationPicker, setDurationPicker] = useState<
-    'POMODORO' | 'DEEP_FLOW' | null
-  >(null);
-  const durationOptions =
-    durationPicker === 'POMODORO' ? POMODORO_OPTIONS : DEEP_FLOW_OPTIONS;
-
   const activePrayerCity = settings.prayerCity || 'Jakarta (WIB)';
   const activePrayerLat = settings.prayerLatitude ?? -6.2088;
   const activePrayerLng = settings.prayerLongitude ?? 106.8456;
@@ -178,7 +172,7 @@ export const SettingsScreen: React.FC = () => {
         >
           Lokasi dan jadwal azan
         </AppText>
-        <Moon size={15} color={s.forest} strokeWidth={2.3} />
+        <Moon size={15} color={c.mintInk} strokeWidth={2.3} />
       </View>
 
       <View style={styles.cardGroup}>
@@ -192,7 +186,7 @@ export const SettingsScreen: React.FC = () => {
           ]}
         >
           <View style={styles.iconLeaf}>
-            <MapPin size={20} color={s.forest} strokeWidth={2.3} />
+            <MapPin size={20} color={c.mintInk} strokeWidth={2.3} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -232,7 +226,7 @@ export const SettingsScreen: React.FC = () => {
           ]}
         >
           <View style={styles.iconLavender}>
-            <Palette size={20} color={s.forest} />
+            <Palette size={20} color={c.lilacInk} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -255,7 +249,7 @@ export const SettingsScreen: React.FC = () => {
         >
           Alarm tugas
         </AppText>
-        <BellRing size={15} color={s.forest} />
+        <BellRing size={15} color={c.peachInk} />
       </View>
 
       <View style={styles.cardGroup}>
@@ -270,7 +264,7 @@ export const SettingsScreen: React.FC = () => {
           ]}
         >
           <View style={styles.iconWarmPeach}>
-            <BellRing size={20} color={s.sunDeep} />
+            <BellRing size={20} color={c.peachInk} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -297,14 +291,14 @@ export const SettingsScreen: React.FC = () => {
         >
           Preferensi fokus
         </AppText>
-        <Coffee size={15} color={s.forest} />
+        <Coffee size={15} color={c.goldInk} />
       </View>
 
       <View style={styles.cardGroup}>
         {/* Toggle 1: Layar tetap terjaga */}
         <View style={styles.settingItemRow}>
           <View style={styles.iconWarmPeach}>
-            <Sun size={20} color={s.sunDeep} />
+            <Sun size={20} color={c.peachInk} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -331,7 +325,7 @@ export const SettingsScreen: React.FC = () => {
         <View style={styles.chipSettingBlock}>
           <View style={styles.chipSettingHeader}>
             <View style={styles.iconPeach}>
-              <Coffee size={18} color={s.forest} />
+              <Coffee size={18} color={c.goldInk} />
             </View>
             <View style={styles.chipSettingText}>
               <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -377,7 +371,7 @@ export const SettingsScreen: React.FC = () => {
         <View style={styles.chipSettingBlock}>
           <View style={styles.chipSettingHeader}>
             <View style={styles.iconTertiary}>
-              <Flame size={18} color={s.forest} />
+              <Flame size={18} color={c.skyInk} />
             </View>
             <View style={styles.chipSettingText}>
               <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -455,12 +449,12 @@ export const SettingsScreen: React.FC = () => {
         >
           Data dan privasi
         </AppText>
-        <Lock size={15} color={s.forest} />
+        <Lock size={15} color={c.mintInk} />
       </View>
 
       {/* 100% On-Device Banner */}
       <View style={styles.onDeviceBanner}>
-        <ShieldCheck size={22} color={s.forest} />
+        <ShieldCheck size={22} color={c.mintInk} />
         <View style={styles.onDeviceBannerContent}>
           <AppText variant="labelMedium" style={styles.onDeviceBannerTitle}>
             100% On-Device Storage
@@ -519,7 +513,7 @@ export const SettingsScreen: React.FC = () => {
           ]}
         >
           <View style={styles.iconLavender}>
-            <Download size={20} color={s.forest} />
+            <Download size={20} color={c.lilacInk} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -555,7 +549,7 @@ export const SettingsScreen: React.FC = () => {
           ]}
         >
           <View style={styles.iconPeach}>
-            <RefreshCw size={20} color={s.sunDeep} />
+            <RefreshCw size={20} color={c.goldInk} />
           </View>
           <View style={styles.settingItemContent}>
             <AppText variant="titleSmall" style={styles.settingItemTitle}>
@@ -608,11 +602,11 @@ export const SettingsScreen: React.FC = () => {
       {/* 6. Footer Philosophy Card */}
       <View style={styles.footerPhilosophyCard}>
         <View style={styles.footerIconCircle}>
-          <Heart size={20} color={s.forest} />
+          <Heart size={20} color={c.mintInk} />
         </View>
         <View style={styles.footerBadge}>
           <AppText variant="labelSmall" style={styles.footerBadgeText}>
-            MyLife App v1.0.0 • Sprout Storybook Edition
+            MyLife App v1.0.0 • Edisi Kertas Hangat
           </AppText>
         </View>
         <View style={styles.quoteBox}>
@@ -799,55 +793,6 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </AppBottomSheet>
 
-      {/* Duration Picker Bottom Sheet */}
-      <AppBottomSheet
-        visible={durationPicker !== null}
-        onClose={() => { if (!isSavingSettings) setDurationPicker(null); }}
-        title={
-          durationPicker === 'POMODORO'
-            ? 'Durasi Pomodoro'
-            : 'Durasi Deep Flow'
-        }
-        subtitle="Pilih durasi yang sesuai dengan ritmemu."
-      >
-        <View style={styles.durationOptions}>
-          {durationOptions.map((minutes) => {
-            const selected =
-              minutes ===
-              (durationPicker === 'POMODORO'
-                ? settings.pomodoroMinutes
-                : settings.deepFlowMinutes);
-            return (
-              <Pressable
-                key={minutes}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                disabled={isLoading || isSavingSettings}
-                onPress={async () => {
-                  const saved = await updateSetting(
-                    durationPicker === 'POMODORO'
-                      ? { pomodoroMinutes: minutes }
-                      : { deepFlowMinutes: minutes }
-                  );
-                  if (saved) setDurationPicker(null);
-                }}
-                style={[
-                  styles.durationSheetRow,
-                  selected && styles.selectedDurationSheetRow,
-                ]}
-              >
-                <AppText
-                  variant="titleMedium"
-                  color={selected ? 'onPrimary' : 'onSurface'}
-                >
-                  {minutes} menit
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </AppBottomSheet>
-
       {/* Restore Confirmation Sheet */}
       <AppBottomSheet
         visible={!!pendingBackup}
@@ -998,7 +943,6 @@ const styles = StyleSheet.create({
   chipSettingBlock: {
     padding: space[2],
     borderTopWidth: 1,
-    borderBottomWidth: 1,
     borderColor: c.line,
   },
   chipSettingHeader: {
@@ -1010,7 +954,7 @@ const styles = StyleSheet.create({
   chipSettingText: { flex: 1 },
   chipsRow: { flexDirection: 'row', gap: space[2], marginTop: space[1] },
   durationChip: {
-    minHeight: 40,
+    minHeight: touchTarget.min,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1183,7 +1127,7 @@ const styles = StyleSheet.create({
   },
   regionPill: {
     flex: 1,
-    minHeight: 38,
+    minHeight: touchTarget.min,
     borderRadius: radius.pill,
     backgroundColor: c.paper,
     borderWidth: 1,

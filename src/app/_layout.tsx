@@ -117,6 +117,8 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="focus" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
+        <Stack.Screen name="tasks/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+        <Stack.Screen name="tasks/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
         <Stack.Screen name="targets/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         <Stack.Screen name="targets/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
         <Stack.Screen name="projects/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
@@ -125,6 +127,9 @@ export default function RootLayout() {
         <Stack.Screen name="today/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
         <Stack.Screen name="task-manager" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         <Stack.Screen name="task-manager/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
+        <Stack.Screen name="review" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+        <Stack.Screen name="notifications" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+        <Stack.Screen name="reminders" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         <Stack.Screen name="settings" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         <Stack.Screen
           name="quick-add"
