@@ -99,22 +99,51 @@ export function TaskEditorScreen() {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
   const isTodayMode = today === '1' && !id;
+  const [initialEditItem] = useState(() => (id ? taskService.getSnapshotSync?.(id)?.task ?? null : null));
   const saving = useRef(false);
-  const alarmCustomized = useRef(false);
-  const loadedIdRef = useRef<string | null>(null);
+  const alarmCustomized = useRef(
+    Boolean(
+      initialEditItem?.profile?.executionDate &&
+        initialEditItem?.profile?.executionTime &&
+        (initialEditItem?.profile?.alertMode === 'ALARM' || initialEditItem?.profile?.alertMode === 'BOTH')
+    )
+  );
+  const loadedIdRef = useRef<string | null>(initialEditItem ? id ?? null : null);
   const createdTaskIdRef = useRef<string | null>(null);
 
-  const [draft, setDraft] = useState<TaskDraft>({
-    title: '',
-    targetId: target ?? null,
-    priority: 'MEDIUM',
-    estimatedMinutes: isTodayMode ? 25 : null,
-    alarmEnabled: false,
-    alarmDate: null,
-    alarmTime: null,
-    alarmTrackId: FOLLOW_DEFAULT_ALARM_TRACK_ID,
-    alarmTrackName: FOLLOW_DEFAULT_ALARM_TRACK_NAME,
-    alarmTrackUri: null,
+  const [draft, setDraft] = useState<TaskDraft>(() => {
+    if (initialEditItem) {
+      const hasActiveAlarm =
+        Boolean(initialEditItem.profile?.executionDate && initialEditItem.profile?.executionTime) &&
+        (initialEditItem.profile?.alertMode === 'ALARM' || initialEditItem.profile?.alertMode === 'BOTH');
+      return {
+        title: initialEditItem.title,
+        description: initialEditItem.description ?? '',
+        targetId: initialEditItem.owner,
+        estimatedMinutes: initialEditItem.estimate,
+        dueDate: initialEditItem.dueDate,
+        deadlineTime: initialEditItem.profile?.deadlineTime,
+        priority: (initialEditItem.priority as TaskDraft['priority']) ?? 'MEDIUM',
+        alarmEnabled: hasActiveAlarm,
+        alarmDate: hasActiveAlarm ? (initialEditItem.profile?.executionDate ?? null) : null,
+        alarmTime: hasActiveAlarm ? (initialEditItem.profile?.executionTime ?? null) : null,
+        alarmTrackId: initialEditItem.profile?.alarmTrackId ?? FOLLOW_DEFAULT_ALARM_TRACK_ID,
+        alarmTrackName: initialEditItem.profile?.alarmTrackName ?? FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+        alarmTrackUri: initialEditItem.profile?.alarmTrackUri ?? null,
+      };
+    }
+    return {
+      title: '',
+      targetId: target ?? null,
+      priority: 'MEDIUM',
+      estimatedMinutes: isTodayMode ? 25 : null,
+      alarmEnabled: false,
+      alarmDate: null,
+      alarmTime: null,
+      alarmTrackId: FOLLOW_DEFAULT_ALARM_TRACK_ID,
+      alarmTrackName: FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+      alarmTrackUri: null,
+    };
   });
   const [workStartTime, setWorkStartTime] = useState<string | null>(null);
   const [owners, setOwners] = useState<{ id: string; title: string }[]>([]);

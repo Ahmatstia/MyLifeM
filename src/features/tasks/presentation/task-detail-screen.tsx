@@ -73,9 +73,10 @@ export function TaskDetailScreen() {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
 
-  const [task, setTask] = useState<UnifiedTask>();
-  const [steps, setSteps] = useState<Awaited<ReturnType<typeof taskService.steps>>>([]);
-  const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof taskService.blocks>>>([]);
+  const [initialSnapshot] = useState(() => (id ? taskService.getSnapshotSync?.(id) ?? null : null));
+  const [task, setTask] = useState<UnifiedTask | undefined>(() => initialSnapshot?.task);
+  const [steps, setSteps] = useState<Awaited<ReturnType<typeof taskService.steps>>>(() => initialSnapshot?.steps ?? []);
+  const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof taskService.blocks>>>(() => initialSnapshot?.blocks ?? []);
   const [defaultAlarmName, setDefaultAlarmName] = useState(DEFAULT_SETTINGS.defaultAlarmTrackName);
   const [alarmWarning, setAlarmWarning] = useState<string | null>(null);
   const [step, setStep] = useState('');

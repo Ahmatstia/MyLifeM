@@ -112,28 +112,33 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: reducedMotion ? 'none' : 'fade',
+          animation: reducedMotion ? 'none' : 'slide_from_right',
+          gestureEnabled: true,
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="focus" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="tasks/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="tasks/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="targets/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="targets/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="projects/[id]" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="projects/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="agenda/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="today/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="task-manager" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="task-manager/new" options={{ animation: reducedMotion ? 'none' : 'fade' }} />
-        <Stack.Screen name="review" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="notifications" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="reminders" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <Stack.Screen name="settings" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+        <Stack.Screen name="focus" />
+        <Stack.Screen name="tasks/[id]" />
+        <Stack.Screen name="tasks/new" />
+        <Stack.Screen name="targets/[id]" />
+        <Stack.Screen name="targets/new" />
+        <Stack.Screen name="projects/[id]" />
+        <Stack.Screen name="projects/new" />
+        <Stack.Screen name="agenda/new" />
+        <Stack.Screen name="today/new" />
+        <Stack.Screen name="task-manager" />
+        <Stack.Screen name="task-manager/new" />
+        <Stack.Screen name="review" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="reminders" />
+        <Stack.Screen name="settings" />
         <Stack.Screen
           name="quick-add"
-          options={{ presentation: 'transparentModal', animation: reducedMotion ? 'none' : 'fade' }}
+          options={{
+            presentation: 'transparentModal',
+            animation: reducedMotion ? 'none' : 'fade',
+            animationDuration: 200,
+          }}
         />
       </Stack>
       <AlarmRingingModal key={'alarm-' + dataRevision} />

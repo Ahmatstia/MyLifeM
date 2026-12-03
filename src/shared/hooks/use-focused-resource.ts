@@ -28,9 +28,9 @@ export function useFocusedResource<T>(key: string, read: () => Promise<T>, error
   useFocusEffect(useCallback(() => {
     const view = current.current;
     view.key = key; view.active = true;
-    void refresh();
+    void refreshInBackground();
     return () => { view.active = false; view.request++; };
-  }, [key, refresh]));
+  }, [key, refreshInBackground]));
   return { data: state.key === key ? state.data : undefined, isLoading: state.key !== key || state.isLoading,
     error: state.key === key ? state.error : null, refresh, refreshInBackground, setError };
 }

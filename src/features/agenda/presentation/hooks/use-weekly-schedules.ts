@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { weeklyScheduleRepository } from '../../data/repositories/weekly-schedule.repository.impl';
 import { syncCalendarReminders, subscribeCalendarReminderStatus } from '../../data/services/calendar-reminder.service';
@@ -17,13 +17,17 @@ export function useWeeklySchedules() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reminderWarning, setReminderWarning] = useState<string | null>(null);
+  const hasLoaded = useRef(false);
   useEffect(() => subscribeCalendarReminderStatus(setReminderWarning), []);
 
   const fetchSchedules = useCallback(async () => {
-    setIsLoading(true);
+    if (!hasLoaded.current) {
+      setIsLoading(true);
+    }
     setError(null);
     try {
       const data = await weeklyScheduleRepository.getAllWeeklySchedules();
+      hasLoaded.current = true;
       setSchedules(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat jadwal mingguan.');

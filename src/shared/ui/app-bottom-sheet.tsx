@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   View,
   Pressable,
@@ -35,8 +37,8 @@ export interface AppBottomSheetProps {
 }
 
 /**
- * Bottom sheet Editorial Bento dengan scrim hangat, sudut atas melengkung,
- * handle tarik halus, konten scrollable yang rapi, dan footer aksi lengket di bawah.
+ * Bottom sheet Editorial Bento dengan transisi buka/tutup halus berbasis native-driver:
+ * scrim hangat memudar lembut dan kartu muncul/menghilang dengan kurva kubik tanpa jatuh kaku.
  */
 export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   visible,
@@ -57,29 +59,110 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   const gutter = screenGutter(width - insets.left - insets.right);
   const reducedMotion = useReducedMotion();
 
+  const [mounted, setMounted] = useState(visible);
+  const startHiddenOnNative = Platform.OS !== 'web';
+  const [progress] = useState(() => new Animated.Value(visible && !startHiddenOnNative ? 1 : 0));
+  const wasVisibleRef = useRef(visible && !startHiddenOnNative);
+
+  useEffect(() => {
+    if (visible) {
+      const alreadyOpen = wasVisibleRef.current;
+      wasVisibleRef.current = true;
+      setMounted(true);
+      if (reducedMotion) {
+        progress.setValue(1);
+        return;
+      }
+      if (!alreadyOpen) {
+        progress.stopAnimation();
+        progress.setValue(0);
+        const openAnim = Animated.timing(progress, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        });
+        openAnim.start();
+        return () => openAnim.stop();
+      }
+      return;
+    }
+
+    if (!wasVisibleRef.current) return;
+    wasVisibleRef.current = false;
+    if (reducedMotion) {
+      progress.setValue(0);
+      setMounted(false);
+      return;
+    }
+
+    progress.stopAnimation();
+    const closeAnim = Animated.timing(progress, {
+      toValue: 0,
+      duration: 185,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    });
+    closeAnim.start(({ finished }) => {
+      if (finished && !wasVisibleRef.current) setMounted(false);
+    });
+    return () => closeAnim.stop();
+  }, [visible, reducedMotion, progress]);
+
+  const shouldRender = visible || mounted;
+  if (!shouldRender) return null;
+
+  const backdropStyle = {
+    opacity: progress,
+  };
+
+  const sheetAnimatedStyle = {
+    opacity: progress.interpolate({
+      inputRange: [0, 0.35, 1],
+      outputRange: [0, 0.92, 1],
+    }),
+    transform: [
+      {
+        translateY: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [22, 0],
+        }),
+      },
+      {
+        scale: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.97, 1],
+        }),
+      },
+    ],
+  };
+
   return (
     <Modal
-      visible={visible}
+      visible={shouldRender}
       transparent
-      animationType={reducedMotion ? 'none' : 'slide'}
+      animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <Pressable
-          accessible={false}
-          onPress={onClose}
-          style={StyleSheet.absoluteFill}
-        />
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable
+            accessible={false}
+            onPress={onClose}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardAvoid}
           pointerEvents="box-none"
         >
-          <View
+          <Animated.View
             style={[
               styles.sheetContainer,
+              sheetAnimatedStyle,
               {
                 maxHeight,
                 paddingLeft: insets.left,
@@ -166,7 +249,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
                 {footer}
               </View>
             )}
-          </View>
+          </Animated.View>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -177,6 +260,9 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(38, 32, 24, 0.42)',
   },
   keyboardAvoid: {

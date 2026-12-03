@@ -26,6 +26,7 @@ export function useAgenda() {
   const [reminderWarning, setReminderWarning] = useState<string | null>(null);
   useEffect(() => subscribeCalendarReminderStatus(setReminderWarning), []);
   const request = useRef(0);
+  const loadedView = useRef<string | null>(null);
   const viewKey = selectedDate + '|' + calendar.key;
   const currentView = useRef(viewKey);
   useEffect(() => { currentView.current = viewKey; request.current++; }, [viewKey]);
@@ -39,6 +40,7 @@ export function useAgenda() {
         weeklyScheduleRepository.getProjectedSchedulesForDate(selectedDate),
       ]);
       if (version !== request.current || currentView.current !== viewKey) return;
+      loadedView.current = viewKey;
       setEvents(items);
       setWeeklyOccurrences(projected);
       setError(null);
@@ -52,9 +54,12 @@ export function useAgenda() {
   const syncReminders = useCallback((askPermission = false) => syncCalendarReminders(askPermission), []);
   const refresh = useCallback(async () => { setIsLoading(true); await loadEvents(); }, [loadEvents]);
   useFocusEffect(useCallback(() => {
-    setIsLoading(true); void loadEvents();
+    if (loadedView.current !== viewKey) {
+      setIsLoading(true);
+    }
+    void loadEvents();
     return () => { request.current++; };
-  }, [loadEvents]));
+  }, [loadEvents, viewKey]));
 
   const addEvent = async (input: CreateAgendaInput): Promise<boolean> => {
     let created: AgendaEventEntity;

@@ -43,7 +43,7 @@ export function TaskListScreen() {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
 
-  const [items, setItems] = useState<UnifiedTask[]>([]);
+  const [items, setItems] = useState<UnifiedTask[]>(() => taskService.listSync?.() ?? []);
   const [filter, setFilter] = useState<TaskFilterKey>('ALL');
   const [title, setTitle] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);

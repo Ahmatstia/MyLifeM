@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
+  Platform,
   View,
   Pressable,
   ScrollView,
   StyleSheet,
   Animated,
+  Easing,
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -51,24 +53,63 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(308, Math.round(width * 0.82));
   const reducedMotion = useReducedMotion();
-  const [slideAnim] = useState(() => new Animated.Value(0));
+  const [mounted, setMounted] = useState(visible);
+  const startHiddenOnNative = Platform.OS !== 'web';
+  const [progress] = useState(() => new Animated.Value(visible && !startHiddenOnNative ? 1 : 0));
+  const wasVisibleRef = useRef(visible && !startHiddenOnNative);
 
   useEffect(() => {
-    if (!visible || reducedMotion) {
-      slideAnim.setValue(0);
+    if (visible) {
+      const alreadyOpen = wasVisibleRef.current;
+      wasVisibleRef.current = true;
+      setMounted(true);
+      if (reducedMotion) {
+        progress.setValue(1);
+        return;
+      }
+      if (!alreadyOpen) {
+        progress.stopAnimation();
+        progress.setValue(0);
+        const open = Animated.timing(progress, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        });
+        open.start();
+        return () => open.stop();
+      }
       return;
     }
-    slideAnim.setValue(-drawerWidth);
-    const slide = Animated.timing(slideAnim, {
+
+    if (!wasVisibleRef.current) return;
+    wasVisibleRef.current = false;
+    if (reducedMotion) {
+      progress.setValue(0);
+      setMounted(false);
+      return;
+    }
+
+    progress.stopAnimation();
+    const close = Animated.timing(progress, {
       toValue: 0,
-      duration: 180,
+      duration: 190,
+      easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     });
-    slide.start();
-    return () => slide.stop();
-  }, [visible, reducedMotion, drawerWidth, slideAnim]);
+    close.start(({ finished }) => {
+      if (finished && !wasVisibleRef.current) setMounted(false);
+    });
+    return () => close.stop();
+  }, [visible, reducedMotion, progress]);
 
-  if (!visible) return null;
+  const shouldRender = visible || mounted;
+  if (!shouldRender) return null;
+
+  const slideX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-drawerWidth, 0],
+  });
 
   const navigateTo = (href: string) => {
     onClose();
@@ -79,14 +120,14 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
 
   return (
     <Modal
-      visible={visible}
+      visible={shouldRender}
       transparent
       animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.root}>
-        <View style={styles.backdrop}>
+        <Animated.View style={[styles.backdrop, { opacity: progress }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             accessible={false}
@@ -94,7 +135,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
             tabIndex={-1}
             onPress={onClose}
           />
-        </View>
+        </Animated.View>
 
         <Animated.View
           style={[
@@ -104,7 +145,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
               paddingTop: insets.top + layout.screenTop,
               paddingLeft: layout.phoneGutter + insets.left,
               paddingBottom: insets.bottom + space[4],
-              transform: [{ translateX: slideAnim }],
+              transform: [{ translateX: slideX }],
             },
           ]}
         >

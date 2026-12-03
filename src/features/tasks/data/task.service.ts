@@ -128,6 +128,81 @@ async function sync(askAlarmPermission = false) {
 }
 
 export const taskService = {
+  getSnapshotSync(id: string) {
+    try {
+      const task = db.select().from(tasks).where(eq(tasks.id, id)).get();
+      if (!task) return null;
+      const profile = db.select().from(taskProfiles).where(eq(taskProfiles.id, id)).get();
+      const stage = task.stageId ? db.select().from(stages).where(eq(stages.id, task.stageId)).get() : null;
+      const owner = task.targetId ?? stage?.targetId ?? null;
+      const targetRow = owner ? db.select({ title: targets.title }).from(targets).where(eq(targets.id, owner)).get() : null;
+      const selectedDates = db
+        .select({ date: dailyFocusItems.date })
+        .from(dailyFocusItems)
+        .where(eq(dailyFocusItems.taskId, id))
+        .all()
+        .map((p) => p.date);
+      const blocks = db.select().from(agendaEvents).where(eq(agendaEvents.taskId, id)).orderBy(agendaEvents.startTime).all();
+      const steps = db.select().from(taskSteps).where(eq(taskSteps.taskId, id)).orderBy(taskSteps.sortOrder).all();
+      return {
+        task: {
+          ...task,
+          status: normalizeTaskStatus(task.status),
+          profile,
+          planningState: (profile?.planningState ?? 'READY') as PlanningState,
+          estimate: profile ? (profile.estimateKnown ? task.estimatedMinutes : null) : task.estimatedMinutes,
+          targetName: targetRow?.title ?? null,
+          owner,
+          selectedDates,
+          hasScheduledBlocks: blocks.some((b) => !b.isCompleted),
+        },
+        steps,
+        blocks,
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  listSync() {
+    try {
+      const profiles = new Map(db.select().from(taskProfiles).all().map((p) => [p.id, p]));
+      const targetMap = new Map(db.select().from(targets).all().map((t) => [t.id, t.title]));
+      const stageMap = new Map(db.select().from(stages).all().map((t) => [t.id, t.targetId]));
+      const selected = db.select().from(dailyFocusItems).all();
+      const blockTaskIds = new Set(
+        db
+          .select({ taskId: agendaEvents.taskId, isCompleted: agendaEvents.isCompleted })
+          .from(agendaEvents)
+          .all()
+          .filter((b) => b.taskId && !b.isCompleted)
+          .map((b) => b.taskId as string)
+      );
+      return db
+        .select()
+        .from(tasks)
+        .orderBy(desc(tasks.updatedAt))
+        .all()
+        .map((task) => {
+          const profile = profiles.get(task.id);
+          const owner = task.targetId ?? (task.stageId ? stageMap.get(task.stageId) : null);
+          return {
+            ...task,
+            status: normalizeTaskStatus(task.status),
+            profile,
+            planningState: (profile?.planningState ?? 'READY') as PlanningState,
+            estimate: profile ? (profile.estimateKnown ? task.estimatedMinutes : null) : task.estimatedMinutes,
+            targetName: owner ? (targetMap.get(owner) ?? null) : null,
+            owner: owner ?? null,
+            selectedDates: selected.filter((p) => p.taskId === task.id).map((p) => p.date),
+            hasScheduledBlocks: blockTaskIds.has(task.id),
+          };
+        });
+    } catch {
+      return null;
+    }
+  },
+
   async list() {
     const profiles = new Map(db.select().from(taskProfiles).all().map((p) => [p.id, p]));
     const targetMap = new Map(db.select().from(targets).all().map((t) => [t.id, t.title]));

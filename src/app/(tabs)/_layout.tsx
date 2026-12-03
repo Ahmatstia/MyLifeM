@@ -34,6 +34,8 @@ export default function TabLayout() {
         safeAreaInsets={{ bottom: 0 }}
         screenOptions={{
           headerShown: false,
+          sceneStyle: { backgroundColor: c.paper },
+          animation: 'none',
           tabBarHideOnKeyboard: true,
           tabBarButton: (props) => <BottomNavButton {...props} />,
           tabBarStyle: {
