@@ -125,10 +125,11 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     focusTimerRepository.dismiss(current.current.id, reflection); accept(null); setSelectedTask(null);
   };
   const elapsed = state ? elapsedAt(state, now) : 0;
-  const secondsLeft = Math.max(0, mode === 'STOPWATCH' ? Math.floor(elapsed / 1000) : Math.ceil((selectedMinutes * 60_000 - elapsed) / 1000));
+  const elapsedSeconds = Math.max(0, Math.floor(elapsed / 1000));
+  const secondsLeft = Math.max(0, mode === 'STOPWATCH' ? elapsedSeconds : Math.ceil((selectedMinutes * 60_000 - elapsed) / 1000));
   const minutes = Math.floor(secondsLeft / 60), seconds = secondsLeft % 60;
   const activeTask = state ? state.taskTitle ? { id: state.taskId ?? state.id, title: state.taskTitle } : null : selectedTask;
-  return { mode, selectedMinutes, secondsLeft, formattedTime: `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
+  return { mode, selectedMinutes, secondsLeft, elapsedSeconds, formattedTime: `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
     isRunning: state?.status === 'RUNNING', hasSession: state !== null, activeTask,
     progressRatio: selectedMinutes ? Math.min(1, elapsed / (selectedMinutes * 60_000)) : 0,
     preferences, ready: state !== null ? ready : ready && settingsReady, error, retry: () => { reload(); void settingsRepository.getSettings().then(value => { setPreferences(value); setSettingsReady(true); }).catch(() => setError('Pengaturan timer belum dapat dimuat. Coba lagi.')); }, reflection: state?.status === 'COMPLETED' ? state : null,

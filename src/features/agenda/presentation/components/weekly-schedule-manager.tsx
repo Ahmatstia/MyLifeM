@@ -1,18 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
-  ScrollView,
   Pressable,
   StyleSheet,
   Alert,
+  Text,
 } from 'react-native';
-import { Clock, MapPin, FileText, Plus, Edit2, Trash2, Calendar, BookOpen, Briefcase, Sparkles, GraduationCap, Heart } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
-import { radius, space, fontFamily } from '@/theme/tokens';
-import { AppText } from '@/shared/ui/app-text';
-import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react-native';
+import { radius, space } from '@/theme/tokens';
+import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import type {
   WeeklyScheduleEntity,
   WeeklyScheduleType,
@@ -25,44 +22,39 @@ export interface WeeklyScheduleManagerProps {
   onSelectDay: (day: number) => void;
   onAddSchedule: (day: number) => void;
   onEditSchedule: (schedule: WeeklyScheduleEntity) => void;
+  onToggleActive?: (schedule: WeeklyScheduleEntity) => void | Promise<unknown>;
   onDeleteSchedule: (id: string, title: string) => void;
 }
 
-const TYPE_CONFIG: Record<
-  WeeklyScheduleType,
-  { label: string; color: string; bg: string; icon: React.ReactNode }
-> = {
-  COLLEGE: {
-    label: 'Kuliah / Kelas',
-    color: colors.primary,
-    bg: colors.primaryContainer,
-    icon: <GraduationCap size={13} color={colors.primary} strokeWidth={2.4} />,
-  },
-  WORK: {
-    label: 'Kerja',
-    color: colors.secondary,
-    bg: colors.secondaryContainer,
-    icon: <Briefcase size={13} color={colors.secondary} strokeWidth={2.4} />,
-  },
-  STUDY: {
-    label: 'Belajar',
-    color: colors.tertiary,
-    bg: colors.tertiaryContainer,
-    icon: <BookOpen size={13} color={colors.tertiary} strokeWidth={2.4} />,
-  },
-  PERSONAL: {
-    label: 'Pribadi',
-    color: colors.onSurfaceVariant,
-    bg: colors.surfaceContainerHighest,
-    icon: <Heart size={13} color={colors.onSurfaceVariant} strokeWidth={2.4} />,
-  },
-  ROUTINE: {
-    label: 'Rutinitas',
-    color: colors.primary,
-    bg: colors.primaryContainer,
-    icon: <Sparkles size={13} color={colors.primary} strokeWidth={2.4} />,
-  },
+const TYPE_PILL: Record<WeeklyScheduleType, { label: string; bg: string; text: string }> = {
+  COLLEGE: { label: 'Kuliah / Kelas', bg: botanical.tealSoft, text: botanical.tealInk },
+  WORK: { label: 'Kerja', bg: botanical.tealSoft, text: botanical.tealInk },
+  STUDY: { label: 'Belajar', bg: '#EFF2B6', text: botanical.ink },
+  PERSONAL: { label: 'Pribadi', bg: botanical.peachSoft, text: botanical.peachInk },
+  ROUTINE: { label: 'Rutinitas', bg: botanical.tealSoft, text: botanical.tealInk },
 };
+
+function parseMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
+
+function formatTotalHours(schedules: WeeklyScheduleEntity[]): string {
+  const totalMin = schedules.reduce((sum, item) => {
+    const start = parseMinutes(item.startTime);
+    const end = parseMinutes(item.endTime);
+    return sum + Math.max(0, end - start);
+  }, 0);
+  if (totalMin <= 0) return '0 jam';
+  if (totalMin < 60) return `${totalMin} menit`;
+  const hours = totalMin / 60;
+  const rounded = Math.round(hours * 10) / 10;
+  const formatted = Number.isInteger(rounded)
+    ? String(rounded)
+    : String(rounded).replace('.', ',');
+  return `${formatted} jam`;
+}
 
 export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
   schedulesByDay,
@@ -70,14 +62,17 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
   onSelectDay,
   onAddSchedule,
   onEditSchedule,
+  onToggleActive,
   onDeleteSchedule,
 }) => {
+  const [menuItem, setMenuItem] = useState<WeeklyScheduleEntity | null>(null);
   const currentDaySchedules = schedulesByDay[selectedDay] || [];
   const currentDayName = DAY_NAMES[selectedDay] || 'Hari';
+  const totalDurationLabel = formatTotalHours(currentDaySchedules);
 
   const confirmDelete = (item: WeeklyScheduleEntity) => {
     Alert.alert(
-      'Hapus Jadwal Tetap?',
+      'Hapus Jadwal Rutin?',
       `Hapus "${item.title}" dari jadwal rutin setiap hari ${DAY_NAMES[item.dayOfWeek]}?`,
       [
         { text: 'Batal', style: 'cancel' },
@@ -92,12 +87,8 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* 1. Day Selector Tabs (Senin - Minggu) */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.dayTabsContainer}
-      >
+      {/* 1. 7-Day Full Row Capsule Strip (Sen – Min) */}
+      <View style={styles.dayTabsRow}>
         {[1, 2, 3, 4, 5, 6, 7].map((day) => {
           const selected = day === selectedDay;
           const count = schedulesByDay[day]?.length || 0;
@@ -108,255 +99,488 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               accessibilityLabel={`${DAY_NAMES[day]} (${count} agenda)`}
-              style={[styles.dayTab, selected && styles.dayTabSelected]}
+              style={({ pressed }) => [
+                styles.dayPill,
+                selected && styles.dayPillSelected,
+                pressed && styles.pressed,
+              ]}
             >
-              <AppText
-                variant="titleSmall"
-                color={selected ? 'onPrimary' : 'onSurface'}
-                style={selected ? styles.dayTextBold : undefined}
+              <Text
+                style={[styles.dayShortText, selected && styles.dayShortTextSelected]}
+                numberOfLines={1}
               >
                 {DAY_SHORT_NAMES[day]}
-              </AppText>
-              {count > 0 && (
-                <View style={[styles.badge, selected && styles.badgeSelected]}>
-                  <AppText
-                    variant="labelSmall"
-                    color={selected ? 'primary' : 'onSurfaceVariant'}
-                    style={styles.badgeText}
-                  >
-                    {count}
-                  </AppText>
+              </Text>
+
+              {selected ? (
+                <View style={styles.selectedCountCircle}>
+                  <Text style={styles.selectedCountText}>{count}</Text>
                 </View>
-              )}
+              ) : count > 0 ? (
+                <Text style={styles.inactiveCountText}>{count}</Text>
+              ) : null}
             </Pressable>
           );
         })}
-      </ScrollView>
-
-      {/* 2. Header Hari & Action Add */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerInfo}>
-          <AppText variant="headlineSmall">
-            Hari {currentDayName}
-          </AppText>
-          <AppText variant="bodySmall" color="onSurfaceVariant">
-            {currentDaySchedules.length} jadwal rutin setiap hari {currentDayName}
-          </AppText>
-        </View>
-        <Button
-          title="+ Tambah"
-          variant="filled"
-          size="compact"
-          leftIcon={<Plus size={16} color={colors.onPrimary} />}
-          onPress={() => onAddSchedule(selectedDay)}
-        />
       </View>
 
-      {/* 3. Schedules List */}
-      {currentDaySchedules.length === 0 ? (
-        <EmptyState
-          title={`Belum ada jadwal di hari ${currentDayName}`}
-          description={`Tambahkan jadwal kerja, belajar, atau rutinitas harianmu setiap hari ${currentDayName} agar otomatis muncul di agenda harian.`}
-          customIcon={<Calendar size={32} color={colors.primary} />}
-          actionTitle={`+ Tambah Jadwal ${currentDayName}`}
-          onActionPress={() => onAddSchedule(selectedDay)}
-        />
-      ) : (
+      {/* 2. Header "Setiap Selasa" + Citron "+ Tambah" Pill */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerInfo}>
+          <Text style={styles.dayTitle}>{`Setiap ${currentDayName}`}</Text>
+          <Text style={styles.daySubtitle}>
+            {currentDaySchedules.length === 0
+              ? `Belum ada jadwal rutin hari ${currentDayName}`
+              : `${currentDaySchedules.length} jadwal rutin, ${totalDurationLabel}`}
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={() => onAddSchedule(selectedDay)}
+          accessibilityRole="button"
+          accessibilityLabel={`Tambah jadwal rutin hari ${currentDayName}`}
+          style={({ pressed }) => [styles.addCitronBtn, pressed && styles.dockPressed]}
+        >
+          <Plus size={16} color={botanical.ink} strokeWidth={2.6} />
+          <Text style={styles.addCitronText}>Tambah</Text>
+        </Pressable>
+      </View>
+
+      {/* 3. Kartu Jadwal Rutin */}
+      {currentDaySchedules.length > 0 ? (
         <View style={styles.list}>
           {currentDaySchedules.map((item) => {
-            const typeInfo = TYPE_CONFIG[item.scheduleType] || TYPE_CONFIG.COLLEGE;
+            const typeInfo = TYPE_PILL[item.scheduleType] || TYPE_PILL.COLLEGE;
             return (
-              <Card key={item.id} variant="elevated" padding={space[4]} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.timeTag}>
-                    <Clock size={14} color={colors.primary} />
-                    <AppText variant="titleSmall" color="primary" tabularNums>
-                      {item.startTime} – {item.endTime}
-                    </AppText>
-                  </View>
+              <View key={item.id} style={styles.routineCard}>
+                {/* Blok Jam Petrol Vertikal di Kiri */}
+                <View style={[styles.timeBlock, !item.isActive && styles.timeBlockInactive]}>
+                  <Text
+                    style={[styles.timeStart, !item.isActive && styles.timeTextInactive]}
+                    numberOfLines={1}
+                  >
+                    {item.startTime}
+                  </Text>
+                  <View
+                    style={[
+                      styles.timeDash,
+                      !item.isActive && styles.timeDashInactive,
+                    ]}
+                  />
+                  <Text
+                    style={[styles.timeEnd, !item.isActive && styles.timeTextInactive]}
+                    numberOfLines={1}
+                  >
+                    {item.endTime}
+                  </Text>
+                </View>
+
+                {/* Konten Tengah: Judul, Pill Kategori, Toggle Aktif */}
+                <View style={styles.cardBody}>
+                  <Text
+                    style={[styles.cardTitle, !item.isActive && styles.cardTitleInactive]}
+                    numberOfLines={2}
+                  >
+                    {item.title}
+                  </Text>
 
                   <View style={[styles.typeBadge, { backgroundColor: typeInfo.bg }]}>
-                    {typeInfo.icon}
-                    <AppText variant="labelSmall" color={typeInfo.color} style={styles.typeLabel}>
+                    <Text style={[styles.typeLabel, { color: typeInfo.text }]}>
                       {typeInfo.label}
-                    </AppText>
+                    </Text>
                   </View>
+
+                  <Pressable
+                    onPress={() => {
+                      if (onToggleActive) {
+                        void onToggleActive(item);
+                      } else {
+                        onEditSchedule(item);
+                      }
+                    }}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: item.isActive }}
+                    accessibilityLabel={`${item.title}, ${item.isActive ? 'Aktif' : 'Nonaktif'}`}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.toggleRow, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.switchTrack, item.isActive && styles.switchTrackOn]}>
+                      <View style={[styles.switchThumb, item.isActive && styles.switchThumbOn]} />
+                    </View>
+                    <Text style={[styles.toggleLabel, !item.isActive && styles.toggleLabelOff]}>
+                      {item.isActive ? 'Aktif' : 'Nonaktif'}
+                    </Text>
+                  </Pressable>
                 </View>
 
-                <AppText variant="titleMedium" style={styles.title}>
-                  {item.title}
-                </AppText>
-
-                {(item.location || item.notes) && (
-                  <View style={styles.metaRow}>
-                    {item.location && (
-                      <View style={styles.metaItem}>
-                        <MapPin size={14} color={colors.onSurfaceVariant} />
-                        <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
-                          {item.location}
-                        </AppText>
-                      </View>
-                    )}
-                    {item.notes && (
-                      <View style={styles.metaItem}>
-                        <FileText size={14} color={colors.onSurfaceVariant} />
-                        <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
-                          {item.notes}
-                        </AppText>
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                <View style={styles.cardFooter}>
-                  <AppText variant="labelSmall" color={item.isActive ? 'primary' : 'onSurfaceVariant'}>
-                    {item.isActive ? '● Berjalan aktif' : '○ Diliburkan'}
-                  </AppText>
-
-                  <View style={styles.actionButtons}>
-                    <Pressable
-                      onPress={() => onEditSchedule(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Ubah jadwal"
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={styles.iconButton}
-                    >
-                      <Edit2 size={16} color={colors.primary} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => confirmDelete(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Hapus jadwal"
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={styles.iconButton}
-                    >
-                      <Trash2 size={16} color={colors.error} />
-                    </Pressable>
-                  </View>
-                </View>
-              </Card>
+                {/* Tombol Menu Titik Tiga */}
+                <Pressable
+                  onPress={() => setMenuItem(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Menu aksi ${item.title}`}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.menuBtn, pressed && styles.pressed]}
+                >
+                  <MoreHorizontal size={17} color={botanical.ink} />
+                </Pressable>
+              </View>
             );
           })}
         </View>
-      )}
+      ) : null}
+
+      {/* 4. Tombol Garis Putus-putus "+ Tambah rutin [Hari]" */}
+      <Pressable
+        onPress={() => onAddSchedule(selectedDay)}
+        accessibilityRole="button"
+        accessibilityLabel={`Tambah rutin ${currentDayName}`}
+        style={({ pressed }) => [styles.dashedAddBtn, pressed && styles.pressed]}
+      >
+        <Plus size={17} color={botanical.tealInk} strokeWidth={2.5} />
+        <Text style={styles.dashedAddText}>{`Tambah rutin ${currentDayName}`}</Text>
+      </Pressable>
+
+      {/* Sheet Menu Aksi Jadwal Rutin */}
+      <AppBottomSheet
+        visible={menuItem !== null}
+        onClose={() => setMenuItem(null)}
+        title="Aksi jadwal rutin"
+        subtitle={
+          menuItem
+            ? `${menuItem.title} · ${menuItem.startTime}–${menuItem.endTime}`
+            : undefined
+        }
+      >
+        {menuItem ? (
+          <View style={styles.menuCard}>
+            <Pressable
+              onPress={() => {
+                const target = menuItem;
+                setMenuItem(null);
+                onEditSchedule(target);
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+            >
+              <View style={styles.menuCopy}>
+                <Text style={styles.menuTitle}>Ubah jadwal rutin</Text>
+                <Text style={styles.menuSub}>Edit judul, jam, kategori, atau lokasi</Text>
+              </View>
+              <ChevronRight size={16} color={botanical.muted} />
+            </Pressable>
+
+            <View style={styles.menuDivider} />
+            <Pressable
+              onPress={() => {
+                const target = menuItem;
+                setMenuItem(null);
+                confirmDelete(target);
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+            >
+              <View style={styles.menuCopy}>
+                <Text style={[styles.menuTitle, { color: botanical.coral }]}>Hapus jadwal</Text>
+                <Text style={styles.menuSub}>
+                  {`Hapus dari jadwal setiap hari ${DAY_NAMES[menuItem.dayOfWeek]}`}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+        ) : null}
+      </AppBottomSheet>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    gap: space[4],
+    gap: 16,
   },
-  dayTabsContainer: {
+  dayTabsRow: {
     flexDirection: 'row',
-    gap: space[2],
-    paddingVertical: space[2],
+    gap: 5,
   },
-  dayTab: {
-    minWidth: 54,
-    height: 52,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerLow,
+  dayPill: {
+    flex: 1,
+    minHeight: 72,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: space[2],
+    paddingVertical: 10,
+    gap: 5,
   },
-  dayTabSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  dayPillSelected: {
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 10,
   },
-  dayTextBold: {
-    fontFamily: fontFamily.bold,
+  dayShortText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 16,
+    color: botanical.ink,
   },
-  badge: {
-    backgroundColor: colors.surfaceContainerHighest,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: radius.full,
+  dayShortTextSelected: {
+    color: botanical.ivory,
+    fontSize: 12,
   },
-  badgeSelected: {
-    backgroundColor: colors.surfaceContainerLowest,
+  selectedCountCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: botanical.citron,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  badgeText: {
-    fontSize: 10,
-    fontFamily: fontFamily.bold,
+  selectedCountText: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 13,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  inactiveCountText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 11,
+    color: botanical.muted,
+    fontVariant: ['tabular-nums'],
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: space[2],
+    gap: 12,
   },
   headerInfo: {
     flex: 1,
     gap: 2,
   },
+  dayTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 22,
+    lineHeight: 27,
+    color: botanical.ink,
+    letterSpacing: -0.3,
+  },
+  daySubtitle: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.muted,
+  },
+  addCitronBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: botanical.citron,
+    borderBottomWidth: 3,
+    borderBottomColor: botanical.citronEdge,
+    borderRadius: radius.pill,
+    paddingHorizontal: 18,
+    minHeight: 44,
+  },
+  addCitronText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 14,
+    color: botanical.ink,
+  },
   list: {
-    gap: space[3],
+    gap: 12,
   },
-  card: {
-    gap: space[2],
-  },
-  cardHeader: {
+  routineCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 14,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 26,
+    padding: 14,
   },
-  timeTag: {
-    flexDirection: 'row',
+  timeBlock: {
+    width: 72,
+    minHeight: 88,
+    backgroundColor: botanical.petrol,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+    borderBottomLeftRadius: 10,
     alignItems: 'center',
-    gap: space[1],
-    backgroundColor: colors.primaryContainer,
-    paddingHorizontal: space[2],
-    paddingVertical: 4,
-    borderRadius: radius.md,
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+  },
+  timeBlockInactive: {
+    backgroundColor: botanical.ivorySand,
+  },
+  timeStart: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 17,
+    lineHeight: 20,
+    color: botanical.ivory,
+    fontVariant: ['tabular-nums'],
+  },
+  timeDash: {
+    width: 2,
+    height: 10,
+    borderRadius: 1,
+    backgroundColor: botanical.citron,
+    marginVertical: 4,
+  },
+  timeDashInactive: {
+    backgroundColor: botanical.muted,
+    opacity: 0.45,
+  },
+  timeEnd: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 16,
+    color: 'rgba(246, 239, 223, 0.86)',
+    fontVariant: ['tabular-nums'],
+  },
+  timeTextInactive: {
+    color: botanical.muted,
+  },
+  cardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 7,
+  },
+  cardTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 17,
+    lineHeight: 21,
+    color: botanical.ink,
+  },
+  cardTitleInactive: {
+    color: botanical.muted,
   },
   typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space[2],
-    paddingVertical: 3,
-    borderRadius: radius.full,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
   typeLabel: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 15,
   },
-  title: {
-    fontFamily: fontFamily.bold,
-    fontSize: 16,
-    color: colors.onSurface,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[3],
-    paddingTop: space[1],
-  },
-  metaItem: {
+  toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[1],
-    maxWidth: '85%',
+    gap: 9,
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
   },
-  cardFooter: {
+  switchTrack: {
+    width: 48,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.8,
+    borderColor: botanical.petrol,
+    backgroundColor: botanical.ivorySand,
+    padding: 2,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  switchTrackOn: {
+    backgroundColor: botanical.citron,
+    alignItems: 'flex-end',
+  },
+  switchThumb: {
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: botanical.muted,
+  },
+  switchThumbOn: {
+    backgroundColor: botanical.petrol,
+  },
+  toggleLabel: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    color: botanical.ink,
+  },
+  toggleLabelOff: {
+    fontFamily: botanicalFont.semibold,
+    color: botanical.muted,
+  },
+  menuBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: botanical.ivorySand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  dashedAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 54,
+    borderRadius: radius.pill,
+    borderWidth: 1.6,
+    borderStyle: 'dashed',
+    borderColor: botanical.teal,
+    backgroundColor: 'transparent',
+    paddingHorizontal: space[4],
+  },
+  dashedAddText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 15,
+    color: botanical.tealInk,
+  },
+  menuCard: {
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
-    paddingTop: space[2],
-    marginTop: space[1],
+    gap: 12,
+    paddingVertical: 13,
+    minHeight: 54,
   },
-  actionButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
+  menuCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  iconButton: {
-    padding: space[1],
+  menuTitle: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 15,
+    color: botanical.ink,
+  },
+  menuSub: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    color: botanical.muted,
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: botanical.ivoryLine,
+    opacity: 0.9,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+  dockPressed: {
+    opacity: 0.85,
+    transform: [{ translateY: 1 }],
   },
 });

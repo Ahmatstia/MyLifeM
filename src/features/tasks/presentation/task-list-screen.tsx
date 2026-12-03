@@ -1,43 +1,69 @@
-import { AppText, Banner, Screen, SproutCheck } from '@/shared/ui';
-import { formatIndonesianDateShort } from '@/shared/ui/date-time-picker-sheet';
-import { formatLocalDate } from '@/shared/utils/local-date';
-import { todayColors as c } from '@/theme/today';
-import { fontFamily, radius, space } from '@/theme/tokens';
-import { router, useFocusEffect } from 'expo-router';
-import {
-  ArrowUp,
-  BellRing,
-  CalendarClock,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Inbox,
-  Layers,
-  Plus,
-  Search,
-  Sparkles,
-  Sun,
-  X,
-} from 'lucide-react-native';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
+  Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { router, useFocusEffect } from 'expo-router';
+import {
+  ArrowUp,
+  Bell,
+  CalendarClock,
+  Check,
+  Layers,
+  Search,
+  X,
+} from 'lucide-react-native';
+import { Banner, Screen } from '@/shared/ui';
+import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
+import { radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { isTaskOverdue } from '../domain/deadline';
+import {
+  botanical,
+  botanicalFont,
+  formatRelativeDateTime,
+} from './components/botanical-tokens';
 
 type TaskFilterKey = 'INBOX' | 'SCHEDULED' | 'ALL' | 'DONE' | 'SOMEDAY' | 'CANCELLED';
 
+const MINT_SOFT = '#CEE6E4';
+const DOT_BOTANICAL_GREEN = '#2E7D5B';
+const STAR_GOLD = '#C98A1C';
+
 const PRIORITY_DOT: Record<string, string> = {
-  LOW: c.mintInk,
-  MEDIUM: c.skyInk,
-  HIGH: c.goldInk,
-  URGENT: '#C25B3B',
+  LOW: DOT_BOTANICAL_GREEN,
+  MEDIUM: DOT_BOTANICAL_GREEN,
+  HIGH: STAR_GOLD,
+  URGENT: botanical.coral,
 };
+
+const FILTER_LABELS: Record<TaskFilterKey, string> = {
+  ALL: 'Semua aktif',
+  SCHEDULED: 'Terjadwal',
+  DONE: 'Selesai',
+  INBOX: 'Kotak masuk',
+  SOMEDAY: 'Nanti',
+  CANCELLED: 'Dibatalkan',
+};
+
+function FourPointStar({ size = 20, color = STAR_GOLD }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 2.5 L14.4 9.6 L21.5 12 L14.4 14.4 L12 21.5 L9.6 14.4 L2.5 12 L9.6 9.6 Z"
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 export function TaskListScreen() {
   const { fontScale } = useWindowDimensions();
@@ -83,11 +109,13 @@ export function TaskListScreen() {
   };
 
   const today = formatLocalDate();
+  const tomorrow = shiftDate(today, 1);
 
   const isActive = (t: UnifiedTask) => ['TODO', 'IN_PROGRESS'].includes(t.status);
   const isParked = (t: UnifiedTask) => ['SOMEDAY', 'WAITING'].includes(t.planningState);
   const isNotParked = (t: UnifiedTask) => !isParked(t);
-  const isScheduled = (t: UnifiedTask) => Boolean(t.dueDate || t.profile?.executionDate || t.hasScheduledBlocks);
+  const isScheduled = (t: UnifiedTask) =>
+    Boolean(t.dueDate || t.profile?.executionDate || t.hasScheduledBlocks);
 
   const counts = {
     INBOX: items.filter((t) => isActive(t) && t.planningState === 'INBOX').length,
@@ -116,7 +144,11 @@ export function TaskListScreen() {
   });
 
   const handleQuickCapture = () => {
-    if (!title.trim() || busy) return;
+    if (busy) return;
+    if (!title.trim()) {
+      router.push('/tasks/new');
+      return;
+    }
     void act(async () => {
       await taskService.create({ title });
       setTitle('');
@@ -124,56 +156,81 @@ export function TaskListScreen() {
     });
   };
 
-  const primaryTiles: {
+  const secondaryBuckets: {
     key: TaskFilterKey;
     label: string;
     count: number;
-    icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-    badgeBg: string;
-    badgeInk: string;
+    alwaysShowCount?: boolean;
   }[] = [
-    { key: 'ALL', label: 'Semua aktif', count: counts.ALL, icon: Layers, badgeBg: c.sky, badgeInk: c.skyInk },
-    { key: 'SCHEDULED', label: 'Terjadwal', count: counts.SCHEDULED, icon: CalendarClock, badgeBg: c.goldSoft, badgeInk: c.goldInk },
-    { key: 'INBOX', label: 'Kotak masuk', count: counts.INBOX, icon: Inbox, badgeBg: c.lilac, badgeInk: c.lilacInk },
-    { key: 'DONE', label: 'Selesai', count: counts.DONE, icon: CheckCircle2, badgeBg: c.mint, badgeInk: c.mintInk },
-  ];
-
-  const secondaryBuckets: { key: TaskFilterKey; label: string; count: number }[] = [
+    { key: 'INBOX', label: 'Kotak masuk', count: counts.INBOX, alwaysShowCount: true },
     { key: 'SOMEDAY', label: 'Nanti', count: counts.SOMEDAY },
     { key: 'CANCELLED', label: 'Dibatalkan', count: counts.CANCELLED },
   ];
 
-  const activeFilterLabel =
-    primaryTiles.find((t) => t.key === filter)?.label ??
-    secondaryBuckets.find((b) => b.key === filter)?.label ??
-    'Daftar tugas';
+  const activeFilterLabel = FILTER_LABELS[filter] ?? 'Daftar tugas';
+
+  const getRightBadge = (item: UnifiedTask, active: boolean, inToday: boolean, overdue: boolean) => {
+    if (!active) return null;
+    const hasAlarm =
+      (item.profile?.alertMode === 'ALARM' || item.profile?.alertMode === 'BOTH') &&
+      Boolean(item.profile?.executionTime);
+
+    if (hasAlarm && item.profile?.executionTime) {
+      const execDate = item.profile.executionDate;
+      const isTodayAlarm = execDate ? execDate <= today : inToday;
+      const dayLabel = execDate
+        ? execDate === today
+          ? 'Hari ini'
+          : execDate === tomorrow
+            ? 'Besok'
+            : formatRelativeDateTime(execDate, null, today)
+        : inToday
+          ? 'Hari ini'
+          : 'Alarm';
+      return {
+        kind: 'ALARM' as const,
+        primary: item.profile.executionTime,
+        secondary: dayLabel,
+        tone: isTodayAlarm ? ('peach' as const) : ('mint' as const),
+      };
+    }
+
+    if (item.dueDate) {
+      const isTodayDue = item.dueDate === today;
+      const dayLabel =
+        item.dueDate === today
+          ? 'Hari ini'
+          : item.dueDate === tomorrow
+            ? 'Besok'
+            : formatRelativeDateTime(item.dueDate, null, today);
+      return {
+        kind: 'DUE' as const,
+        primary: item.profile?.deadlineTime ?? dayLabel,
+        secondary: item.profile?.deadlineTime ? dayLabel : overdue ? 'Terlewat' : 'Tenggat',
+        tone: overdue ? ('coral' as const) : isTodayDue ? ('peach' as const) : ('mint' as const),
+      };
+    }
+
+    if (inToday) {
+      return {
+        kind: 'TODAY' as const,
+        primary: 'Hari ini',
+        secondary: 'Fokus',
+        tone: 'peach' as const,
+      };
+    }
+
+    return null;
+  };
 
   return (
-    <Screen
-      scrollable
-      insideTabs
-      style={styles.screenBg}
-      floatingAction={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tambah tugas"
-          onPress={() => router.push('/tasks/new')}
-          style={({ pressed }) => [styles.fabSquare, pressed && styles.pressed]}
-        >
-          <Plus size={24} color={c.card} />
-        </Pressable>
-      }
-    >
-      {/* Editorial Header + Search Toggle */}
+    <Screen scrollable insideTabs style={styles.screenBg}>
+      {/* 1. Header Bersih: "Tugas" + Tombol Bulat Pencarian */}
       <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <AppText variant="labelSmall" style={styles.eyebrow}>
-            MANAJEMEN TUGAS
-          </AppText>
-          <AppText accessibilityRole="header" variant="displayMedium" style={styles.title}>
-            Tugas
-          </AppText>
-        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          Tugas
+        </Text>
+
         <Pressable
           onPress={() => {
             if (searchOpen) setSearch('');
@@ -187,125 +244,159 @@ export function TaskListScreen() {
             pressed && styles.pressed,
           ]}
         >
-          {searchOpen ? <X size={18} color={c.card} /> : <Search size={18} color={c.ink} />}
+          {searchOpen ? (
+            <X size={20} color={botanical.ivory} strokeWidth={2.3} />
+          ) : (
+            <Search size={20} color={botanical.ink} strokeWidth={2.2} />
+          )}
         </Pressable>
       </View>
 
       {/* Collapsible Search Bar */}
-      {searchOpen && (
+      {searchOpen ? (
         <View style={styles.searchBar}>
-          <Search size={16} color={c.muted} />
+          <Search size={17} color={botanical.muted} />
           <TextInput
             accessibilityLabel="Cari tugas"
             placeholder="Cari nama tugas…"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             value={search}
             onChangeText={setSearch}
+            autoFocus
             style={styles.searchInput}
           />
-          {search.length > 0 && (
+          {search.length > 0 ? (
             <Pressable
               onPress={() => setSearch('')}
               accessibilityRole="button"
               accessibilityLabel="Bersihkan pencarian"
               hitSlop={8}
             >
-              <X size={15} color={c.muted} />
+              <X size={16} color={botanical.muted} />
             </Pressable>
-          )}
+          ) : null}
         </View>
-      )}
+      ) : null}
 
-      {/* 2x2 Interactive Bento Stat Deck */}
-      <View style={styles.bentoDeck}>
-        {primaryTiles.map((tile) => {
-          const Icon = tile.icon;
-          const active = filter === tile.key;
-          return (
-            <Pressable
-              key={tile.key}
-              onPress={() => setFilter(tile.key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`${tile.label}, ${tile.count} tugas`}
-              style={({ pressed }) => [
-                styles.bentoTile,
-                largeText && styles.bentoTileWide,
-                active && styles.bentoTileActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.bentoTop}>
-                <View style={[styles.bentoIconBadge, { backgroundColor: tile.badgeBg }]}>
-                  <Icon size={15} color={tile.badgeInk} strokeWidth={2.2} />
-                </View>
-                <AppText
-                  variant="headlineSmall"
-                  tabularNums
-                  color={active ? c.card : c.ink}
-                  style={styles.bentoCount}
-                >
-                  {tile.count}
-                </AppText>
-              </View>
-              <AppText
-                variant="labelMedium"
-                color={active ? 'rgba(255,251,243,0.88)' : c.muted}
-                style={active ? { fontFamily: fontFamily.semibold } : undefined}
-                numberOfLines={1}
-              >
-                {tile.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
+      {/* 2. Dek Bento Asimetris 3 Blob Organik: Semua aktif (Petrol) | Terjadwal (Peach) + Selesai (Mint) */}
+      <View style={[styles.heroBento, largeText && styles.heroBentoStacked]}>
+        {/* Blob Kiri Tinggi — Semua aktif */}
+        <Pressable
+          onPress={() => setFilter('ALL')}
+          accessibilityRole="button"
+          accessibilityState={{ selected: filter === 'ALL' }}
+          accessibilityLabel={`Semua aktif, ${counts.ALL} tugas`}
+          style={({ pressed }) => [
+            styles.allActiveBlob,
+            largeText && styles.stackedFill,
+            filter === 'ALL' && styles.allActiveBlobSelected,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.citronIconCircle}>
+            <Layers size={20} color={botanical.ink} strokeWidth={2.2} />
+          </View>
+
+          <View style={styles.allActiveBottom}>
+            <Text style={styles.allActiveCount} numberOfLines={1} adjustsFontSizeToFit>
+              {counts.ALL}
+            </Text>
+            <Text style={styles.allActiveLabel} numberOfLines={1}>
+              Semua aktif
+            </Text>
+          </View>
+        </Pressable>
+
+        {/* Kolom Kanan — 2 Blob Bertumpuk (Terjadwal & Selesai) */}
+        <View style={[styles.rightStack, largeText && styles.stackedFill]}>
+          {/* Terjadwal (Peach) */}
+          <Pressable
+            onPress={() => setFilter('SCHEDULED')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === 'SCHEDULED' }}
+            accessibilityLabel={`Terjadwal, ${counts.SCHEDULED} tugas`}
+            style={({ pressed }) => [
+              styles.scheduledBlob,
+              filter === 'SCHEDULED' && styles.blobSelectedRing,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.rightBlobLabel} numberOfLines={1}>
+              Terjadwal
+            </Text>
+            <Text style={styles.rightBlobCount} numberOfLines={1}>
+              {counts.SCHEDULED}
+            </Text>
+          </Pressable>
+
+          {/* Selesai (Mint Soft + Check Circle Petrol) */}
+          <Pressable
+            onPress={() => setFilter('DONE')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === 'DONE' }}
+            accessibilityLabel={`Selesai, ${counts.DONE} tugas`}
+            style={({ pressed }) => [
+              styles.doneBlob,
+              filter === 'DONE' && styles.blobSelectedRing,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.doneBlobCopy}>
+              <Text style={styles.rightBlobLabel} numberOfLines={1}>
+                Selesai
+              </Text>
+              <Text style={styles.rightBlobCount} numberOfLines={1}>
+                {counts.DONE}
+              </Text>
+            </View>
+            <View style={styles.doneCheckCircle}>
+              <Check size={19} color={botanical.ivory} strokeWidth={2.8} />
+            </View>
+          </Pressable>
+        </View>
       </View>
 
-      {/* Secondary Quiet Bucket Pills */}
+      {/* 3. Baris 3 Pil Filter Sekunder: Kotak masuk 0 | Nanti | Dibatalkan 1 */}
       <View style={styles.secondaryPillsRow}>
         {secondaryBuckets.map((bucket) => {
           const active = filter === bucket.key;
+          const showBadge = bucket.alwaysShowCount || bucket.count > 0;
           return (
             <Pressable
               key={bucket.key}
               onPress={() => setFilter(bucket.key)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
+              accessibilityLabel={`${bucket.label}, ${bucket.count} tugas`}
               style={({ pressed }) => [
                 styles.secondaryPill,
+                showBadge && styles.secondaryPillWithBadge,
                 active && styles.secondaryPillActive,
                 pressed && styles.pressed,
               ]}
             >
-              <AppText
-                variant="labelSmall"
-                color={active ? c.card : c.muted}
-                style={active ? { fontFamily: fontFamily.semibold } : undefined}
-              >
+              <Text style={[styles.secondaryPillText, active && styles.secondaryPillTextActive]}>
                 {bucket.label}
-              </AppText>
-              {bucket.count > 0 && (
-                <AppText
-                  variant="labelSmall"
-                  tabularNums
-                  color={active ? c.gold : c.muted}
-                  style={{ fontFamily: fontFamily.semibold }}
-                >
-                  {bucket.count}
-                </AppText>
-              )}
+              </Text>
+              {showBadge ? (
+                <View style={[styles.pillCountCircle, active && styles.pillCountCircleActive]}>
+                  <Text style={[styles.pillCountText, active && styles.pillCountTextActive]}>
+                    {bucket.count}
+                  </Text>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
       </View>
 
-      {/* Sleek 1-Row Quick Capture Capsule */}
-      <View style={styles.captureCapsule}>
-        <Sparkles size={16} color={c.goldInk} />
+      {/* 4. Kapsul Tangkap Cepat Sand + Tombol Bulat Solid Petrol ↑ */}
+      <View style={styles.captureBar}>
+        <FourPointStar size={20} color={STAR_GOLD} />
         <TextInput
           accessibilityLabel="Catat tugas cepat"
-          placeholder="Tangkap tugas cepat ke Kotak Masuk…"
-          placeholderTextColor={c.muted}
+          placeholder="Tangkap cepat ke Kotak masuk"
+          placeholderTextColor={botanical.muted}
           value={title}
           onChangeText={setTitle}
           editable={!busy}
@@ -313,50 +404,48 @@ export function TaskListScreen() {
           style={styles.captureInput}
         />
         <Pressable
-          disabled={busy || !title.trim()}
+          disabled={busy}
           onPress={handleQuickCapture}
           accessibilityRole="button"
-          accessibilityLabel="Simpan tugas cepat"
+          accessibilityLabel={title.trim() ? 'Simpan tugas cepat' : 'Buat tugas baru'}
           style={({ pressed }) => [
             styles.captureSubmitBtn,
-            (!title.trim() || busy) && { opacity: 0.35 },
+            busy && styles.btnBusy,
             pressed && styles.pressed,
           ]}
         >
-          <ArrowUp size={16} color={c.card} strokeWidth={2.6} />
+          <ArrowUp size={20} color={botanical.ivory} strokeWidth={2.5} />
         </Pressable>
       </View>
 
-      {error ? <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={load} /> : null}
+      {error ? (
+        <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={load} />
+      ) : null}
 
-      {/* Section Label */}
+      {/* 5. Header Daftar: "Semua aktif" | "2 tugas" */}
       <View style={styles.listHeader}>
-        <AppText variant="titleMedium" style={styles.listHeading}>
-          {activeFilterLabel}
-        </AppText>
-        <AppText variant="labelSmall" tabularNums color={c.muted}>
-          {visible.length} tugas
-        </AppText>
+        <Text style={styles.listHeading}>{activeFilterLabel}</Text>
+        <Text style={styles.listCount}>{`${visible.length} tugas`}</Text>
       </View>
 
-      {/* Task List / Empty State */}
+      {/* 6. Daftar Tugas / Empty State */}
       {visible.length === 0 ? (
         <View style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
-            <Check size={22} color={c.mintInk} />
+            <Check size={22} color={botanical.tealInk} strokeWidth={2.6} />
           </View>
-          <AppText variant="titleMedium" color={c.ink}>
+          <Text style={styles.emptyTitle}>
             {filter === 'INBOX'
               ? 'Kotak masuk lega'
               : filter === 'DONE'
                 ? 'Belum ada tugas selesai'
                 : 'Tidak ada tugas di sini'}
-          </AppText>
-          <AppText variant="bodySmall" color={c.muted} align="center">
+          </Text>
+          <Text style={styles.emptySub}>
             {search.trim()
               ? 'Coba kata kunci pencarian lain.'
-              : 'Tangkap tugas cepat di atas atau tekan tombol + di kanan bawah.'}
-          </AppText>
+              : 'Tangkap tugas cepat di atas atau ketuk tombol panah untuk formulir lengkap.'}
+          </Text>
         </View>
       ) : (
         <View style={styles.listStack}>
@@ -366,101 +455,114 @@ export function TaskListScreen() {
             const active = isActive(item);
             const inToday = item.selectedDates.includes(today);
             const overdue = isTaskOverdue(item.dueDate, item.profile?.deadlineTime, item.status);
-            const dotColor = PRIORITY_DOT[item.priority ?? 'MEDIUM'] ?? c.skyInk;
+            const dotColor = PRIORITY_DOT[item.priority ?? 'MEDIUM'] ?? DOT_BOTANICAL_GREEN;
+            const badge = getRightBadge(item, active, inToday, overdue);
+            const metaLine = `${item.targetName ?? 'Mandiri'}${
+              item.estimate ? `, ${item.estimate} menit` : ''
+            }`;
 
             return (
               <View
                 key={item.id}
                 style={[styles.taskCard, (done || cancelled) && styles.taskCardDim]}
               >
-                <View style={styles.checkWrap}>
-                  <SproutCheck
-                    checked={done}
-                    disabled={busy}
-                    accessibilityLabel={(done || cancelled ? 'Buka kembali ' : 'Selesaikan ') + item.title}
-                    onPress={() =>
-                      void act(() => taskService.setStatus(item.id, done || cancelled ? 'TODO' : 'COMPLETED'))
-                    }
-                    size={22}
-                  />
-                </View>
+                {/* Checkbox Kotak Membulat Petrol */}
+                <Pressable
+                  disabled={busy}
+                  onPress={() =>
+                    void act(() =>
+                      taskService.setStatus(item.id, done || cancelled ? 'TODO' : 'COMPLETED')
+                    )
+                  }
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: done, disabled: busy }}
+                  accessibilityLabel={
+                    (done || cancelled ? 'Buka kembali ' : 'Selesaikan ') + item.title
+                  }
+                  style={({ pressed }) => [styles.checkTouchTarget, pressed && styles.pressed]}
+                >
+                  <View style={[styles.checkbox, done && styles.checkboxChecked]}>
+                    {done ? <Check size={15} color={botanical.petrol} strokeWidth={3} /> : null}
+                  </View>
+                </Pressable>
 
+                {/* Judul & Meta Tugas */}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={'Buka tugas ' + item.title}
                   onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: item.id } })}
                   style={({ pressed }) => [styles.taskCopy, pressed && styles.pressed]}
                 >
-                  <AppText
+                  <Text
                     style={[styles.taskTitle, (done || cancelled) && styles.taskTitleDone]}
                     numberOfLines={largeText ? undefined : 2}
                   >
                     {item.title}
-                  </AppText>
+                  </Text>
 
                   <View style={styles.metaRow}>
                     <View style={[styles.priorityDot, { backgroundColor: dotColor }]} />
-                    <AppText variant="bodySmall" color={c.muted} style={styles.metaText} numberOfLines={1}>
-                      {item.targetName ?? 'Mandiri'}
-                      {item.estimate ? ` · ${item.estimate}m` : ''}
-                    </AppText>
-
-                    {item.dueDate && (
-                      <View style={[styles.metaChip, overdue && styles.metaChipOverdue]}>
-                        <CalendarClock size={10} color={overdue ? '#C25B3B' : c.muted} />
-                        <AppText
-                          variant="labelSmall"
-                          tabularNums
-                          color={overdue ? '#C25B3B' : c.muted}
-                          style={{ fontSize: 10 }}
-                        >
-                          {formatIndonesianDateShort(item.dueDate)}
-                        </AppText>
-                      </View>
-                    )}
-
-                    {active &&
-                      (item.profile?.alertMode === 'ALARM' || item.profile?.alertMode === 'BOTH') &&
-                      item.profile?.executionTime && (
-                        <View style={styles.alarmMiniBadge}>
-                          <BellRing size={10} color={c.goldInk} />
-                          <AppText
-                            variant="labelSmall"
-                            tabularNums
-                            color={c.goldInk}
-                            style={{ fontSize: 10, fontFamily: fontFamily.semibold }}
-                          >
-                            {item.profile.executionTime}
-                          </AppText>
-                        </View>
-                      )}
-
-                    {active && inToday && (
-                      <View style={styles.todayMiniBadge}>
-                        <AppText
-                          variant="labelSmall"
-                          color={c.goldInk}
-                          style={{ fontSize: 10, fontFamily: fontFamily.semibold }}
-                        >
-                          Hari ini
-                        </AppText>
-                      </View>
-                    )}
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      {metaLine}
+                    </Text>
                   </View>
                 </Pressable>
 
+                {/* Blok Waktu / Aksi Kanan */}
                 {active && filter === 'SOMEDAY' ? (
                   <Pressable
                     disabled={busy}
                     onPress={() => void act(() => taskService.park(item.id, 'READY'))}
                     accessibilityRole="button"
                     accessibilityLabel={`Aktifkan kembali ${item.title}`}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.reactivateBtn, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.reactivatePill, pressed && styles.pressed]}
                   >
-                    <AppText variant="labelSmall" color={c.mintInk} style={{ fontFamily: fontFamily.semibold }}>
-                      Aktifkan
-                    </AppText>
+                    <Text style={styles.reactivateText}>Aktifkan</Text>
+                  </Pressable>
+                ) : badge ? (
+                  <Pressable
+                    onPress={() =>
+                      router.push({ pathname: '/tasks/[id]', params: { id: item.id } })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Jadwal ${item.title}, ${badge.primary} ${badge.secondary}`}
+                    style={({ pressed }) => [
+                      styles.scheduleBadge,
+                      badge.tone === 'peach' && styles.scheduleBadgePeach,
+                      badge.tone === 'mint' && styles.scheduleBadgeMint,
+                      badge.tone === 'coral' && styles.scheduleBadgeCoral,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.scheduleBadgeTop}>
+                      {badge.kind === 'ALARM' ? (
+                        <Bell size={13} color={botanical.petrol} strokeWidth={2.2} />
+                      ) : badge.kind === 'DUE' ? (
+                        <CalendarClock
+                          size={13}
+                          color={badge.tone === 'coral' ? botanical.ivory : botanical.petrol}
+                          strokeWidth={2.2}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.scheduleBadgeTime,
+                          badge.tone === 'coral' && styles.textLight,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {badge.primary}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.scheduleBadgeDay,
+                        badge.tone === 'coral' && styles.textLightMuted,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {badge.secondary}
+                    </Text>
                   </Pressable>
                 ) : active && !inToday ? (
                   <Pressable
@@ -468,14 +570,11 @@ export function TaskListScreen() {
                     onPress={() => void act(() => taskService.select(item.id))}
                     accessibilityRole="button"
                     accessibilityLabel={`Pilih ${item.title} untuk hari ini`}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.sendTodayBtn, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.sendTodayPill, pressed && styles.pressed]}
                   >
-                    <Sun size={15} color={c.goldInk} />
+                    <Text style={styles.sendTodayText}>+ Hari ini</Text>
                   </Pressable>
-                ) : (
-                  <ChevronRight size={16} color={c.muted} />
-                )}
+                ) : null}
               </View>
             );
           })}
@@ -487,314 +586,459 @@ export function TaskListScreen() {
 
 const styles = StyleSheet.create({
   screenBg: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
   },
+
+  /* ── HEADER ────────────────────────────────────────────────── */
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[3],
   },
-  headerCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  eyebrow: {
-    color: c.muted,
-    letterSpacing: 0.9,
-    fontFamily: fontFamily.semibold,
-  },
   title: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 42,
+    lineHeight: 46,
+    color: botanical.ink,
+    letterSpacing: -1.1,
   },
   searchToggleBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: c.card,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchToggleBtnActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: c.card,
+    gap: 10,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    minHeight: 46,
+    borderColor: botanical.ivoryLine,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+    minHeight: 48,
   },
   searchInput: {
     flex: 1,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    color: c.ink,
+    fontFamily: botanicalFont.medium,
+    fontSize: 15,
+    color: botanical.ink,
     paddingVertical: 8,
   },
 
-  // 2x2 Bento Stat Deck
-  bentoDeck: {
+  /* ── ASYMMETRIC 3-BLOB HERO BENTO ──────────────────────────── */
+  heroBento: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[2],
+    gap: 12,
+    alignItems: 'stretch',
   },
-  bentoTile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 20,
-    padding: 14,
-    gap: 10,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+  heroBentoStacked: {
+    flexDirection: 'column',
   },
-  bentoTileWide: {
-    flexBasis: '100%',
+  stackedFill: {
+    flex: 0,
+    width: '100%',
   },
-  bentoTileActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
-  },
-  bentoTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  allActiveBlob: {
+    flex: 1,
+    minHeight: 178,
+    backgroundColor: botanical.petrol,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 44,
+    borderBottomRightRadius: 44,
+    borderBottomLeftRadius: 12,
+    padding: 18,
     justifyContent: 'space-between',
   },
-  bentoIconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+  allActiveBlobSelected: {
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#0A242D',
+  },
+  citronIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: botanical.citron,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bentoCount: {
-    fontFamily: fontFamily.display,
-    fontSize: 22,
-    lineHeight: 26,
+  allActiveBottom: {
+    gap: 2,
+    marginTop: 8,
+  },
+  allActiveCount: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 54,
+    lineHeight: 58,
+    color: botanical.citron,
+    letterSpacing: -1.6,
+    fontVariant: ['tabular-nums'],
+  },
+  allActiveLabel: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: botanical.ivory,
+  },
+  rightStack: {
+    flex: 1.06,
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  scheduledBlob: {
+    flex: 1,
+    minHeight: 83,
+    backgroundColor: botanical.peach,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    justifyContent: 'space-between',
+  },
+  doneBlob: {
+    flex: 1,
+    minHeight: 83,
+    backgroundColor: MINT_SOFT,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 10,
+    borderBottomRightRadius: 32,
+    borderBottomLeftRadius: 32,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  doneBlobCopy: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: 2,
+  },
+  blobSelectedRing: {
+    borderWidth: 2.2,
+    borderColor: botanical.petrol,
+  },
+  rightBlobLabel: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.ink,
+  },
+  rightBlobCount: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 28,
+    lineHeight: 32,
+    color: botanical.petrol,
+    fontVariant: ['tabular-nums'],
+  },
+  doneCheckCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: botanical.petrol,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  // Secondary Buckets
+  /* ── 3 SECONDARY FILTER PILLS ──────────────────────────────── */
   secondaryPillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
   },
   secondaryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 8,
+    minHeight: 42,
+    paddingHorizontal: 15,
     borderRadius: radius.pill,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
+  },
+  secondaryPillWithBadge: {
+    paddingRight: 8,
   },
   secondaryPillActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
-
-  // Quick Capture Capsule
-  captureCapsule: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 20,
-    paddingLeft: 14,
-    paddingRight: 6,
-    paddingVertical: 6,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+  secondaryPillText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    color: botanical.ink,
   },
-  captureInput: {
-    flex: 1,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    color: c.ink,
-    paddingVertical: 6,
+  secondaryPillTextActive: {
+    color: botanical.ivory,
   },
-  captureSubmitBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 14,
-    backgroundColor: c.ink,
+  pillCountCircle: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    backgroundColor: botanical.ivorySand,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pillCountCircleActive: {
+    backgroundColor: botanical.citron,
+  },
+  pillCountText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  pillCountTextActive: {
+    color: botanical.ink,
+  },
 
-  // List Header
-  listHeader: {
+  /* ── QUICK CAPTURE CAPSULE ─────────────────────────────────── */
+  captureBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    backgroundColor: botanical.ivorySand,
+    borderRadius: radius.pill,
+    paddingLeft: 18,
+    paddingRight: 6,
+    paddingVertical: 6,
+    minHeight: 58,
+  },
+  captureInput: {
+    flex: 1,
+    fontFamily: botanicalFont.medium,
+    fontSize: 15,
+    color: botanical.ink,
+    paddingVertical: 6,
+  },
+  captureSubmitBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: botanical.petrol,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnBusy: {
+    opacity: 0.55,
+  },
+
+  /* ── LIST HEADER & EMPTY STATE ─────────────────────────────── */
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     marginTop: 2,
   },
   listHeading: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 22,
+    lineHeight: 27,
+    color: botanical.ink,
+    letterSpacing: -0.3,
   },
-
-  // Empty State
+  listCount: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 13,
+    color: botanical.muted,
+    fontVariant: ['tabular-nums'],
+  },
   emptyCard: {
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 22,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 26,
     padding: space[5],
     alignItems: 'center',
-    gap: space[2],
+    gap: 8,
   },
   emptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: c.mint,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: botanical.tealSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyTitle: {
+    fontFamily: botanicalFont.displayBold,
+    fontSize: 17,
+    color: botanical.ink,
+  },
+  emptySub: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: botanical.muted,
+    textAlign: 'center',
+  },
 
-  // Task Cards
+  /* ── TASK CARDS ────────────────────────────────────────────── */
   listStack: {
-    gap: space[2],
+    gap: 12,
   },
   taskCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    backgroundColor: c.card,
+    gap: 10,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 18,
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 28,
+    paddingLeft: 12,
+    paddingRight: 12,
+    paddingVertical: 12,
+    minHeight: 86,
   },
   taskCardDim: {
-    backgroundColor: c.completed,
-    borderColor: 'transparent',
-    shadowOpacity: 0,
-    elevation: 0,
+    opacity: 0.72,
   },
-  checkWrap: {
-    width: 34,
-    height: 40,
+  checkTouchTarget: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  checkbox: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: botanical.petrol,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: botanical.citron,
+    borderColor: botanical.petrol,
   },
   taskCopy: {
     flex: 1,
     minWidth: 0,
     gap: 4,
+    paddingVertical: 4,
   },
   taskTitle: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: botanical.ink,
   },
   taskTitleDone: {
     textDecorationLine: 'line-through',
-    color: c.muted,
+    color: botanical.muted,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 6,
   },
   priorityDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   metaText: {
+    flex: 1,
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 17,
+    color: botanical.muted,
+  },
+
+  /* ── RIGHT SCHEDULE BADGE BLOCK ────────────────────────────── */
+  scheduleBadge: {
+    minWidth: 92,
+    minHeight: 62,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+    borderBottomLeftRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  scheduleBadgePeach: {
+    backgroundColor: botanical.peach,
+  },
+  scheduleBadgeMint: {
+    backgroundColor: MINT_SOFT,
+  },
+  scheduleBadgeCoral: {
+    backgroundColor: botanical.coral,
+  },
+  scheduleBadgeTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  scheduleBadgeTime: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 17,
+    lineHeight: 20,
+    color: botanical.petrol,
+    fontVariant: ['tabular-nums'],
+  },
+  scheduleBadgeDay: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: 'rgba(18, 61, 74, 0.84)',
+  },
+  textLight: {
+    color: botanical.ivory,
+  },
+  textLightMuted: {
+    color: 'rgba(246, 239, 223, 0.88)',
+  },
+  sendTodayPill: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: botanical.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendTodayText: {
+    fontFamily: botanicalFont.bold,
     fontSize: 12,
-    lineHeight: 16,
+    color: botanical.tealInk,
   },
-  metaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: c.paper,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  reactivatePill: {
+    minHeight: 40,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
-  },
-  metaChipOverdue: {
-    backgroundColor: c.peach,
-  },
-  todayMiniBadge: {
-    backgroundColor: c.goldSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  alarmMiniBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: c.goldSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  sendTodayBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: c.goldSoft,
-    borderWidth: 1,
-    borderColor: c.gold,
+    backgroundColor: MINT_SOFT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reactivateBtn: {
-    paddingHorizontal: 10,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: c.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabSquare: {
-    width: 56,
-    height: 56,
-    borderRadius: 20,
-    backgroundColor: c.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 5,
+  reactivateText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    color: botanical.petrol,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.76,
   },
 });

@@ -1,16 +1,30 @@
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
+import {
+  View,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
-import { layout, screenGutter, fontFamily, radius, space, touchTarget } from '@/theme/tokens';
-import { AppText } from '@/shared/ui/app-text';
+import { layout, screenGutter, radius, touchTarget } from '@/theme/tokens';
 import { formatLocalDate } from '@/shared/utils/local-date';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 export interface DateStripHeaderProps {
   selectedDate: string;
   todayDate?: string;
   onSelectDate: (date: string) => void;
+  /** Sembunyikan bar bulan/navigasi bawaan saat parent merender header atas sendiri. */
+  hideTopBar?: boolean;
+  /** Kontrol eksternal untuk expand bulan penuh (opsional). */
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
+  /** Jumlah kegiatan pada tanggal terpilih (menampilkan 1–3 titik Citron pada kapsul aktif). */
+  selectedDayCount?: number;
   style?: ViewStyle;
 }
 
@@ -20,19 +34,28 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
   selectedDate,
   todayDate,
   onSelectDate,
+  hideTopBar = false,
+  expanded: controlledExpanded,
+  onToggleExpanded,
+  selectedDayCount = 0,
   style,
 }) => {
   const { width, fontScale } = useWindowDimensions();
-  const [expanded, setExpanded] = useState(false);
-  const cellWidth = Math.max(touchTarget.min, Math.ceil(fontScale * space[10]));
-  const gridMinWidth = 7 * cellWidth + 6 * space[0.5];
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const expanded = controlledExpanded ?? internalExpanded;
+  const toggleExpanded = () => {
+    if (onToggleExpanded) onToggleExpanded();
+    else setInternalExpanded((value) => !value);
+  };
+
+  const cellWidth = Math.max(42, Math.ceil(fontScale * 42));
+  const gridMinWidth = 7 * cellWidth + 6 * 5;
   const insets = useSafeAreaInsets();
   const available = width - insets.left - insets.right;
   const columnWidth = Math.min(available, layout.maxWidth) - 2 * screenGutter(available);
-  // A full week can borrow a little space while keeping each day easy to tap.
-  const bleed = Math.min(space[3], Math.max(0, (gridMinWidth - columnWidth) / 2));
-  const narrow = columnWidth + 2 * bleed < gridMinWidth;
-  const wrapWeek = narrow && !expanded;
+  const narrow = columnWidth < gridMinWidth;
+  const wrapWeek = narrow && !expanded && fontScale >= 1.5;
+
   const [year, month, day] = selectedDate.split('-').map(Number);
   const selected = new Date(year, month - 1, day);
   const today = todayDate || formatLocalDate();
@@ -55,7 +78,10 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
     })
   );
 
-  const visibleWeeks = expanded ? monthWeeks : monthWeeks.filter(week => week.some(date => date.key === selectedDate));
+  const visibleWeeks = expanded
+    ? monthWeeks
+    : monthWeeks.filter((week) => week.some((date) => date.key === selectedDate));
+
   const move = (direction: number) => {
     const date = new Date(selected);
     if (expanded) {
@@ -72,17 +98,20 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
     year: 'numeric',
   });
 
-  const monthGrid = (
-    <View style={!wrapWeek && { minWidth: gridMinWidth }}>
-      {expanded && <View style={styles.weekdayRow}>
-        {WEEKDAY_LABELS.map((lbl) => (
-          <View key={lbl} style={styles.weekdayCell}>
-            <AppText variant="labelMedium" style={styles.weekdayText}>{lbl}</AppText>
-          </View>
-        ))}
-      </View>}
+  const dotCount = Math.min(3, Math.max(0, selectedDayCount));
 
-      {/* Complete month, including months that span six weeks. */}
+  const monthGrid = (
+    <View style={!wrapWeek && expanded ? { minWidth: gridMinWidth } : undefined}>
+      {expanded ? (
+        <View style={styles.weekdayRow}>
+          {WEEKDAY_LABELS.map((lbl) => (
+            <View key={lbl} style={styles.weekdayCell}>
+              <Text style={styles.weekdayText}>{lbl}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.gridContainer}>
         {visibleWeeks.map((week, wIdx) => (
           <View key={wIdx} style={[styles.weekRow, wrapWeek && styles.wrapWeek]}>
@@ -97,26 +126,43 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
                   accessibilityLabel={item.key + (isToday ? ', hari ini' : '')}
                   accessibilityState={{ selected: isSelected }}
                   style={({ pressed }) => [
-                    styles.dayCell,
-                    !expanded && styles.weekKey,
-                    wrapWeek ? styles.wrappedDay : { minWidth: cellWidth },
-                    isSelected && styles.dayCellSelected,
+                    expanded ? styles.monthDayCell : styles.weekCapsule,
+                    wrapWeek && styles.wrappedDay,
+                    isSelected && (expanded ? styles.monthDayCellSelected : styles.weekCapsuleSelected),
                     !isSelected && isToday && styles.dayCellToday,
                     pressed && styles.pressed,
                   ]}
                 >
-                  {!expanded && <AppText variant="labelMedium" color={isSelected ? 'onPrimary' : 'onSurfaceVariant'}>{WEEKDAY_LABELS[weekday]}</AppText>}
-                  <AppText
-                    variant={expanded ? 'bodyMedium' : 'titleLarge'}
-                    tabularNums
+                  {!expanded ? (
+                    <Text
+                      style={[
+                        styles.capsuleWeekday,
+                        isSelected && styles.capsuleWeekdaySelected,
+                        !isSelected && isToday && styles.capsuleWeekdayToday,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {WEEKDAY_LABELS[weekday]}
+                    </Text>
+                  ) : null}
+
+                  <Text
                     style={[
-                      styles.dayNumber,
+                      expanded ? styles.monthDayNumber : styles.capsuleNumber,
                       !item.inMonth && styles.dayNumberOutside,
                       isSelected && styles.dayNumberSelected,
                     ]}
                   >
                     {item.day}
-                  </AppText>
+                  </Text>
+
+                  {!expanded && isSelected && dotCount > 0 ? (
+                    <View style={styles.capsuleDotsRow} accessible={false}>
+                      {Array.from({ length: dotCount }, (_, i) => (
+                        <View key={i} style={styles.capsuleDot} />
+                      ))}
+                    </View>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -128,70 +174,232 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
 
   return (
     <View style={[styles.wrap, style]}>
-      <View style={styles.monthPillBar}>
-        <Pressable
-          onPress={() => setExpanded(value => !value)}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Tampilkan satu minggu' : 'Tampilkan satu bulan'}
-          accessibilityState={{ expanded }}
-          style={({ pressed }) => [styles.monthCenter, pressed && styles.pressed]}>
-          <AppText variant="titleMedium">{monthTitle}</AppText>
-          {expanded ? <ChevronUp size={space[4]} color={colors.primary} /> : <ChevronDown size={space[4]} color={colors.primary} />}
-        </Pressable>
-        {selectedDate !== today && (
-          <Pressable onPress={() => onSelectDate(today)} accessibilityRole="button" accessibilityLabel="Kembali ke hari ini"
-            style={({ pressed }) => [styles.todayKey, pressed && styles.pressed]}>
-            <AppText variant="labelMedium" color="primary">Hari ini</AppText>
+      {!hideTopBar ? (
+        <View style={styles.monthPillBar}>
+          <Pressable
+            onPress={toggleExpanded}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'Tampilkan satu minggu' : 'Tampilkan satu bulan'}
+            accessibilityState={{ expanded }}
+            style={({ pressed }) => [styles.monthCenter, pressed && styles.pressed]}
+          >
+            <Text style={styles.monthTitleText}>{monthTitle}</Text>
+            {expanded ? (
+              <ChevronUp size={16} color={botanical.petrol} />
+            ) : (
+              <ChevronDown size={16} color={botanical.petrol} />
+            )}
           </Pressable>
-        )}
-        <Pressable onPress={() => move(-1)} accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Bulan sebelumnya' : 'Minggu sebelumnya'}
-          style={({ pressed }) => [styles.navArrow, pressed && styles.pressed]}>
-          <ChevronLeft size={space[5]} color={colors.onSurface} />
-        </Pressable>
-        <Pressable onPress={() => move(1)} accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Bulan berikutnya' : 'Minggu berikutnya'}
-          style={({ pressed }) => [styles.navArrow, pressed && styles.pressed]}>
-          <ChevronRight size={space[5]} color={colors.onSurface} />
-        </Pressable>
-      </View>
+
+          {selectedDate !== today ? (
+            <Pressable
+              onPress={() => onSelectDate(today)}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali ke hari ini"
+              style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}
+            >
+              <Text style={styles.todayPillText}>Hari ini</Text>
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            onPress={() => move(-1)}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'Bulan sebelumnya' : 'Minggu sebelumnya'}
+            style={({ pressed }) => [styles.navArrow, pressed && styles.pressed]}
+          >
+            <ChevronLeft size={18} color={botanical.ink} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => move(1)}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'Bulan berikutnya' : 'Minggu berikutnya'}
+            style={({ pressed }) => [styles.navArrow, pressed && styles.pressed]}
+          >
+            <ChevronRight size={18} color={botanical.ink} />
+          </Pressable>
+        </View>
+      ) : null}
 
       {narrow && expanded ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator style={{ marginHorizontal: -bleed }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator>
           {monthGrid}
         </ScrollView>
-      ) : <View style={{ marginHorizontal: -bleed }}>{monthGrid}</View>}
+      ) : (
+        monthGrid
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  wrap: { gap: space[1] },
-  monthPillBar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  navArrow: { width: touchTarget.min, height: touchTarget.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
-  monthCenter: { flexGrow: 1, flexShrink: 1, minHeight: touchTarget.min, gap: space[1], flexDirection: 'row', alignItems: 'center' },
-  todayKey: { minWidth: touchTarget.min, minHeight: touchTarget.min, alignItems: 'center', justifyContent: 'center' },
-  weekKey: { minHeight: space[16], backgroundColor: colors.surfaceContainerLowest, borderRadius: radius.md, borderBottomWidth: 0 },
-  weekdayRow: { flexDirection: 'row', gap: space[0.5], paddingVertical: space[2] },
-  weekdayCell: { flex: 1, alignItems: 'center' },
-  weekdayText: { color: colors.onSurfaceVariant },
-  gridContainer: { gap: 0 },
-  weekRow: { flexDirection: 'row', gap: space[0.5] },
-  wrapWeek: { flexWrap: 'wrap', gap: space[1] },
-  wrappedDay: { flexBasis: '23%', flexGrow: 1, borderRadius: radius.sm },
-  dayCell: {
-    flex: 1,
-    minWidth: touchTarget.min,
+  wrap: {
+    gap: 8,
+  },
+  monthPillBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  monthCenter: {
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: touchTarget.min,
+    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  monthTitleText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 15,
+    color: botanical.muted,
+  },
+  todayPill: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.citron,
+    borderBottomWidth: 2.5,
+    borderBottomColor: botanical.citronEdge,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
-    paddingVertical: space[1],
   },
-  dayCellSelected: { backgroundColor: colors.primary, borderColor: colors.highlight, borderRadius: radius.md },
-  dayCellToday: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.primary },
-  dayNumber: { color: colors.onSurface, fontFamily: fontFamily.semibold },
-  dayNumberOutside: { color: colors.onSurfaceVariant },
-  dayNumberSelected: { color: colors.onPrimary, fontFamily: fontFamily.bold },
-  pressed: { opacity: 0.78 },
+  todayPillText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 13,
+    color: botanical.ink,
+  },
+  navArrow: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekdayRow: {
+    flexDirection: 'row',
+    gap: 5,
+    paddingBottom: 6,
+  },
+  weekdayCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  weekdayText: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 11,
+    color: botanical.muted,
+  },
+  gridContainer: {
+    gap: 6,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    gap: 5,
+  },
+  wrapWeek: {
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  wrappedDay: {
+    flexBasis: '22%',
+    flexGrow: 1,
+  },
+  weekCapsule: {
+    flex: 1,
+    minWidth: 42,
+    minHeight: 74,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 3,
+  },
+  weekCapsuleSelected: {
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 10,
+  },
+  monthDayCell: {
+    flex: 1,
+    minWidth: 42,
+    minHeight: 46,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+  },
+  monthDayCellSelected: {
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
+    borderBottomLeftRadius: 8,
+  },
+  dayCellToday: {
+    backgroundColor: 'transparent',
+    borderWidth: 1.6,
+    borderStyle: 'dashed',
+    borderColor: botanical.teal,
+  },
+  capsuleWeekday: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: botanical.muted,
+  },
+  capsuleWeekdaySelected: {
+    color: 'rgba(246, 239, 223, 0.84)',
+  },
+  capsuleWeekdayToday: {
+    color: botanical.tealInk,
+    fontFamily: botanicalFont.bold,
+  },
+  capsuleNumber: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  monthDayNumber: {
+    fontFamily: botanicalFont.displayBold,
+    fontSize: 15,
+    lineHeight: 19,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  dayNumberOutside: {
+    color: '#A2ACA9',
+  },
+  dayNumberSelected: {
+    color: botanical.citron,
+  },
+  capsuleDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 2,
+  },
+  capsuleDot: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.5,
+    backgroundColor: botanical.citron,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
 });

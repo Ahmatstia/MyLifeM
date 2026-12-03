@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Check, ArrowRight, ArrowLeft, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { elevation, fontFamily, interaction, radius, space, stroke, touchTarget, typography } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '../app-text';
 
 const s = colors.sprout;
@@ -258,11 +259,19 @@ export interface PillTabsProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   style?: StyleProp<ViewStyle>;
+  variant?: 'default' | 'botanical';
 }
 
-export function PillTabs<T extends string>({ options, value, onChange, style }: PillTabsProps<T>) {
+export function PillTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+  variant = 'default',
+}: PillTabsProps<T>) {
+  const isBotanical = variant === 'botanical';
   return (
-    <View style={[styles.pillTabs, style]}>
+    <View style={[isBotanical ? styles.botanicalPillTabs : styles.pillTabs, style]}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -271,9 +280,18 @@ export function PillTabs<T extends string>({ options, value, onChange, style }: 
             onPress={() => onChange(opt.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.pillTab, active && styles.pillTabActive]}
+            style={[
+              isBotanical ? styles.botanicalPillTab : styles.pillTab,
+              active && (isBotanical ? styles.botanicalPillTabActive : styles.pillTabActive),
+            ]}
           >
-            <AppText style={[styles.pillTabText, active && styles.pillTabTextActive]}>
+            <AppText
+              style={[
+                isBotanical ? styles.botanicalPillTabText : styles.pillTabText,
+                active &&
+                  (isBotanical ? styles.botanicalPillTabTextActive : styles.pillTabTextActive),
+              ]}
+            >
               {opt.label}
             </AppText>
           </Pressable>
@@ -389,6 +407,37 @@ const styles = StyleSheet.create({
   pillTabActive: { backgroundColor: s.forest },
   pillTabText: { textAlign: 'center', flexShrink: 1, fontFamily: fontFamily.semibold, ...typography.labelLarge, color: s.inkMuted },
   pillTabTextActive: { color: colors.surfaceContainerLowest, fontFamily: fontFamily.bold },
+  botanicalPillTabs: {
+    flexDirection: 'row',
+    backgroundColor: botanical.ivorySand,
+    borderRadius: radius.pill,
+    padding: 4,
+    gap: 4,
+  },
+  botanicalPillTab: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[3],
+    paddingVertical: 8,
+  },
+  botanicalPillTabActive: {
+    backgroundColor: botanical.petrol,
+  },
+  botanicalPillTabText: {
+    textAlign: 'center',
+    flexShrink: 1,
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.muted,
+  },
+  botanicalPillTabTextActive: {
+    color: botanical.ivory,
+    fontFamily: botanicalFont.bold,
+  },
   choice: { flexGrow: 1, flexBasis: 120, minWidth: 0, minHeight: touchTarget.min, padding: space[2], borderRadius: radius.md, backgroundColor: s.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderWidth: stroke.hairline, borderColor: colors.border, },
   choiceSelected: { backgroundColor: s.leafSoft, borderColor: s.forest },
   choiceChipCompact: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: s.card, alignItems: 'center', justifyContent: 'center', borderWidth: stroke.hairline, borderColor: colors.border },
