@@ -40,6 +40,7 @@ export class CategoryRepositoryImpl implements CategoryRepository {
     }
     for (const catId of Object.values(assignments.agenda)) bumpTotal(catId);
     for (const catId of Object.values(assignments.weekly)) bumpTotal(catId);
+    for (const catId of Object.values(assignments.tasks)) bumpTotal(catId);
 
     const notesRow = db.select().from(userSettings).where(eq(userSettings.key, NOTES_STORAGE_KEY)).get();
     if (notesRow?.value) {

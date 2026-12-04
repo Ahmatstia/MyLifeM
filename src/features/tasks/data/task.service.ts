@@ -42,6 +42,7 @@ export interface TaskDraft {
   title: string;
   description?: string;
   targetId?: string | null;
+  categoryId?: string | null;
   /** Dipertahankan secara non-destruktif untuk kompatibilitas data lama; tidak lagi ditampilkan di UI Task. */
   nextAction?: string;
   estimatedMinutes?: number | null;
@@ -145,6 +146,10 @@ export const taskService = {
         .map((p) => p.date);
       const blocks = db.select().from(agendaEvents).where(eq(agendaEvents.taskId, id)).orderBy(agendaEvents.startTime).all();
       const steps = db.select().from(taskSteps).where(eq(taskSteps.taskId, id)).orderBy(taskSteps.sortOrder).all();
+      const taskCategoryMap = categoryAssignmentStore.readAll().tasks;
+      const categoryNames = categoryAssignmentStore.getCategoryNameMap();
+      const rawCatId = taskCategoryMap[id] ?? null;
+      const resolvedCatName = rawCatId ? (categoryNames.get(rawCatId) ?? null) : null;
       return {
         task: {
           ...task,
@@ -154,6 +159,8 @@ export const taskService = {
           estimate: profile ? (profile.estimateKnown ? task.estimatedMinutes : null) : task.estimatedMinutes,
           targetName: targetRow?.title ?? null,
           owner,
+          categoryId: resolvedCatName ? rawCatId : null,
+          categoryName: resolvedCatName,
           selectedDates,
           hasScheduledBlocks: blocks.some((b) => !b.isCompleted),
         },
@@ -170,6 +177,8 @@ export const taskService = {
       const profiles = new Map(db.select().from(taskProfiles).all().map((p) => [p.id, p]));
       const targetMap = new Map(db.select().from(targets).all().map((t) => [t.id, t.title]));
       const stageMap = new Map(db.select().from(stages).all().map((t) => [t.id, t.targetId]));
+      const taskCategoryMap = categoryAssignmentStore.readAll().tasks;
+      const categoryNames = categoryAssignmentStore.getCategoryNameMap();
       const selected = db.select().from(dailyFocusItems).all();
       const blockTaskIds = new Set(
         db
@@ -187,6 +196,8 @@ export const taskService = {
         .map((task) => {
           const profile = profiles.get(task.id);
           const owner = task.targetId ?? (task.stageId ? stageMap.get(task.stageId) : null);
+          const rawCatId = taskCategoryMap[task.id] ?? null;
+          const resolvedCatName = rawCatId ? (categoryNames.get(rawCatId) ?? null) : null;
           return {
             ...task,
             status: normalizeTaskStatus(task.status),
@@ -195,6 +206,8 @@ export const taskService = {
             estimate: profile ? (profile.estimateKnown ? task.estimatedMinutes : null) : task.estimatedMinutes,
             targetName: owner ? (targetMap.get(owner) ?? null) : null,
             owner: owner ?? null,
+            categoryId: resolvedCatName ? rawCatId : null,
+            categoryName: resolvedCatName,
             selectedDates: selected.filter((p) => p.taskId === task.id).map((p) => p.date),
             hasScheduledBlocks: blockTaskIds.has(task.id),
           };
@@ -208,6 +221,8 @@ export const taskService = {
     const profiles = new Map(db.select().from(taskProfiles).all().map((p) => [p.id, p]));
     const targetMap = new Map(db.select().from(targets).all().map((t) => [t.id, t.title]));
     const stageMap = new Map(db.select().from(stages).all().map((t) => [t.id, t.targetId]));
+    const taskCategoryMap = categoryAssignmentStore.readAll().tasks;
+    const categoryNames = categoryAssignmentStore.getCategoryNameMap();
     const selected = db.select().from(dailyFocusItems).all();
     const blockTaskIds = new Set(
       db
@@ -225,6 +240,8 @@ export const taskService = {
       .map((task) => {
         const profile = profiles.get(task.id);
         const owner = task.targetId ?? (task.stageId ? stageMap.get(task.stageId) : null);
+        const rawCatId = taskCategoryMap[task.id] ?? null;
+        const resolvedCatName = rawCatId ? (categoryNames.get(rawCatId) ?? null) : null;
         return {
           ...task,
           status: normalizeTaskStatus(task.status),
@@ -233,6 +250,8 @@ export const taskService = {
           estimate: profile ? (profile.estimateKnown ? task.estimatedMinutes : null) : task.estimatedMinutes,
           targetName: owner ? (targetMap.get(owner) ?? null) : null,
           owner: owner ?? null,
+          categoryId: resolvedCatName ? rawCatId : null,
+          categoryName: resolvedCatName,
           selectedDates: selected.filter((p) => p.taskId === task.id).map((p) => p.date),
           hasScheduledBlocks: blockTaskIds.has(task.id),
         };
@@ -284,6 +303,9 @@ export const taskService = {
           lastAlarmFiredKey: null,
         })
         .run();
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setTaskCategory(id, input.categoryId, tx);
+      }
       if (day) {
         tx.insert(dailyFocusItems)
           .values({
@@ -351,6 +373,9 @@ export const taskService = {
         .where(eq(tasks.id, id))
         .run();
 
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setTaskCategory(id, input.categoryId, tx);
+      }
       const preservedNextAction =
         input.nextAction !== undefined ? input.nextAction.trim() || null : (existingProfile?.nextAction ?? null);
 
@@ -415,6 +440,7 @@ export const taskService = {
       for (const b of blocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
       tx.delete(agendaEvents).where(eq(agendaEvents.taskId, id)).run();
       tx.delete(tasks).where(eq(tasks.id, id)).run();
+      categoryAssignmentStore.removeTaskCategory(id, tx);
       removeOrphanQuickTaskDetails(tx);
     });
     clearRingingAlarmIfMatches(id);

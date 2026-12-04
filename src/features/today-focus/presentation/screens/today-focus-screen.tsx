@@ -128,6 +128,7 @@ export const TodayFocusScreen: React.FC = () => {
   const prayerSchedule = usePrayerTimes();
   const {
     habits,
+    error: habitsError,
     addHabit,
     editHabit,
     removeHabit,
@@ -1160,6 +1161,7 @@ export const TodayFocusScreen: React.FC = () => {
             <HabitTrackerCard
               habits={habits}
               today={todayDate || formatLocalDate()}
+              error={habitsError}
               onToggleHabit={toggleHabit}
               onAddHabit={addHabit}
               onEditHabit={editHabit}

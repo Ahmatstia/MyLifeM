@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useRef } from 'react';
 import {
+  Alert,
   View,
   TextInput,
   Pressable,
@@ -50,6 +51,11 @@ export function ReviewScreen() {
   const [items, setItems] = useState<UnifiedTask[]>([]);
   const [day, setDay] = useState(today);
   const [notes, setNotes] = useState({ accomplishment: '', obstacle: '', nextAction: '' });
+  const [savedBaseline, setSavedBaseline] = useState({
+    accomplishment: '',
+    obstacle: '',
+    nextAction: '',
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -59,14 +65,40 @@ export function ReviewScreen() {
   const loadedDay = useRef<string | null>(null);
   const currentDay = useRef(day);
 
-  const selectDay = (nextDay: string) => {
-    if (saving.current) return;
+  const hasUnsavedNotes =
+    notes.accomplishment !== savedBaseline.accomplishment ||
+    notes.obstacle !== savedBaseline.obstacle ||
+    notes.nextAction !== savedBaseline.nextAction;
+
+  const commitSelectDay = (nextDay: string) => {
     currentDay.current = nextDay;
     loadedDay.current = null;
     setData(undefined);
-    setNotes({ accomplishment: '', obstacle: '', nextAction: '' });
+    const empty = { accomplishment: '', obstacle: '', nextAction: '' };
+    setNotes(empty);
+    setSavedBaseline(empty);
     setDay(nextDay);
     setSaved(false);
+  };
+
+  const selectDay = (nextDay: string) => {
+    if (saving.current || nextDay === day) return;
+    if (hasUnsavedNotes) {
+      Alert.alert(
+        'Refleksi belum disimpan',
+        'Pindah tanggal akan menghapus draf refleksi yang belum disimpan.',
+        [
+          { text: 'Batal', style: 'cancel' },
+          {
+            text: 'Pindah tanggal',
+            style: 'destructive',
+            onPress: () => commitSelectDay(nextDay),
+          },
+        ]
+      );
+      return;
+    }
+    commitSelectDay(nextDay);
   };
 
   const load = useCallback(async () => {
@@ -77,11 +109,13 @@ export function ReviewScreen() {
       setItems(all);
       if (loadedDay.current !== day) {
         loadedDay.current = day;
-        setNotes({
+        const loadedNotes = {
           accomplishment: review.note?.accomplishment ?? '',
           obstacle: review.note?.obstacle ?? '',
           nextAction: review.note?.nextAction ?? '',
-        });
+        };
+        setNotes(loadedNotes);
+        setSavedBaseline(loadedNotes);
       }
       setError('');
     } catch (e) {
@@ -392,7 +426,14 @@ export function ReviewScreen() {
           loading={busy}
           onPress={() =>
             void act(async () => {
-              await taskService.saveReview(day, notes.accomplishment, notes.obstacle, notes.nextAction);
+              const snapshot = { ...notes };
+              await taskService.saveReview(
+                day,
+                snapshot.accomplishment,
+                snapshot.obstacle,
+                snapshot.nextAction
+              );
+              setSavedBaseline(snapshot);
               setSaved(true);
             })
           }

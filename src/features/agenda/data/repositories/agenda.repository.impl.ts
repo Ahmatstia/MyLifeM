@@ -262,6 +262,9 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       tx.insert(agendaEvents).values(row).run();
       if (input.categoryId !== undefined) {
         categoryAssignmentStore.setAgendaCategory(id, input.categoryId, tx);
+        if (createdTaskId) {
+          categoryAssignmentStore.setTaskCategory(createdTaskId, input.categoryId, tx);
+        }
       }
       newRow = row;
     });
@@ -333,6 +336,9 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       tx.update(agendaEvents).set(patch).where(eq(agendaEvents.id, id)).run();
       if (input.categoryId !== undefined) {
         categoryAssignmentStore.setAgendaCategory(id, input.categoryId, tx);
+        if (nextTaskId) {
+          categoryAssignmentStore.setTaskCategory(nextTaskId, input.categoryId, tx);
+        }
       }
       updatedRow = { ...existing, ...patch };
     });
@@ -375,6 +381,11 @@ export class AgendaRepositoryImpl implements AgendaRepository {
         .set({ taskId: newTaskId, updatedAt: now })
         .where(eq(agendaEvents.id, id))
         .run();
+
+      const existingCategoryId = categoryAssignmentStore.readAll(tx).agenda[id] ?? null;
+      if (existingCategoryId) {
+        categoryAssignmentStore.setTaskCategory(newTaskId, existingCategoryId, tx);
+      }
 
       updatedRow = { ...existing, taskId: newTaskId, updatedAt: now };
       createdNewTask = true;

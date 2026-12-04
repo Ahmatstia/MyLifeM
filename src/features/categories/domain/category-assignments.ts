@@ -3,11 +3,13 @@ export const CATEGORY_ASSIGNMENTS_KEY = 'category_assignments_v1';
 export interface CategoryAssignments {
   agenda: Record<string, string>;
   weekly: Record<string, string>;
+  tasks: Record<string, string>;
 }
 
 export const EMPTY_CATEGORY_ASSIGNMENTS: CategoryAssignments = {
   agenda: {},
   weekly: {},
+  tasks: {},
 };
 
 const MAX_ASSIGNMENT_ENTRIES = 5000;
@@ -44,5 +46,6 @@ export function parseCategoryAssignmentsJson(raw: string): CategoryAssignments {
   return {
     agenda: rec.agenda === undefined ? {} : parseIdRecord(rec.agenda, 'agenda'),
     weekly: rec.weekly === undefined ? {} : parseIdRecord(rec.weekly, 'jadwal rutin'),
+    tasks: rec.tasks === undefined ? {} : parseIdRecord(rec.tasks, 'tugas'),
   };
 }

@@ -12,7 +12,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react-native';
-import { AppBottomSheet, Button } from '@/shared/ui';
+import { AppBottomSheet, Banner, Button } from '@/shared/ui';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { radius } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -29,6 +29,7 @@ import {
 export interface HabitTrackerCardProps {
   habits: HabitEntity[];
   today: string;
+  error?: string | null;
   onToggleHabit: (id: string, date: string) => void | Promise<void>;
   onAddHabit: (input: CreateHabitInput) => Promise<boolean>;
   onEditHabit: (id: string, input: CreateHabitInput) => Promise<boolean>;
@@ -68,6 +69,7 @@ function getToneBg(tone: HabitTone): string {
 export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
   habits,
   today,
+  error,
   onToggleHabit,
   onAddHabit,
   onEditHabit,
@@ -84,6 +86,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
   const [tone, setTone] = useState<HabitTone>('citron');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const openCreate = () => {
     setEditingHabit(null);
@@ -91,6 +94,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     setIcon('book');
     setTone('citron');
     setFormError('');
+    setSaveFailed(false);
     setSheetOpen(true);
   };
 
@@ -100,6 +104,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     setIcon(habit.icon);
     setTone(habit.tone);
     setFormError('');
+    setSaveFailed(false);
     setSheetOpen(true);
   };
 
@@ -111,17 +116,22 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     }
     setBusy(true);
     setFormError('');
+    setSaveFailed(false);
     const payload: CreateHabitInput = { title: title.trim(), icon, tone };
     const ok = editingHabit
       ? await onEditHabit(editingHabit.id, payload)
       : await onAddHabit(payload);
     setBusy(false);
     if (ok) {
+      setSaveFailed(false);
       setSheetOpen(false);
     } else {
-      setFormError('Kebiasaan belum tersimpan. Coba lagi.');
+      setSaveFailed(true);
     }
   };
+
+  const activeSheetError =
+    formError || (saveFailed ? error || 'Kebiasaan belum tersimpan. Coba lagi.' : '');
 
   const handleDelete = () => {
     if (!editingHabit) return;
@@ -170,6 +180,8 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
           <Plus size={18} color={botanical.ivory} strokeWidth={2.6} />
         </Pressable>
       </View>
+
+      {!sheetOpen && error ? <Banner variant="error" message={error} /> : null}
 
       {/* Empty State dengan Template 1-Ketuk */}
       {habits.length === 0 ? (
@@ -298,7 +310,11 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
       <AppBottomSheet
         visible={sheetOpen}
         onClose={() => {
-          if (!busy) setSheetOpen(false);
+          if (!busy) {
+            setFormError('');
+            setSaveFailed(false);
+            setSheetOpen(false);
+          }
         }}
         title={editingHabit ? 'Ubah kebiasaan' : 'Kebiasaan baru'}
         subtitle="Pilih kebiasaan ringan yang ingin kamu jaga setiap hari."
@@ -324,9 +340,9 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
         }
       >
         <View style={styles.sheetBody}>
-          {formError ? (
+          {activeSheetError ? (
             <View style={styles.errorStrip}>
-              <Text style={styles.errorText}>{formError}</Text>
+              <Text style={styles.errorText}>{activeSheetError}</Text>
             </View>
           ) : null}
 
@@ -338,6 +354,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
               onChangeText={(val) => {
                 setTitle(val);
                 if (formError) setFormError('');
+                if (saveFailed) setSaveFailed(false);
               }}
               placeholder="Contoh: Baca 15 menit, Tilawah, Minum air"
               placeholderTextColor={botanical.muted}

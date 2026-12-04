@@ -188,7 +188,15 @@ export const SettingsScreen: React.FC = () => {
     return matchesRegion && matchesQuery;
   });
 
+  const closeLocationPicker = () => {
+    if (!isSavingSettings) {
+      setCustomLocError(null);
+      setIsLocationPickerVisible(false);
+    }
+  };
+
   const handleSelectCityPreset = async (preset: PrayerLocationPreset) => {
+    setCustomLocError(null);
     const saved = await updateSetting({
       prayerCity: preset.cityName,
       prayerLatitude: preset.latitude,
@@ -221,7 +229,12 @@ export const SettingsScreen: React.FC = () => {
       prayerLatitude: latNum,
       prayerLongitude: lngNum,
     });
-    if (saved) setIsLocationPickerVisible(false);
+    if (saved) {
+      setCustomCityName('');
+      setCustomLat('');
+      setCustomLng('');
+      setIsLocationPickerVisible(false);
+    }
   };
 
   return (
@@ -257,7 +270,10 @@ export const SettingsScreen: React.FC = () => {
       <SectionHeading title="Lokasi dan jadwal azan" icon={Moon} />
       <View style={styles.cardGroup}>
         <Pressable
-          onPress={() => setIsLocationPickerVisible(true)}
+          onPress={() => {
+            setCustomLocError(null);
+            setIsLocationPickerVisible(true);
+          }}
           accessibilityRole="button"
           accessibilityLabel="Lokasi jadwal azan"
           style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
@@ -420,7 +436,7 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.settingItemContent}>
             <Text style={styles.settingItemTitle}>Kelola kategori</Text>
             <Text style={styles.settingItemSub}>
-              Satu daftar kategori untuk Target, Kalender, Rutin, dan Catatan Ide.
+              Satu daftar kategori untuk Target, Tugas, Kalender, Rutin, dan Catatan Ide.
             </Text>
           </View>
           <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
@@ -768,9 +784,7 @@ export const SettingsScreen: React.FC = () => {
       {/* Location Picker Sheet for Azan */}
       <AppBottomSheet
         visible={isLocationPickerVisible}
-        onClose={() => {
-          if (!isSavingSettings) setIsLocationPickerVisible(false);
-        }}
+        onClose={closeLocationPicker}
         title="Pilih Lokasi Jadwal Azan"
         subtitle="Jadwal waktu shalat dihitung akurat menggunakan metode Kemenag RI sesuai titik koordinat kotamu."
       >
@@ -876,7 +890,10 @@ export const SettingsScreen: React.FC = () => {
               accessibilityLabel="Nama kota atau kabupaten"
               value={customCityName}
               editable={!isSavingSettings}
-              onChangeText={setCustomCityName}
+              onChangeText={(val) => {
+                setCustomCityName(val);
+                if (customLocError) setCustomLocError(null);
+              }}
               placeholder="Masukkan nama kota atau kabupaten"
               placeholderTextColor={botanical.muted}
               style={styles.customInput}
@@ -886,7 +903,10 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Lintang lokasi"
                 value={customLat}
                 editable={!isSavingSettings}
-                onChangeText={setCustomLat}
+                onChangeText={(val) => {
+                  setCustomLat(val);
+                  if (customLocError) setCustomLocError(null);
+                }}
                 placeholder="Masukkan latitude"
                 placeholderTextColor={botanical.muted}
                 keyboardType="numbers-and-punctuation"
@@ -896,7 +916,10 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Bujur lokasi"
                 value={customLng}
                 editable={!isSavingSettings}
-                onChangeText={setCustomLng}
+                onChangeText={(val) => {
+                  setCustomLng(val);
+                  if (customLocError) setCustomLocError(null);
+                }}
                 placeholder="Masukkan longitude"
                 placeholderTextColor={botanical.muted}
                 keyboardType="numbers-and-punctuation"

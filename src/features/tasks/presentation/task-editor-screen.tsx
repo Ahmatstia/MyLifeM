@@ -20,6 +20,9 @@ import { formatLocalDate, localTimeToIso, shiftDate } from '@/shared/utils/local
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from './components/botanical-tokens';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
+import { getCategoryTone } from '@/features/categories/domain/category-palette';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -101,6 +104,7 @@ export function TaskEditorScreen() {
   }>();
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
+  const { categories = [] } = useCategories();
   const isTodayMode = today === '1' && !id;
   const [initialEditItem] = useState(() => (id ? taskService.getSnapshotSync?.(id)?.task ?? null : null));
   const saving = useRef(false);
@@ -123,6 +127,7 @@ export function TaskEditorScreen() {
         title: initialEditItem.title,
         description: initialEditItem.description ?? '',
         targetId: initialEditItem.owner,
+        categoryId: initialEditItem.categoryId ?? null,
         estimatedMinutes: initialEditItem.estimate,
         dueDate: initialEditItem.dueDate,
         deadlineTime: initialEditItem.profile?.deadlineTime,
@@ -139,6 +144,7 @@ export function TaskEditorScreen() {
       title: typeof prefillTitle === 'string' ? prefillTitle : '',
       description: typeof prefillNotes === 'string' ? prefillNotes : '',
       targetId: target ?? null,
+      categoryId: null,
       priority: 'MEDIUM',
       estimatedMinutes: isTodayMode ? 25 : null,
       alarmEnabled: false,
@@ -164,6 +170,7 @@ export function TaskEditorScreen() {
   const [datePickerKind, setDatePickerKind] = useState<'DEADLINE' | 'ALARM' | null>(null);
   const [timePickerKind, setTimePickerKind] = useState<'WORK' | 'DEADLINE' | 'ALARM' | null>(null);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -199,6 +206,7 @@ export function TaskEditorScreen() {
                   title: existingItem.title,
                   description: existingItem.description ?? '',
                   targetId: existingItem.owner,
+                  categoryId: existingItem.categoryId ?? null,
                   estimatedMinutes: existingItem.estimate,
                   dueDate: existingItem.dueDate,
                   deadlineTime: existingItem.profile?.deadlineTime,
@@ -415,6 +423,15 @@ export function TaskEditorScreen() {
             globalDefault={globalDefaultSound}
             onClose={() => setSoundSheetOpen(false)}
             onSelect={handleSelectAlarmSound}
+          />
+
+          <CategoryManagerModal
+            visible={categoryModalOpen}
+            onClose={() => setCategoryModalOpen(false)}
+            onSelectCategory={(catId) => {
+              setDraft((d) => ({ ...d, categoryId: catId }));
+              setCategoryModalOpen(false);
+            }}
           />
         </>
       }
@@ -768,10 +785,10 @@ export function TaskEditorScreen() {
         )}
       </View>
 
-      {/* Card 3: Prioritas & Target */}
+      {/* Card 3: Prioritas, Kategori & Target */}
       <View style={styles.card}>
         <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
-          Prioritas & target
+          Prioritas, kategori & target
         </AppText>
 
         <View style={styles.priorityGrid}>
@@ -799,6 +816,68 @@ export function TaskEditorScreen() {
               </Pressable>
             );
           })}
+        </View>
+
+        {/* Master Kategori (opsional) */}
+        <View style={styles.fieldBlock}>
+          <View style={styles.categoryHeaderRow}>
+            <AppText variant="labelMedium" color={botanical.muted}>
+              Kategori (opsional)
+            </AppText>
+            <Pressable
+              disabled={busy}
+              onPress={() => setCategoryModalOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Kelola kategori"
+              style={({ pressed }) => [styles.manageCatPill, pressed && styles.pressed]}
+            >
+              <AppText variant="labelSmall" color={botanical.petrol} style={styles.manageCatPillText}>
+                + Kelola
+              </AppText>
+            </Pressable>
+          </View>
+          <View style={styles.categoryWrap}>
+            <Pressable
+              disabled={busy}
+              onPress={() => setDraft((d) => ({ ...d, categoryId: null }))}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !draft.categoryId }}
+              style={[styles.categoryChip, !draft.categoryId && styles.choiceChipActive]}
+            >
+              <AppText
+                variant="labelMedium"
+                color={!draft.categoryId ? botanical.citron : botanical.ink}
+                style={{ fontFamily: !draft.categoryId ? botanicalFont.extrabold : botanicalFont.bold }}
+              >
+                Umum
+              </AppText>
+            </Pressable>
+            {categories.map((cat) => {
+              const active = draft.categoryId === cat.id;
+              const tone = getCategoryTone(cat.name);
+              return (
+                <Pressable
+                  key={cat.id}
+                  disabled={busy}
+                  onPress={() => setDraft((d) => ({ ...d, categoryId: cat.id }))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[
+                    styles.categoryChip,
+                    active && { backgroundColor: tone.bg, borderColor: tone.border },
+                  ]}
+                >
+                  <AppText
+                    variant="labelMedium"
+                    color={active ? tone.ink : botanical.ink}
+                    style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
+                  >
+                    {cat.name}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {owners.length > 0 && (
@@ -1040,6 +1119,36 @@ const styles = StyleSheet.create({
   targetScrollView: {
     flexGrow: 0,
     flexShrink: 0,
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  manageCatPill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  manageCatPillText: {
+    fontFamily: botanicalFont.extrabold,
+  },
+  categoryWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  categoryChip: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   targetScroll: {
     flexDirection: 'row',

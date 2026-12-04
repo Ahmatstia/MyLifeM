@@ -108,7 +108,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Kelola Kategori"
-      subtitle="Dipakai bersama di Target, Kalender, Rutin, dan Catatan Ide"
+      subtitle="Dipakai bersama di Target, Tugas, Kalender, Rutin, dan Catatan Ide"
     >
       {error && <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={refresh} />}
       {isLoading && <ActivityIndicator color={botanical.petrol} />}

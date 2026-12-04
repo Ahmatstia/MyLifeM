@@ -17,7 +17,7 @@ function readAssignments(conn: DbHandle = db, strict = false): CategoryAssignmen
     .where(eq(userSettings.key, CATEGORY_ASSIGNMENTS_KEY))
     .get();
   if (!row?.value) {
-    return { agenda: {}, weekly: {} };
+    return { agenda: {}, weekly: {}, tasks: {} };
   }
   try {
     return parseCategoryAssignmentsJson(row.value);
@@ -27,7 +27,7 @@ function readAssignments(conn: DbHandle = db, strict = false): CategoryAssignmen
         err instanceof Error ? err.message : 'Pemetaan kategori rusak. Perubahan dibatalkan agar data tidak hilang.'
       );
     }
-    return { ...EMPTY_CATEGORY_ASSIGNMENTS, agenda: {}, weekly: {} };
+    return { ...EMPTY_CATEGORY_ASSIGNMENTS, agenda: {}, weekly: {}, tasks: {} };
   }
 }
 
@@ -110,6 +110,24 @@ export const categoryAssignmentStore = {
     }
   },
 
+  setTaskCategory(taskId: string, categoryId: string | null, conn: DbHandle = db): void {
+    const current = readAssignments(conn, true);
+    if (categoryId && categoryId.trim()) {
+      current.tasks[taskId] = categoryId.trim();
+    } else {
+      delete current.tasks[taskId];
+    }
+    writeAssignments(current, conn);
+  },
+
+  removeTaskCategory(taskId: string, conn: DbHandle = db): void {
+    const current = readAssignments(conn);
+    if (Object.hasOwn(current.tasks, taskId)) {
+      delete current.tasks[taskId];
+      writeAssignments(current, conn);
+    }
+  },
+
   clearCategoryId(categoryId: string, conn: DbHandle = db): void {
     const current = readAssignments(conn);
     let dirty = false;
@@ -122,6 +140,12 @@ export const categoryAssignmentStore = {
     for (const [k, v] of Object.entries(current.weekly)) {
       if (v === categoryId) {
         delete current.weekly[k];
+        dirty = true;
+      }
+    }
+    for (const [k, v] of Object.entries(current.tasks)) {
+      if (v === categoryId) {
+        delete current.tasks[k];
         dirty = true;
       }
     }

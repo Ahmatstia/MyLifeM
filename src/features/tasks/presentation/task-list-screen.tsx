@@ -1,6 +1,7 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -24,6 +25,8 @@ import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
 import { radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { isTaskOverdue } from '../domain/deadline';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { getCategoryTone } from '@/features/categories/domain/category-palette';
 import {
   botanical,
   botanicalFont,
@@ -69,9 +72,11 @@ function FourPointStar({ size = 20, color = STAR_GOLD }: { size?: number; color?
 export function TaskListScreen() {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
+  const { categories = [] } = useCategories();
 
   const [items, setItems] = useState<UnifiedTask[]>(() => taskService.listSync?.() ?? []);
   const [filter, setFilter] = useState<TaskFilterKey>('ALL');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -93,6 +98,12 @@ export function TaskListScreen() {
       void load();
     }, [load])
   );
+
+  useEffect(() => {
+    if (selectedCategoryId && !categories.some((c) => c.id === selectedCategoryId)) {
+      setSelectedCategoryId(null);
+    }
+  }, [categories, selectedCategoryId]);
 
   const act = async (work: () => Promise<unknown>) => {
     if (saving.current) return;
@@ -143,11 +154,13 @@ export function TaskListScreen() {
                 : active && item.planningState === filter;
     const q = search.trim().toLocaleLowerCase();
     if (!matches) return false;
+    if (selectedCategoryId && item.categoryId !== selectedCategoryId) return false;
     if (!q) return true;
     return (
       item.title.toLocaleLowerCase().includes(q) ||
       (item.description?.toLocaleLowerCase().includes(q) ?? false) ||
-      (item.targetName?.toLocaleLowerCase().includes(q) ?? false)
+      (item.targetName?.toLocaleLowerCase().includes(q) ?? false) ||
+      (item.categoryName?.toLocaleLowerCase().includes(q) ?? false)
     );
   });
 
@@ -158,7 +171,10 @@ export function TaskListScreen() {
       return;
     }
     void act(async () => {
-      await taskService.create({ title });
+      await taskService.create({
+        title,
+        ...(selectedCategoryId ? { categoryId: selectedCategoryId } : {}),
+      });
       setTitle('');
       if (filter === 'DONE' || filter === 'CANCELLED' || filter === 'SCHEDULED' || filter === 'SOMEDAY') {
         setFilter('INBOX');
@@ -411,6 +427,58 @@ export function TaskListScreen() {
         })}
       </View>
 
+      {/* 3b. Baris Filter Master Kategori (jika tersedia) */}
+      {categories.length > 0 ? (
+        <View style={styles.catFilterWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.catFilterScroll}
+            contentContainerStyle={styles.catFilterRow}
+          >
+            <Pressable
+              onPress={() => setSelectedCategoryId(null)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: selectedCategoryId === null }}
+              style={({ pressed }) => [
+                styles.catFilterPill,
+                selectedCategoryId === null && styles.catFilterPillActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.catFilterText,
+                  selectedCategoryId === null && styles.catFilterTextActive,
+                ]}
+              >
+                Semua kategori
+              </Text>
+            </Pressable>
+            {categories.map((cat) => {
+              const active = selectedCategoryId === cat.id;
+              return (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => setSelectedCategoryId(active ? null : cat.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [
+                    styles.catFilterPill,
+                    active && styles.catFilterPillActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.catFilterText, active && styles.catFilterTextActive]}>
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {/* 4. Kapsul Tangkap Cepat Sand + Tombol Bulat Solid Petrol ↑ */}
       <View style={styles.captureBar}>
         <FourPointStar size={20} color={STAR_GOLD} />
@@ -523,6 +591,24 @@ export function TaskListScreen() {
 
                   <View style={styles.metaRow}>
                     <View style={[styles.priorityDot, { backgroundColor: dotColor }]} />
+                    {item.categoryName ? (
+                      <View
+                        style={[
+                          styles.taskCatPill,
+                          { backgroundColor: getCategoryTone(item.categoryName).bg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.taskCatPillText,
+                            { color: getCategoryTone(item.categoryName).ink },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.categoryName}
+                        </Text>
+                      </View>
+                    ) : null}
                     <Text style={styles.metaText} numberOfLines={1}>
                       {metaLine}
                     </Text>
@@ -1078,6 +1164,55 @@ const styles = StyleSheet.create({
     fontFamily: botanicalFont.bold,
     fontSize: 12,
     color: botanical.petrol,
+  },
+  catFilterWrap: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  catFilterScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  catFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  catFilterPill: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catFilterPillActive: {
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
+  },
+  catFilterText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.ink,
+  },
+  catFilterTextActive: {
+    fontFamily: botanicalFont.extrabold,
+    color: botanical.citron,
+  },
+  taskCatPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    maxWidth: 110,
+  },
+  taskCatPillText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 10,
+    lineHeight: 14,
   },
   pressed: {
     opacity: 0.76,
