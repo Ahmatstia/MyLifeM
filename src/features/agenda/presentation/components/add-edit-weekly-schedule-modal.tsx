@@ -98,7 +98,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
         setStartTime(initialScheduleType === 'ROUTINE' ? '05:00' : '08:00');
         setEndTime(initialScheduleType === 'ROUTINE' ? '06:00' : '10:00');
         setScheduleType(initialScheduleType || 'COLLEGE');
-        setSelectedCategoryId(categories[0]?.id ?? null);
+        setSelectedCategoryId(null);
         setLocation('');
         setNotes('');
         setReminderMinutes(initialScheduleType === 'ROUTINE' ? null : 15);
@@ -107,6 +107,12 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
       setErrorMessage(null);
     }
   }, [visible, initialData, defaultDayOfWeek, initialScheduleType]);
+
+  useEffect(() => {
+    if (visible && !initialData && selectedCategoryId === null && categories.length > 0) {
+      setSelectedCategoryId(categories[0].id);
+    }
+  }, [visible, initialData, selectedCategoryId, categories]);
 
   const validateTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim());
 

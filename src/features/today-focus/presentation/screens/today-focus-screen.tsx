@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { DayPlanPanel } from '@/features/tasks/presentation/day-plan-panel';
+import { IdeaNotesWidget } from '@/features/notes/presentation/components/idea-notes-widget';
 import { taskService } from '@/features/tasks/data/task.service';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -755,13 +755,10 @@ export const TodayFocusScreen: React.FC = () => {
               </View>
             </View>
 
-            {/* 3. Baris 2 Blob Organik: Azan (Peach) & Kapasitas Hari Ini (Citron) */}
+            {/* 3. Baris 2 Blob Organik: Azan (Peach) & Catatan Ide (Citron) */}
             <View style={[styles.blobGrid, largeText && styles.blobGridStacked]}>
               <PrayerTimesWidget schedule={prayerSchedule} />
-              <DayPlanPanel
-                revision={focusItems.map((item) => item.taskId + item.isCompleted).join(',')}
-                onChange={refresh}
-              />
+              <IdeaNotesWidget />
             </View>
 
             {/* 4. Rutinitas dan timeline (Langsung di atas kanvas Ivory) */}
