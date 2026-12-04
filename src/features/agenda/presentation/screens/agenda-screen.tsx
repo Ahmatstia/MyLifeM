@@ -360,6 +360,26 @@ export const AgendaScreen: React.FC = () => {
 
                   {selectedBlock.kind === 'EVENT' && selectedBlock.event ? (
                     <>
+                      <View style={styles.menuDivider} />
+                      <Pressable
+                        onPress={() => {
+                          const ev = selectedBlock.event!;
+                          setSelectedBlock(null);
+                          router.push({ pathname: '/agenda/new', params: { id: ev.id } });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ubah agenda ${selectedBlock.event.title}`}
+                        style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                      >
+                        <View style={styles.menuCopy}>
+                          <Text style={styles.menuTitle}>Ubah agenda</Text>
+                          <Text style={styles.menuSub}>
+                            Edit judul, tanggal, jam, kategori, pengingat, atau lokasi
+                          </Text>
+                        </View>
+                        <ChevronRight size={16} color={botanical.muted} />
+                      </Pressable>
+
                       {selectedBlock.event.taskId ? (
                         <>
                           <View style={styles.menuDivider} />
@@ -427,6 +447,23 @@ export const AgendaScreen: React.FC = () => {
                     <Text style={styles.menuTitle}>
                       {selectedAllDayEvent.isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
                     </Text>
+                  </View>
+                  <ChevronRight size={16} color={botanical.muted} />
+                </Pressable>
+                <View style={styles.menuDivider} />
+                <Pressable
+                  onPress={() => {
+                    const ev = selectedAllDayEvent;
+                    setSelectedAllDayEvent(null);
+                    router.push({ pathname: '/agenda/new', params: { id: ev.id } });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ubah agenda ${selectedAllDayEvent.title}`}
+                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                >
+                  <View style={styles.menuCopy}>
+                    <Text style={styles.menuTitle}>Ubah agenda</Text>
+                    <Text style={styles.menuSub}>Edit judul, tanggal, kategori, atau lokasi</Text>
                   </View>
                   <ChevronRight size={16} color={botanical.muted} />
                 </Pressable>

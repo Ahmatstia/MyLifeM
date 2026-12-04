@@ -76,6 +76,20 @@ export function useAgenda() {
     await loadEvents();
     return true;
   };
+  const editEvent = async (id: string, input: CreateAgendaInput): Promise<boolean> => {
+    let updated: AgendaEventEntity;
+    try { updated = await agendaRepository.updateEvent(id, input); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Perubahan agenda belum tersimpan.'); return false; }
+    await syncReminders(true);
+    const trigger = reminderTrigger(updated);
+    if (trigger !== null && trigger <= Date.now()) {
+      const message = 'Perubahan agenda tersimpan. Waktu pengingat sudah lewat sehingga pengingat untuk agenda ini tidak dijadwalkan.';
+      setReminderWarning(message);
+      useNotificationStore.getState().publish({ id: 'calendar-past', kind: 'calendar', title: 'Waktu pengingat sudah lewat', message }, 'calendar-past');
+    }
+    await loadEvents();
+    return true;
+  };
   const toggleEvent = async (id: string, currentCompleted: boolean) => {
     try { await agendaRepository.toggleEventCompletion(id, !currentCompleted); }
     catch { setError('Status agenda belum tersimpan. Coba lagi.'); return; }
@@ -123,6 +137,7 @@ export function useAgenda() {
     refresh,
     syncReminders,
     addEvent,
+    editEvent,
     toggleEvent,
     removeEvent,
     toggleWeeklyOccurrence,

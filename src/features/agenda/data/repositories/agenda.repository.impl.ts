@@ -62,6 +62,11 @@ export class AgendaRepositoryImpl implements AgendaRepository {
     return rows.map(mapToAgendaEntity).filter(event => occursOnDate(event, dateStr)).sort((a, b) => Number(b.isAllDay) - Number(a.isAllDay) || a.startTime.localeCompare(b.startTime));
   }
 
+  async getEventById(id: string): Promise<AgendaEventEntity | null> {
+    const row = db.select().from(agendaEvents).where(eq(agendaEvents.id, id)).get();
+    return row ? mapToAgendaEntity(row) : null;
+  }
+
   async getReminderEvents(): Promise<AgendaEventEntity[]> {
     const rows = await db.select().from(agendaEvents).where(sql`${agendaEvents.isCompleted} = 0 AND ${agendaEvents.isAllDay} = 0 AND ${agendaEvents.reminderMinutes} IS NOT NULL`);
     const activeAlarmMsByTask = new Map<string, number>();
@@ -118,6 +123,40 @@ export class AgendaRepositoryImpl implements AgendaRepository {
 
     await db.insert(agendaEvents).values(newRow);
     return mapToAgendaEntity(newRow);
+  }
+
+  async updateEvent(id: string, input: CreateAgendaInput): Promise<AgendaEventEntity> {
+    input = validateAgenda(input);
+    const now = new Date().toISOString();
+    let updatedRow: AgendaEvent | null = null;
+
+    db.transaction((tx) => {
+      const existing = tx.select().from(agendaEvents).where(eq(agendaEvents.id, id)).get();
+      if (!existing) throw new Error('Agenda tidak ditemukan.');
+
+      const patch = {
+        title: input.title.trim(),
+        description: input.description?.trim() || null,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        isAllDay: input.isAllDay ? 1 : 0,
+        eventType: input.eventType || existing.eventType || 'WORK',
+        location: input.location?.trim() || null,
+        reminderMinutes: input.isAllDay
+          ? null
+          : input.reminderMinutes === undefined
+            ? existing.reminderMinutes
+            : input.reminderMinutes,
+        updatedAt: now,
+      };
+
+      tx.update(agendaEvents).set(patch).where(eq(agendaEvents.id, id)).run();
+      updatedRow = { ...existing, ...patch };
+    });
+
+    if (!updatedRow) throw new Error('Agenda tidak ditemukan.');
+    if ((updatedRow as AgendaEvent).taskId) notifyTaskChanges();
+    return mapToAgendaEntity(updatedRow);
   }
 
   async toggleEventCompletion(id: string, isCompleted: boolean): Promise<void> {

@@ -1,5 +1,5 @@
 import { AppSwitch as Switch } from '@/shared/ui/app-switch';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   TextInput,
@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -25,9 +26,20 @@ import {
   VisualTimePickerSheet,
   formatIndonesianDateShort,
 } from '@/shared/ui/date-time-picker-sheet';
-import { localTimeToIso, shiftDate, formatLocalDate, isDateOnly } from '@/shared/utils/local-date';
+import {
+  localTimeToIso,
+  shiftDate,
+  formatLocalDate,
+  isDateOnly,
+  parseInstant,
+} from '@/shared/utils/local-date';
+import { agendaRepository } from '../../data/repositories/agenda.repository.impl';
 import { useAgenda } from '../hooks/use-agenda';
 import type { AgendaEventType } from '../../domain/entities/agenda.entity';
+
+function formatClockHHMM(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
 
 const EVENT_TYPES: {
   type: AgendaEventType;
@@ -52,13 +64,15 @@ export const CreateAgendaScreen: React.FC = () => {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
 
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; id?: string }>();
+  const editingId = typeof params.id === 'string' && params.id.trim() ? params.id.trim() : null;
+  const isEditMode = editingId !== null;
   const initialDate =
     typeof params.date === 'string' && isDateOnly(params.date)
       ? params.date
       : formatLocalDate(new Date());
 
-  const { addEvent } = useAgenda();
+  const { addEvent, editEvent } = useAgenda();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -70,6 +84,7 @@ export const CreateAgendaScreen: React.FC = () => {
   const [endTimeStr, setEndTimeStr] = useState('10:00');
   const [location, setLocation] = useState('');
   const [reminderMinutes, setReminderMinutes] = useState<number | null>(10);
+  const [isLoadingInitial, setIsLoadingInitial] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -77,8 +92,57 @@ export const CreateAgendaScreen: React.FC = () => {
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [timePickerKind, setTimePickerKind] = useState<'START' | 'END' | null>(null);
 
+  useEffect(() => {
+    if (!editingId) {
+      setIsLoadingInitial(false);
+      return;
+    }
+    let active = true;
+    setIsLoadingInitial(true);
+    agendaRepository
+      .getEventById(editingId)
+      .then((ev) => {
+        if (!active) return;
+        if (!ev) {
+          setErrorMessage('Agenda tidak ditemukan atau sudah dihapus.');
+          setIsLoadingInitial(false);
+          return;
+        }
+        setTitle(ev.title);
+        setDescription(ev.description ?? '');
+        setEventType(ev.eventType);
+        setIsAllDay(ev.isAllDay);
+        setLocation(ev.location ?? '');
+        setReminderMinutes(ev.isAllDay ? null : ev.reminderMinutes);
+
+        if (ev.isAllDay) {
+          setFormDate(isDateOnly(ev.startTime) ? ev.startTime : formatLocalDate(parseInstant(ev.startTime)));
+          setEndsTomorrow(false);
+        } else {
+          const startDate = parseInstant(ev.startTime);
+          const endDate = parseInstant(ev.endTime);
+          const startLocalDay = formatLocalDate(startDate);
+          const endLocalDay = formatLocalDate(endDate);
+          setFormDate(startLocalDay);
+          setStartTimeStr(formatClockHHMM(startDate));
+          setEndTimeStr(formatClockHHMM(endDate));
+          setEndsTomorrow(endLocalDay > startLocalDay);
+        }
+        setErrorMessage(null);
+        setIsLoadingInitial(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setErrorMessage('Gagal memuat detail agenda.');
+        setIsLoadingInitial(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [editingId]);
+
   const handleSubmit = async () => {
-    if (submitting.current) return;
+    if (submitting.current || isLoadingInitial) return;
     if (!title.trim()) {
       setErrorMessage('Judul agenda tidak boleh kosong.');
       return;
@@ -100,7 +164,7 @@ export const CreateAgendaScreen: React.FC = () => {
       submitting.current = true;
       setIsSubmitting(true);
 
-      const success = await addEvent({
+      const payload = {
         title: title.trim(),
         description: description.trim() || undefined,
         startTime: startIso,
@@ -109,12 +173,20 @@ export const CreateAgendaScreen: React.FC = () => {
         eventType,
         location: location.trim() || undefined,
         reminderMinutes: isAllDay ? null : reminderMinutes,
-      });
+      };
+
+      const success = editingId
+        ? await editEvent(editingId, payload)
+        : await addEvent(payload);
 
       if (success) {
         backOrHome();
       } else {
-        setErrorMessage('Gagal menyimpan agenda. Silakan coba lagi.');
+        setErrorMessage(
+          editingId
+            ? 'Gagal menyimpan perubahan agenda. Silakan coba lagi.'
+            : 'Gagal menyimpan agenda. Silakan coba lagi.'
+        );
       }
     } catch (error) {
       setErrorMessage(
@@ -163,13 +235,22 @@ export const CreateAgendaScreen: React.FC = () => {
         style={styles.keyboardContainer}
       >
         <FormScreenHeader
-          title="Buat agenda"
+          title={isEditMode ? 'Ubah agenda' : 'Buat agenda'}
           onBack={() => {
             if (!submitting.current) backOrHome();
           }}
         />
 
         {errorMessage ? <Banner variant="error" message={errorMessage} /> : null}
+
+        {isLoadingInitial ? (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator size="small" color={botanical.petrol} />
+            <AppText variant="bodySmall" color={botanical.muted}>
+              Memuat detail agenda…
+            </AppText>
+          </View>
+        ) : null}
 
         {/* Card 1: Judul & Catatan */}
         <View style={styles.card}>
@@ -347,7 +428,13 @@ export const CreateAgendaScreen: React.FC = () => {
         </View>
 
         <View style={styles.ctaWrap}>
-          <Button title="Simpan agenda" variant="accent" loading={isSubmitting} onPress={handleSubmit} />
+          <Button
+            title={isEditMode ? 'Simpan perubahan' : 'Simpan agenda'}
+            variant="accent"
+            loading={isSubmitting}
+            disabled={isLoadingInitial}
+            onPress={handleSubmit}
+          />
         </View>
       </KeyboardAvoidingView>
     </Screen>
@@ -357,6 +444,17 @@ export const CreateAgendaScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screenBg: { backgroundColor: botanical.ivory },
   keyboardContainer: { flex: 1, gap: space[3] },
+  loadingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 22,
+    padding: 16,
+  },
   card: {
     backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
