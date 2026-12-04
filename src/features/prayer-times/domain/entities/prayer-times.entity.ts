@@ -52,4 +52,5 @@ export const INDONESIA_PRAYER_CITIES: PrayerLocationPreset[] = [
   { id: 'jayapura', cityName: 'Jayapura (WIT)', region: 'WIT', latitude: -2.5337, longitude: 140.7181 },
   { id: 'ambon', cityName: 'Ambon (WIT)', region: 'WIT', latitude: -3.6954, longitude: 128.1814 },
   { id: 'sorong', cityName: 'Sorong (WIT)', region: 'WIT', latitude: -0.8762, longitude: 131.2558 },
+  
 ];

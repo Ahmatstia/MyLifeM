@@ -13,7 +13,9 @@ import type {
 
 const HOUR_HEIGHT = 82;
 const TIME_COL_WIDTH = 52;
-const MIN_BLOCK_HEIGHT = 64;
+const MIN_BLOCK_HEIGHT = 58;
+const COMPACT_HEIGHT_THRESHOLD = 86;
+const MIN_VISUAL_MINUTES = Math.ceil((MIN_BLOCK_HEIGHT / HOUR_HEIGHT) * 60);
 const COL_GAP = 6;
 
 export type TimeBlockTone = 'petrol' | 'teal' | 'peach' | 'cancelled';
@@ -100,26 +102,30 @@ function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
   positioned: PositionedBlock[];
   conflictZones: ConflictZone[];
 } {
+  const visualEnd = (b: UnifiedCalendarBlock) =>
+    Math.max(b.endMin, b.startMin + MIN_VISUAL_MINUTES);
+
   const sorted = [...blocks].sort(
-    (a, b) => a.startMin - b.startMin || b.endMin - a.endMin
+    (a, b) => a.startMin - b.startMin || visualEnd(b) - visualEnd(a)
   );
 
-  // Kelompokkan blok yang saling bertumpuk secara waktu
+  // Kelompokkan blok yang saling bertumpuk secara visual agar blok pendek (1–30 mnt) tidak saling menutup
   const groups: UnifiedCalendarBlock[][] = [];
   let currentGroup: UnifiedCalendarBlock[] = [];
   let groupEnd = -1;
 
   for (const block of sorted) {
+    const vEnd = visualEnd(block);
     if (currentGroup.length === 0) {
       currentGroup = [block];
-      groupEnd = block.endMin;
+      groupEnd = vEnd;
     } else if (block.startMin < groupEnd) {
       currentGroup.push(block);
-      groupEnd = Math.max(groupEnd, block.endMin);
+      groupEnd = Math.max(groupEnd, vEnd);
     } else {
       groups.push(currentGroup);
       currentGroup = [block];
-      groupEnd = block.endMin;
+      groupEnd = vEnd;
     }
   }
   if (currentGroup.length > 0) groups.push(currentGroup);
@@ -132,12 +138,13 @@ function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
     const assigned: { block: UnifiedCalendarBlock; col: number }[] = [];
 
     for (const block of group) {
+      const vEnd = visualEnd(block);
       let colIdx = colEnds.findIndex((end) => end <= block.startMin);
       if (colIdx === -1) {
         colIdx = colEnds.length;
-        colEnds.push(block.endMin);
+        colEnds.push(vEnd);
       } else {
-        colEnds[colIdx] = block.endMin;
+        colEnds[colIdx] = vEnd;
       }
       assigned.push({ block, col: colIdx });
     }
@@ -148,11 +155,12 @@ function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
     }
 
     if (totalCols > 1) {
-      // Cari rentang waktu di mana >= 2 blok benar-benar bertumpuk
+      // Zona arsir konflik hanya untuk bentrok waktu nyata (bukan blok pendek berurutan)
       let overlapStart = Infinity;
       let overlapEnd = -Infinity;
       for (let i = 0; i < group.length; i++) {
         for (let j = i + 1; j < group.length; j++) {
+          if (!group[i].hasConflict || !group[j].hasConflict) continue;
           const s = Math.max(group[i].startMin, group[j].startMin);
           const e = Math.min(group[i].endMin, group[j].endMin);
           if (s < e) {
@@ -208,7 +216,7 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
   for (const occ of sortedWeekly) {
     const startMin = parseClockMinutes(occ.schedule.startTime);
     const rawEnd = parseClockMinutes(occ.schedule.endTime);
-    const endMin = Math.max(startMin + 30, rawEnd > startMin ? rawEnd : startMin + 60);
+    const endMin = rawEnd > startMin ? rawEnd : startMin + 60;
     const isCommitment = occ.schedule.scheduleType === 'COLLEGE' || occ.schedule.scheduleType === 'WORK';
     const tone = pickTone(isCommitment, occ.isCancelled, commitmentCounter);
     if (isCommitment && !occ.isCancelled) commitmentCounter++;
@@ -241,10 +249,10 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
     const endMs = endDate.getTime();
     const startedBeforeToday = startMs < dayStartMs;
     const clampedStartMs = Math.max(startMs, dayStartMs);
-    const clampedEndMs = Math.min(Math.max(endMs, clampedStartMs + 30 * 60_000), dayEndMs);
+    const clampedEndMs = Math.min(Math.max(endMs, clampedStartMs + 60_000), dayEndMs);
 
     const startMin = Math.floor((clampedStartMs - dayStartMs) / 60_000);
-    const endMin = Math.max(startMin + 30, Math.ceil((clampedEndMs - dayStartMs) / 60_000));
+    const endMin = Math.max(startMin + 1, Math.ceil((clampedEndMs - dayStartMs) / 60_000));
     const isCommitment = ev.eventType === 'WORK' || ev.eventType === 'MEETING';
     const tone = pickTone(isCommitment, false, commitmentCounter);
     if (isCommitment) commitmentCounter++;
@@ -382,6 +390,7 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
               const top = minToY(block.startMin);
               const rawHeight = ((block.endMin - block.startMin) / 60) * HOUR_HEIGHT;
               const height = Math.max(MIN_BLOCK_HEIGHT, rawHeight - 2);
+              const isCompact = height < COMPACT_HEIGHT_THRESHOLD;
               const totalGap = (block.totalCols - 1) * COL_GAP;
               const colWidth = Math.max(88, (effectiveWidth - totalGap) / block.totalCols);
               const left = block.col * (colWidth + COL_GAP);
@@ -408,6 +417,33 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
                 block.isCancelled ? 'Diliburkan hari ini' : null,
               ].filter(Boolean);
 
+              const checkboxEl = !isCancelled ? (
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    if (block.kind === 'EVENT' && block.event) {
+                      onToggleEvent(block.event);
+                    } else if (block.kind === 'WEEKLY' && block.occurrence) {
+                      onToggleWeekly(block.occurrence);
+                    }
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: block.isCompleted }}
+                  accessibilityLabel={`${block.isCompleted ? 'Buka kembali' : 'Selesaikan'} ${block.title}`}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.checkboxBox,
+                    block.tone === 'petrol' ? styles.checkboxLight : styles.checkboxDark,
+                    block.isCompleted && styles.checkboxChecked,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {block.isCompleted ? (
+                    <Check size={14} color={botanical.petrol} strokeWidth={3} />
+                  ) : null}
+                </Pressable>
+              ) : null;
+
               return (
                 <View
                   key={block.id}
@@ -429,102 +465,140 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
                     onPress={() => onPressBlock(block)}
                     accessibilityRole="button"
                     accessibilityLabel={a11yParts.join(', ')}
-                    style={({ pressed }) => [styles.blockInner, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                      isCompact ? styles.blockInnerCompact : styles.blockInner,
+                      pressed && styles.pressed,
+                    ]}
                   >
-                    <View style={styles.blockTop}>
-                      <Text
-                        style={[
-                          styles.blockTime,
-                          isLightText ? styles.textLightMuted : styles.textDarkMuted,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {block.timeRangeLabel}
-                      </Text>
+                    {isCompact ? (
+                      <>
+                        {/* Mode Ringkas (1–60 menit): teks kiri + checkbox kanan sejajar tengah agar tidak pernah terpotong */}
+                        <View style={styles.compactCopy}>
+                          <View style={styles.compactMetaRow}>
+                            {block.isRecurring ? (
+                              <RefreshCw
+                                size={10}
+                                color={
+                                  block.tone === 'petrol'
+                                    ? botanical.citron
+                                    : block.tone === 'teal'
+                                      ? botanical.petrolDeep
+                                      : botanical.ink
+                                }
+                                strokeWidth={2.3}
+                              />
+                            ) : null}
+                            <Text
+                              style={[
+                                styles.blockTime,
+                                isLightText ? styles.textLightMuted : styles.textDarkMuted,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {`${block.timeRangeLabel} · ${block.categoryLabel}`}
+                            </Text>
+                          </View>
 
-                      <Text
-                        style={[
-                          styles.blockTitle,
-                          isLightText ? styles.textLight : styles.textDark,
-                          (block.isCompleted || isCancelled) && styles.textStrike,
-                        ]}
-                        numberOfLines={height >= 110 ? 3 : 2}
-                      >
-                        {block.title}
-                      </Text>
+                          <Text
+                            style={[
+                              styles.blockTitleCompact,
+                              isLightText ? styles.textLight : styles.textDark,
+                              (block.isCompleted || isCancelled) && styles.textStrike,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {block.title}
+                          </Text>
 
-                      {block.startedBeforeToday ? (
-                        <Text
-                          style={[
-                            styles.blockOvernight,
-                            isLightText ? styles.textLightMuted : styles.textDarkMuted,
-                          ]}
-                          numberOfLines={1}
-                        >
-                          Berlanjut dari hari sebelumnya
-                        </Text>
-                      ) : isCancelled ? (
-                        <Text style={styles.blockOvernight} numberOfLines={1}>
-                          Diliburkan hari ini
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    <View style={styles.blockFooter}>
-                      <View style={styles.blockCategoryRow}>
-                        {block.isRecurring ? (
-                          <RefreshCw
-                            size={12}
-                            color={
-                              block.tone === 'petrol'
-                                ? botanical.citron
-                                : block.tone === 'teal'
-                                  ? botanical.petrolDeep
-                                  : botanical.ink
-                            }
-                            strokeWidth={2.3}
-                          />
-                        ) : null}
-                        <Text
-                          style={[
-                            styles.blockCategory,
-                            isLightText ? styles.textLightSubtle : styles.textDarkSubtle,
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {block.categoryLabel}
-                        </Text>
-                      </View>
-
-                      {!isCancelled ? (
-                        <Pressable
-                          onPress={(e) => {
-                            e.stopPropagation?.();
-                            if (block.kind === 'EVENT' && block.event) {
-                              onToggleEvent(block.event);
-                            } else if (block.kind === 'WEEKLY' && block.occurrence) {
-                              onToggleWeekly(block.occurrence);
-                            }
-                          }}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: block.isCompleted }}
-                          accessibilityLabel={`${block.isCompleted ? 'Buka kembali' : 'Selesaikan'} ${block.title}`}
-                          hitSlop={10}
-                          style={({ pressed }) => [
-                            styles.checkboxBox,
-                            block.tone === 'petrol'
-                              ? styles.checkboxLight
-                              : styles.checkboxDark,
-                            block.isCompleted && styles.checkboxChecked,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          {block.isCompleted ? (
-                            <Check size={14} color={botanical.petrol} strokeWidth={3} />
+                          {block.startedBeforeToday ? (
+                            <Text
+                              style={[
+                                styles.blockOvernight,
+                                isLightText ? styles.textLightMuted : styles.textDarkMuted,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              Berlanjut dari hari sebelumnya
+                            </Text>
+                          ) : isCancelled ? (
+                            <Text style={styles.blockOvernight} numberOfLines={1}>
+                              Diliburkan hari ini
+                            </Text>
                           ) : null}
-                        </Pressable>
-                      ) : null}
-                    </View>
+                        </View>
+                        {checkboxEl}
+                      </>
+                    ) : (
+                      <>
+                        <View style={styles.blockTop}>
+                          <Text
+                            style={[
+                              styles.blockTime,
+                              isLightText ? styles.textLightMuted : styles.textDarkMuted,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {block.timeRangeLabel}
+                          </Text>
+
+                          <Text
+                            style={[
+                              styles.blockTitle,
+                              isLightText ? styles.textLight : styles.textDark,
+                              (block.isCompleted || isCancelled) && styles.textStrike,
+                            ]}
+                            numberOfLines={height >= 110 ? 3 : 2}
+                          >
+                            {block.title}
+                          </Text>
+
+                          {block.startedBeforeToday ? (
+                            <Text
+                              style={[
+                                styles.blockOvernight,
+                                isLightText ? styles.textLightMuted : styles.textDarkMuted,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              Berlanjut dari hari sebelumnya
+                            </Text>
+                          ) : isCancelled ? (
+                            <Text style={styles.blockOvernight} numberOfLines={1}>
+                              Diliburkan hari ini
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        <View style={styles.blockFooter}>
+                          <View style={styles.blockCategoryRow}>
+                            {block.isRecurring ? (
+                              <RefreshCw
+                                size={12}
+                                color={
+                                  block.tone === 'petrol'
+                                    ? botanical.citron
+                                    : block.tone === 'teal'
+                                      ? botanical.petrolDeep
+                                      : botanical.ink
+                                }
+                                strokeWidth={2.3}
+                              />
+                            ) : null}
+                            <Text
+                              style={[
+                                styles.blockCategory,
+                                isLightText ? styles.textLightSubtle : styles.textDarkSubtle,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {block.categoryLabel}
+                            </Text>
+                          </View>
+
+                          {checkboxEl}
+                        </View>
+                      </>
+                    )}
                   </Pressable>
                 </View>
               );
@@ -644,6 +718,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
     justifyContent: 'space-between',
+  },
+  blockInnerCompact: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+  },
+  compactCopy: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+    gap: 1,
+  },
+  compactMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  blockTitleCompact: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 15,
+    lineHeight: 19,
+    letterSpacing: -0.2,
   },
   blockTop: {
     gap: 1,
