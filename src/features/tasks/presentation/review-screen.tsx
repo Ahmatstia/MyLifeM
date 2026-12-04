@@ -18,7 +18,8 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react-native';
-import { Screen, AppText, Button, Banner, FormScreenHeader } from '@/shared/ui';
+import { Screen, AppText, Button, Banner, FormScreenHeader, animateLayout } from '@/shared/ui';
+import { hapticSelection, hapticSuccess } from '@/shared/utils/haptics';
 import {
   VisualDatePickerSheet,
   formatIndonesianDateShort,
@@ -71,6 +72,8 @@ export function ReviewScreen() {
     notes.nextAction !== savedBaseline.nextAction;
 
   const commitSelectDay = (nextDay: string) => {
+    hapticSelection();
+    animateLayout();
     currentDay.current = nextDay;
     loadedDay.current = null;
     setData(undefined);
@@ -433,6 +436,7 @@ export function ReviewScreen() {
                 snapshot.obstacle,
                 snapshot.nextAction
               );
+              hapticSuccess();
               setSavedBaseline(snapshot);
               setSaved(true);
             })
@@ -715,5 +719,5 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
     backgroundColor: botanical.teal,
   },
-  pressed: { opacity: 0.78 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.96 }] },
 });

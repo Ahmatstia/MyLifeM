@@ -506,7 +506,7 @@ export const TaskManagerScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   addButton: { width: touchTarget.min, height: touchTarget.min, borderRadius: radius.md, backgroundColor: colors.highlight, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.965 }] },
   soundSection: { borderTopWidth: stroke.hairline, borderTopColor: colors.border },
   soundHeading: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[2] },
   soundBody: { gap: space[2], paddingHorizontal: space[2] },

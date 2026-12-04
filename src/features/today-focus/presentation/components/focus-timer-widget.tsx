@@ -778,6 +778,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.88,
+    transform: [{ scale: 0.96 }],
   },
 });

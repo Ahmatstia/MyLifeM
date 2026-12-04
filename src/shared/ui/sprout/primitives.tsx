@@ -12,6 +12,8 @@ import { colors } from '@/theme/colors';
 import { elevation, fontFamily, interaction, radius, space, stroke, touchTarget, typography } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '../app-text';
+import { hapticLight, hapticSelection } from '@/shared/utils/haptics';
+import { animateLayout } from '../motion';
 
 const s = colors.sprout;
 
@@ -112,7 +114,11 @@ export interface SproutCheckProps {
 
 export const SproutCheck: React.FC<SproutCheckProps> = ({ checked, disabled = false, onPress, accessibilityLabel, size = space[6] }) => (
   <Pressable
-    onPress={onPress}
+    onPress={() => {
+      hapticLight();
+      animateLayout();
+      onPress();
+    }}
     accessibilityRole="checkbox"
     aria-checked={checked}
     disabled={disabled}
@@ -213,7 +219,7 @@ export const SproutTopBar: React.FC<SproutTopBarProps> = ({ title, onBack, right
           accessibilityRole="button"
           accessibilityLabel="Kembali"
           hitSlop={10}
-          style={styles.backBtn}
+          style={({ pressed }) => [styles.backBtn, pressed && { transform: [{ scale: 0.9 }], opacity: 0.8 }]}
         >
           <ArrowLeft size={22} color={light ? colors.surfaceContainerLowest : s.ink} strokeWidth={2.4} />
         </Pressable>
@@ -277,12 +283,19 @@ export function PillTabs<T extends string>({
         return (
           <Pressable
             key={opt.value}
-            onPress={() => onChange(opt.value)}
+            onPress={() => {
+              if (opt.value !== value) {
+                hapticSelection();
+                animateLayout();
+              }
+              onChange(opt.value);
+            }}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[
+            style={({ pressed }) => [
               isBotanical ? styles.botanicalPillTab : styles.pillTab,
               active && (isBotanical ? styles.botanicalPillTabActive : styles.pillTabActive),
+              pressed && !active && { transform: [{ scale: 0.96 }], opacity: 0.86 },
             ]}
           >
             <AppText
@@ -362,7 +375,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[4],
   },
   checkTarget: { minWidth: touchTarget.min, minHeight: touchTarget.min, alignItems: 'center', justifyContent: 'center' },
-  checkPressed: { opacity: interaction.pressedOpacity },
+  checkPressed: { opacity: interaction.pressedOpacity, transform: [{ scale: 0.9 }] },
   check: {
     borderWidth: stroke.selected,
     borderColor: colors.outline,

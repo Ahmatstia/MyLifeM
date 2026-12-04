@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Stack, ThemeProvider, DefaultTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { initDatabase } from '@/db/client';
 import { useDataRevision } from '@/db/data-revision';
 import { AlarmRingingModal } from '@/features/task-manager/presentation/components/alarm-ringing-modal';
@@ -118,6 +118,16 @@ export default function RootLayout() {
     );
   }
 
+  // Transisi push bergaya iOS (paralaks halus) juga di Android; layar "buat baru"
+  // muncul dari bawah agar terasa seperti lembar kerja, bukan halaman biasa.
+  const pushAnimation = reducedMotion
+    ? 'none'
+    : Platform.OS === 'android'
+      ? 'ios_from_right'
+      : 'default';
+  const createAnimation = reducedMotion ? 'none' : 'fade_from_bottom';
+  const createOptions = { animation: createAnimation } as const;
+
   return (
     <ThemeProvider value={navigationTheme}>
       <Stack
@@ -125,22 +135,27 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: botanical.ivory },
-          animation: reducedMotion ? 'none' : 'slide_from_right',
+          animation: pushAnimation,
+          animationMatchesGesture: true,
+          fullScreenGestureEnabled: true,
           gestureEnabled: true,
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="focus" />
+        <Stack.Screen
+          name="focus"
+          options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }}
+        />
         <Stack.Screen name="tasks/[id]" />
-        <Stack.Screen name="tasks/new" />
+        <Stack.Screen name="tasks/new" options={createOptions} />
         <Stack.Screen name="targets/[id]" />
-        <Stack.Screen name="targets/new" />
+        <Stack.Screen name="targets/new" options={createOptions} />
         <Stack.Screen name="projects/[id]" />
-        <Stack.Screen name="projects/new" />
-        <Stack.Screen name="agenda/new" />
-        <Stack.Screen name="today/new" />
+        <Stack.Screen name="projects/new" options={createOptions} />
+        <Stack.Screen name="agenda/new" options={createOptions} />
+        <Stack.Screen name="today/new" options={createOptions} />
         <Stack.Screen name="task-manager" />
-        <Stack.Screen name="task-manager/new" />
+        <Stack.Screen name="task-manager/new" options={createOptions} />
         <Stack.Screen name="review" />
         <Stack.Screen name="notes" />
         <Stack.Screen name="notifications" />

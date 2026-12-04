@@ -508,6 +508,7 @@ const styles = StyleSheet.create({
     color: botanical.petrol,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.88,
+    transform: [{ scale: 0.97 }],
   },
 });

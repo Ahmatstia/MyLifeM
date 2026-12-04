@@ -13,6 +13,8 @@ import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-
 import { layout, screenGutter, radius, touchTarget } from '@/theme/tokens';
 import { formatLocalDate } from '@/shared/utils/local-date';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticSelection } from '@/shared/utils/haptics';
 
 export interface DateStripHeaderProps {
   selectedDate: string;
@@ -44,6 +46,8 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
   const [internalExpanded, setInternalExpanded] = useState(false);
   const expanded = controlledExpanded ?? internalExpanded;
   const toggleExpanded = () => {
+    hapticSelection();
+    animateLayout();
     if (onToggleExpanded) onToggleExpanded();
     else setInternalExpanded((value) => !value);
   };
@@ -83,6 +87,8 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
     : monthWeeks.filter((week) => week.some((date) => date.key === selectedDate));
 
   const move = (direction: number) => {
+    hapticSelection();
+    animateLayout();
     const date = new Date(selected);
     if (expanded) {
       const lastDay = new Date(year, month + direction, 0).getDate();
@@ -121,7 +127,10 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
               return (
                 <Pressable
                   key={item.key}
-                  onPress={() => onSelectDate(item.key)}
+                  onPress={() => {
+                    if (!isSelected) hapticSelection();
+                    onSelectDate(item.key);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={item.key + (isToday ? ', hari ini' : '')}
                   accessibilityState={{ selected: isSelected }}
@@ -404,6 +413,7 @@ const styles = StyleSheet.create({
     backgroundColor: botanical.citron,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.94 }],
   },
 });

@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   selectedKey: { backgroundColor: botanical.petrol, borderColor: botanical.petrol },
-  keyPressed: { opacity: 0.82 },
+  keyPressed: { opacity: 0.88, transform: [{ scale: 0.965 }] },
   savedSection: {
     marginTop: space[2],
     gap: space[2],

@@ -4,6 +4,7 @@ import { Bell } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useNotificationStore } from './notification-store';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { hapticSelection } from '@/shared/utils/haptics';
 
 export function NotificationButton() {
   const unread = useNotificationStore((state) => state.notices.filter((item) => !item.read).length);
@@ -12,7 +13,10 @@ export function NotificationButton() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}
-      onPress={() => router.push('/notifications')}
+      onPress={() => {
+        hapticSelection();
+        router.push('/notifications');
+      }}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       <Bell size={22} color={botanical.ink} strokeWidth={2.1} />

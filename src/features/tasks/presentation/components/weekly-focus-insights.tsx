@@ -282,7 +282,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.95 }],
   },
 
   // Deep Petrol Hero Chart Card

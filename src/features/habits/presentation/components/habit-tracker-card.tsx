@@ -13,6 +13,8 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { AppBottomSheet, Banner, Button } from '@/shared/ui';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticSelection, hapticSuccess } from '@/shared/utils/haptics';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { radius } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -89,6 +91,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
   const [saveFailed, setSaveFailed] = useState(false);
 
   const openCreate = () => {
+    hapticSelection();
     setEditingHabit(null);
     setTitle('');
     setIcon('book');
@@ -99,6 +102,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
   };
 
   const openEdit = (habit: HabitEntity) => {
+    hapticSelection();
     setEditingHabit(habit);
     setTitle(habit.title);
     setIcon(habit.icon);
@@ -123,6 +127,8 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
       : await onAddHabit(payload);
     setBusy(false);
     if (ok) {
+      hapticSuccess();
+      animateLayout();
       setSaveFailed(false);
       setSheetOpen(false);
     } else {
@@ -146,7 +152,10 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
           style: 'destructive',
           onPress: () => {
             void onDeleteHabit(target.id).then((ok) => {
-              if (ok) setSheetOpen(false);
+              if (ok) {
+                animateLayout();
+                setSheetOpen(false);
+              }
             });
           },
         },
@@ -193,7 +202,11 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
             {HABIT_TEMPLATES.map((tpl) => (
               <Pressable
                 key={tpl.title}
-                onPress={() => void onAddHabit(tpl)}
+                onPress={() => {
+                  hapticSelection();
+                  animateLayout();
+                  void onAddHabit(tpl);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={`Tambah kebiasaan ${tpl.title}`}
                 style={({ pressed }) => [styles.templatePill, pressed && styles.pressed]}
@@ -372,7 +385,10 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                 return (
                   <Pressable
                     key={opt.key}
-                    onPress={() => setIcon(opt.key)}
+                    onPress={() => {
+                      hapticSelection();
+                      setIcon(opt.key);
+                    }}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     style={({ pressed }) => [
@@ -408,7 +424,10 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                 return (
                   <Pressable
                     key={opt.key}
-                    onPress={() => setTone(opt.key)}
+                    onPress={() => {
+                      hapticSelection();
+                      setTone(opt.key);
+                    }}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     style={({ pressed }) => [
@@ -436,7 +455,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.94 }],
   },
   sectionHeader: {
     flexDirection: 'row',

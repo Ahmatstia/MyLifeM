@@ -1423,6 +1423,7 @@ const styles = StyleSheet.create({
   },
   heroCircleBtnPressed: {
     backgroundColor: botanical.petrolGlassPressed,
+    transform: [{ scale: 0.92 }],
   },
   heroPillsRow: {
     flexDirection: 'row',
@@ -1923,8 +1924,8 @@ const styles = StyleSheet.create({
     color: botanical.ink,
   },
   dockPressed: {
-    opacity: 0.85,
-    transform: [{ translateY: 1 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.94 }],
   },
   undoDockPill: {
     minHeight: 54,
@@ -2075,6 +2076,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.88,
+    transform: [{ scale: 0.965 }],
   },
 });

@@ -20,7 +20,8 @@ import {
   Search,
   X,
 } from 'lucide-react-native';
-import { Banner, Screen } from '@/shared/ui';
+import { Banner, Screen, animateLayout } from '@/shared/ui';
+import { hapticLight, hapticSelection } from '@/shared/utils/haptics';
 import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
 import { radius, space } from '@/theme/tokens';
 import { taskService, type UnifiedTask } from '../data/task.service';
@@ -260,6 +261,8 @@ export function TaskListScreen() {
         <View style={styles.headerActions}>
           <Pressable
             onPress={() => {
+              hapticSelection();
+              animateLayout();
               if (searchOpen) setSearch('');
               setSearchOpen(!searchOpen);
             }}
@@ -319,7 +322,13 @@ export function TaskListScreen() {
       <View style={[styles.heroBento, largeText && styles.heroBentoStacked]}>
         {/* Blob Kiri Tinggi — Semua aktif */}
         <Pressable
-          onPress={() => setFilter('ALL')}
+          onPress={() => {
+            if (filter !== 'ALL') {
+              hapticSelection();
+              animateLayout();
+            }
+            setFilter('ALL');
+          }}
           accessibilityRole="button"
           accessibilityState={{ selected: filter === 'ALL' }}
           accessibilityLabel={`Semua aktif, ${counts.ALL} tugas`}
@@ -348,7 +357,13 @@ export function TaskListScreen() {
         <View style={[styles.rightStack, largeText && styles.stackedFill]}>
           {/* Terjadwal (Peach) */}
           <Pressable
-            onPress={() => setFilter('SCHEDULED')}
+            onPress={() => {
+              if (filter !== 'SCHEDULED') {
+                hapticSelection();
+                animateLayout();
+              }
+              setFilter('SCHEDULED');
+            }}
             accessibilityRole="button"
             accessibilityState={{ selected: filter === 'SCHEDULED' }}
             accessibilityLabel={`Terjadwal, ${counts.SCHEDULED} tugas`}
@@ -368,7 +383,13 @@ export function TaskListScreen() {
 
           {/* Selesai (Mint Soft + Check Circle Petrol) */}
           <Pressable
-            onPress={() => setFilter('DONE')}
+            onPress={() => {
+              if (filter !== 'DONE') {
+                hapticSelection();
+                animateLayout();
+              }
+              setFilter('DONE');
+            }}
             accessibilityRole="button"
             accessibilityState={{ selected: filter === 'DONE' }}
             accessibilityLabel={`Selesai, ${counts.DONE} tugas`}
@@ -401,7 +422,13 @@ export function TaskListScreen() {
           return (
             <Pressable
               key={bucket.key}
-              onPress={() => setFilter(bucket.key)}
+              onPress={() => {
+                if (filter !== bucket.key) {
+                  hapticSelection();
+                  animateLayout();
+                }
+                setFilter(bucket.key);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`${bucket.label}, ${bucket.count} tugas`}
@@ -437,7 +464,13 @@ export function TaskListScreen() {
             contentContainerStyle={styles.catFilterRow}
           >
             <Pressable
-              onPress={() => setSelectedCategoryId(null)}
+              onPress={() => {
+                if (selectedCategoryId !== null) {
+                  hapticSelection();
+                  animateLayout();
+                }
+                setSelectedCategoryId(null);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: selectedCategoryId === null }}
               style={({ pressed }) => [
@@ -460,7 +493,11 @@ export function TaskListScreen() {
               return (
                 <Pressable
                   key={cat.id}
-                  onPress={() => setSelectedCategoryId(active ? null : cat.id)}
+                  onPress={() => {
+                    hapticSelection();
+                    animateLayout();
+                    setSelectedCategoryId(active ? null : cat.id);
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   style={({ pressed }) => [
@@ -558,11 +595,13 @@ export function TaskListScreen() {
                 {/* Checkbox Kotak Membulat Petrol */}
                 <Pressable
                   disabled={busy}
-                  onPress={() =>
+                  onPress={() => {
+                    hapticLight();
+                    animateLayout();
                     void act(() =>
                       taskService.setStatus(item.id, done || cancelled ? 'TODO' : 'COMPLETED')
-                    )
-                  }
+                    );
+                  }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: done, disabled: busy }}
                   accessibilityLabel={
@@ -1215,6 +1254,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   pressed: {
-    opacity: 0.76,
+    opacity: 0.88,
+    transform: [{ scale: 0.965 }],
   },
 });

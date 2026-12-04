@@ -1004,10 +1004,11 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   pressed: {
-    opacity: 0.76,
+    opacity: 0.88,
+    transform: [{ scale: 0.96 }],
   },
   dockPressed: {
-    opacity: 0.85,
-    transform: [{ translateY: 1 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.94 }],
   },
 });

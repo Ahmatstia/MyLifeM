@@ -246,6 +246,7 @@ const styles = StyleSheet.create({
     marginLeft: 48,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.86,
+    transform: [{ scale: 0.95 }],
   },
 });

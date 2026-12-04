@@ -355,6 +355,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.88,
+    transform: [{ scale: 0.93 }],
   },
 });

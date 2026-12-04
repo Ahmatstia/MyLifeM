@@ -432,6 +432,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.965 }],
   },
 });

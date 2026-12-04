@@ -766,6 +766,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   pressed: {
-    opacity: 0.82,
+    opacity: 0.9,
+    transform: [{ scale: 0.975 }],
   },
 });

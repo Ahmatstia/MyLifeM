@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Pressable,
   ActivityIndicator,
   View,
   Text,
@@ -9,6 +8,7 @@ import {
 } from 'react-native';
 import { radius, space, touchTarget } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { PressableScale } from './pressable-scale';
 
 export type ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger' | 'accent';
 export type ButtonSize = 'standard' | 'cta' | 'compact';
@@ -111,17 +111,15 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <Pressable
+    <PressableScale
       onPress={isInteractive ? onPress : undefined}
       disabled={!isInteractive}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: !isInteractive, busy: loading }}
-      style={({ pressed }) => [
-        containerStyle,
-        pressed && isInteractive && styles.pressed,
-        style,
-      ]}
+      scaleTo={fullWidth ? 0.975 : 0.955}
+      style={[containerStyle, style]}
+      pressedStyle={styles.pressed}
       hitSlop={size === 'compact' ? { top: 4, bottom: 4, left: 4, right: 4 } : undefined}
     >
       {loading ? (
@@ -141,7 +139,7 @@ export const Button: React.FC<ButtonProps> = ({
           {rightIcon ? <View style={styles.rightIconMargin}>{rightIcon}</View> : null}
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 };
 
@@ -172,6 +170,6 @@ const styles = StyleSheet.create({
     marginLeft: space[2],
   },
   pressed: {
-    opacity: 0.82,
+    opacity: 0.9,
   },
 });

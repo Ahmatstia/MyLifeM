@@ -17,6 +17,7 @@ import { INTEGRITY_DDL } from '@/db/integrity';
 import { setPrayerLocation } from '@/features/prayer-times/data/prayer-location-store';
 import { consolidateProjects } from '@/db/project-consolidation';
 import { migrateTaskPlanning } from '@/db/task-planning-migration';
+import { setHapticsPreference } from '@/shared/utils/haptics-preference';
 
 export class SettingsRepositoryImpl implements SettingsRepository {
   private readSettings(connection: Pick<typeof db, 'select'>): UserSettingsEntity {
@@ -110,6 +111,7 @@ export class SettingsRepositoryImpl implements SettingsRepository {
   async getSettings(): Promise<UserSettingsEntity> {
     const settings = this.readSettings(db);
     setPrayerLocation({ cityName: settings.prayerCity, latitude: settings.prayerLatitude, longitude: settings.prayerLongitude });
+    setHapticsPreference(settings.hapticsEnabled);
     return settings;
   }
 
@@ -349,6 +351,7 @@ export class SettingsRepositoryImpl implements SettingsRepository {
         return this.readSettings(tx);
       });
       setPrayerLocation({ cityName: updated.prayerCity, latitude: updated.prayerLatitude, longitude: updated.prayerLongitude });
+      setHapticsPreference(updated.hapticsEnabled);
       return updated;
     } catch (error) {
       console.error('[SettingsRepositoryImpl] saveSettings error:', error);

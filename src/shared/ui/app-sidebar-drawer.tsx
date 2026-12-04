@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
+  PanResponder,
   Platform,
   View,
   Text,
@@ -8,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Animated,
-  Easing,
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -28,7 +28,9 @@ import {
 } from 'lucide-react-native';
 import { layout, space, touchTarget } from '@/theme/tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
+import { hapticSelection } from '@/shared/utils/haptics';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { motion } from './motion';
 
 let externalOpenListener: (() => void) | null = null;
 
@@ -53,10 +55,43 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(316, Math.round(width * 0.84));
   const reducedMotion = useReducedMotion();
+  const useNativeDriver = Platform.OS !== 'web';
   const [mounted, setMounted] = useState(visible);
   const startHiddenOnNative = Platform.OS !== 'web';
   const [progress] = useState(() => new Animated.Value(visible && !startHiddenOnNative ? 1 : 0));
+  const [dragX] = useState(() => new Animated.Value(0));
   const wasVisibleRef = useRef(visible && !startHiddenOnNative);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          g.dx < -8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
+        onPanResponderGrant: () => {
+          dragX.stopAnimation();
+        },
+        onPanResponderMove: (_evt, g) => {
+          dragX.setValue(g.dx <= 0 ? g.dx : g.dx * 0.12);
+        },
+        onPanResponderRelease: (_evt, g) => {
+          const dismiss = g.dx < -drawerWidth * 0.28 || g.vx < -0.8;
+          if (dismiss) onClose();
+          Animated.spring(dragX, {
+            toValue: 0,
+            useNativeDriver: Platform.OS !== 'web',
+            ...motion.spring.sheet,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dragX, {
+            toValue: 0,
+            useNativeDriver: Platform.OS !== 'web',
+            ...motion.spring.sheet,
+          }).start();
+        },
+      }),
+    [dragX, drawerWidth, onClose]
+  );
 
   useEffect(() => {
     if (visible) {
@@ -65,16 +100,19 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
       setMounted(true);
       if (reducedMotion) {
         progress.setValue(1);
+        dragX.setValue(0);
         return;
       }
       if (!alreadyOpen) {
         progress.stopAnimation();
+        dragX.setValue(0);
         progress.setValue(0);
-        const open = Animated.timing(progress, {
+        const open = Animated.spring(progress, {
           toValue: 1,
-          duration: 240,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver,
+          ...motion.spring.sheet,
+          restDisplacementThreshold: 0.001,
+          restSpeedThreshold: 0.001,
         });
         open.start();
         return () => open.stop();
@@ -93,25 +131,47 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
     progress.stopAnimation();
     const close = Animated.timing(progress, {
       toValue: 0,
-      duration: 190,
-      easing: Easing.inOut(Easing.cubic),
-      useNativeDriver: true,
+      duration: motion.duration.base,
+      easing: motion.easing.exit,
+      useNativeDriver,
     });
     close.start(({ finished }) => {
-      if (finished && !wasVisibleRef.current) setMounted(false);
+      if (finished && !wasVisibleRef.current) {
+        dragX.setValue(0);
+        setMounted(false);
+      }
     });
     return () => close.stop();
-  }, [visible, reducedMotion, progress]);
+  }, [visible, reducedMotion, progress, dragX, useNativeDriver]);
 
   const shouldRender = visible || mounted;
   if (!shouldRender) return null;
 
-  const slideX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-drawerWidth, 0],
+  const clampedDragX = dragX.interpolate({
+    inputRange: [-drawerWidth, 0, 120],
+    outputRange: [-drawerWidth, 0, 16],
+    extrapolate: 'clamp',
   });
 
+  const slideX = Animated.add(
+    progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-drawerWidth, 0],
+    }),
+    clampedDragX
+  );
+
+  const backdropOpacity = Animated.multiply(
+    progress,
+    dragX.interpolate({
+      inputRange: [-drawerWidth, 0],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    })
+  );
+
   const navigateTo = (href: string) => {
+    hapticSelection();
     onClose();
     setTimeout(() => {
       router.push(href as any);
@@ -127,7 +187,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.root}>
-        <Animated.View style={[styles.backdrop, { opacity: progress }]}>
+        <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             accessible={false}
@@ -138,6 +198,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
         </Animated.View>
 
         <Animated.View
+          {...panResponder.panHandlers}
           style={[
             styles.drawerPanel,
             {
@@ -156,7 +217,10 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
             </Text>
 
             <Pressable
-              onPress={onClose}
+              onPress={() => {
+                hapticSelection();
+                onClose();
+              }}
               accessibilityRole="button"
               accessibilityLabel="Tutup menu"
               style={({ pressed }) => [styles.closeCircleBtn, pressed && styles.pressed]}
@@ -372,6 +436,7 @@ const styles = StyleSheet.create({
   },
   menuItemPressed: {
     backgroundColor: botanical.ivory,
+    transform: [{ scale: 0.975 }],
   },
   menuIconBox: {
     width: 40,
@@ -404,6 +469,7 @@ const styles = StyleSheet.create({
     color: botanical.tealInk,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.85,
+    transform: [{ scale: 0.92 }],
   },
 });

@@ -1007,7 +1007,8 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.88,
+    transform: [{ scale: 0.96 }],
   },
 
   // Sticky Compact Header
@@ -1111,6 +1112,7 @@ const styles = StyleSheet.create({
   },
   glassPressed: {
     backgroundColor: botanical.petrolGlassPressed,
+    transform: [{ scale: 0.92 }],
   },
   pillRow: {
     flexDirection: 'row',

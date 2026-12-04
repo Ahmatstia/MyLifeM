@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { View, StyleSheet, Pressable, Alert, Text } from 'react-native';
 import { Check, MoreHorizontal, Plus } from 'lucide-react-native';
 import { space, radius, touchTarget } from '@/theme/tokens';
-import { Button, AppBottomSheet } from '@/shared/ui';
+import { Button, AppBottomSheet, animateLayout } from '@/shared/ui';
+import { hapticLight, hapticSelection } from '@/shared/utils/haptics';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   type StageWithTasks,
@@ -87,7 +88,11 @@ export const StageCard: React.FC<StageCardProps> = ({
       <View style={styles.card}>
         <View style={styles.header}>
           <Pressable
-            onPress={() => setExpanded((prev) => !prev)}
+            onPress={() => {
+              hapticSelection();
+              animateLayout();
+              setExpanded((prev) => !prev);
+            }}
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             accessibilityLabel={`${stage.name}, ${summaryLabel}`}
@@ -128,7 +133,11 @@ export const StageCard: React.FC<StageCardProps> = ({
                       style={[styles.taskRow, (done || cancelled) && styles.taskRowDim]}
                     >
                       <Pressable
-                        onPress={() => onToggleTaskStatus(task.id, task.status)}
+                        onPress={() => {
+                          hapticLight();
+                          animateLayout();
+                          onToggleTaskStatus(task.id, task.status);
+                        }}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: done }}
                         accessibilityLabel={
@@ -484,7 +493,8 @@ const styles = StyleSheet.create({
     color: botanical.petrol,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.86,
+    transform: [{ scale: 0.94 }],
   },
   actions: {
     gap: space[3],

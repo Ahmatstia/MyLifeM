@@ -999,7 +999,8 @@ const styles = StyleSheet.create({
     backgroundColor: botanical.ivory,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.96 }],
   },
   topHeader: {
     flexDirection: 'row',
@@ -1072,7 +1073,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   pressedRow: {
-    opacity: 0.82,
+    opacity: 0.9,
+    transform: [{ scale: 0.985 }],
   },
   settingItemContent: {
     flex: 1,

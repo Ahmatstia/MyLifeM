@@ -773,5 +773,5 @@ const styles = StyleSheet.create({
   openTaskPillText: {
     fontFamily: botanicalFont.extrabold,
   },
-  pressed: { opacity: 0.78 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.96 }] },
 });

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import { space, touchTarget } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { PressableScale } from './pressable-scale';
 
 export interface FormScreenHeaderProps {
   title: string;
@@ -17,14 +18,17 @@ export const FormScreenHeader: React.FC<FormScreenHeaderProps> = ({
 }) => {
   return (
     <View style={styles.header}>
-      <Pressable
+      <PressableScale
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel="Kembali"
-        style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
+        hitSlop={8}
+        scaleTo={0.9}
+        style={styles.backBtn}
+        pressedStyle={styles.backBtnPressed}
       >
         <ChevronLeft size={21} color={botanical.ink} strokeWidth={2.4} />
-      </Pressable>
+      </PressableScale>
 
       <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1}>
         {title}
@@ -55,7 +59,6 @@ const styles = StyleSheet.create({
   },
   backBtnPressed: {
     backgroundColor: botanical.ivorySand,
-    transform: [{ scale: 0.96 }],
   },
   headerTitle: {
     fontFamily: botanicalFont.displayExtraBold,

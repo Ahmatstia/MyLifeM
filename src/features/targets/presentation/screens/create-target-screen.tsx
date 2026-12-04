@@ -278,7 +278,8 @@ const styles = StyleSheet.create({
     gap: space[4],
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.96 }],
   },
   card: {
     backgroundColor: botanical.ivoryCard,

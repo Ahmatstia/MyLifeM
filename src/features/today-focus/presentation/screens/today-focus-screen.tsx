@@ -39,6 +39,8 @@ import { PrayerTimesWidget } from '@/features/prayer-times/presentation/componen
 import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-prayer-times';
 import { shiftDate, formatLocalDate, isTimeOnly, localDayBounds, localTimeToIso } from '@/shared/utils/local-date';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticLight, hapticSelection } from '@/shared/utils/haptics';
 import { AddPriorityModal } from '../components/add-priority-modal';
 import { FocusHeroDial } from '../components/focus-hero-dial';
 import { SessionReflectionModal } from '../components/session-reflection-modal';
@@ -791,7 +793,13 @@ export const TodayFocusScreen: React.FC = () => {
                   return (
                     <Pressable
                       key={value}
-                      onPress={() => setPlanFilter(value)}
+                      onPress={() => {
+                        if (planFilter !== value) {
+                          hapticSelection();
+                          animateLayout();
+                        }
+                        setPlanFilter(value);
+                      }}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                       style={({ pressed }) => [
@@ -880,13 +888,20 @@ export const TodayFocusScreen: React.FC = () => {
                               ]}
                             />
                             <Pressable
-                              onPress={entry.onToggle}
+                              onPress={() => {
+                                hapticLight();
+                                animateLayout();
+                                entry.onToggle();
+                              }}
                               accessibilityRole="checkbox"
                               accessibilityState={{ checked: entry.isCompleted }}
                               aria-checked={entry.isCompleted}
                               accessibilityLabel={`${entry.isCompleted ? 'Buka kembali' : 'Selesaikan'} ${entry.title}`}
                               hitSlop={10}
-                              style={styles.tlDotHit}
+                              style={({ pressed }) => [
+                                styles.tlDotHit,
+                                pressed && { transform: [{ scale: 0.86 }] },
+                              ]}
                             >
                               {entry.isCompleted ? (
                                 <View style={styles.tlDotDone}>
@@ -1045,7 +1060,11 @@ export const TodayFocusScreen: React.FC = () => {
                             ]}
                           />
                           <Pressable
-                            onPress={() => toggleTask(item.taskId, isCompleted || isCancelled)}
+                            onPress={() => {
+                              hapticLight();
+                              animateLayout();
+                              toggleTask(item.taskId, isCompleted || isCancelled);
+                            }}
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: isCompleted }}
                             aria-checked={isCompleted}
@@ -1054,7 +1073,10 @@ export const TodayFocusScreen: React.FC = () => {
                               item.task.title
                             }
                             hitSlop={10}
-                            style={styles.tlDotHit}
+                            style={({ pressed }) => [
+                              styles.tlDotHit,
+                              pressed && { transform: [{ scale: 0.86 }] },
+                            ]}
                           >
                             {isCompleted ? (
                               <View style={styles.tlDotDone}>
@@ -1695,10 +1717,11 @@ const styles = StyleSheet.create({
     color: botanical.muted,
   },
   keyPressed: {
-    opacity: 0.72,
+    opacity: 0.88,
+    transform: [{ scale: 0.965 }],
   },
   dockPressed: {
-    opacity: 0.85,
-    transform: [{ translateY: 1 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.93 }],
   },
 });

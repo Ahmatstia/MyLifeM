@@ -24,6 +24,8 @@ import { formInputBase } from '@/shared/ui/form-control-styles';
 import { backOrHome } from '@/shared/utils/back-or-home';
 import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticSuccess } from '@/shared/utils/haptics';
 import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
 import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
 import { getCategoryTone, NEUTRAL_CATEGORY_TONE } from '@/features/categories/domain/category-palette';
@@ -174,6 +176,8 @@ export const NotesScreen: React.FC = () => {
       : await addNote(payload);
     setEditorBusy(false);
     if (ok) {
+      hapticSuccess();
+      animateLayout();
       setEditorOpen(false);
     } else {
       setEditorError('Catatan ide belum tersimpan. Coba lagi.');
@@ -188,7 +192,10 @@ export const NotesScreen: React.FC = () => {
         style: 'destructive',
         onPress: () => {
           void removeNote(note.id).then((ok) => {
-            if (ok) setEditorOpen(false);
+            if (ok) {
+              animateLayout();
+              setEditorOpen(false);
+            }
           });
         },
       },
@@ -652,7 +659,8 @@ const styles = StyleSheet.create({
     backgroundColor: botanical.ivory,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.88,
+    transform: [{ scale: 0.965 }],
   },
   headerActions: {
     flexDirection: 'row',

@@ -178,7 +178,8 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   pressed: {
-    opacity: 0.86,
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
   },
   arcOuter: {
     position: 'absolute',

@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Pressable, type ViewStyle, type StyleProp, StyleSheet } from 'react-native';
+import { View, type ViewStyle, type StyleProp, StyleSheet } from 'react-native';
 import { colors } from '@/theme/colors';
 import { elevation, radius, space } from '@/theme/tokens';
+import { PressableScale } from './pressable-scale';
 
 export type CardVariant = 'filled' | 'elevated' | 'outlined' | 'highlight' | 'hero';
 
@@ -83,13 +84,15 @@ export const Card: React.FC<CardProps> = ({
 
   if (onPress) {
     return (
-      <Pressable
+      <PressableScale
         onPress={onPress}
         accessibilityRole="button"
-        style={({ pressed }) => [cardStyle, pressed && styles.pressed, style]}
+        scaleTo={0.98}
+        style={[cardStyle, style]}
+        pressedStyle={styles.pressed}
       >
         {content}
-      </Pressable>
+      </PressableScale>
     );
   }
 
@@ -101,6 +104,6 @@ const styles = StyleSheet.create({
   bubble: { position: 'absolute', width: 144, height: 144, borderRadius: radius.full, right: -96, top: -40, backgroundColor: colors.heroDecoration },
   smallBubble: { position: 'absolute', width: 80, height: 80, borderRadius: radius.full, right: -64, bottom: -36, backgroundColor: colors.highlight },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.94,
   },
 });

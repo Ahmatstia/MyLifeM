@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Modal,
   View,
   Pressable,
+  PanResponder,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
   useWindowDimensions,
   type DimensionValue,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -20,6 +21,11 @@ import { layout, screenGutter, radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { AppText } from './app-text';
+import { motion } from './motion';
+import { PressableScale } from './pressable-scale';
+
+const DISMISS_DISTANCE = 110;
+const DISMISS_VELOCITY = 1.1;
 
 export interface AppBottomSheetProps {
   visible: boolean;
@@ -37,8 +43,11 @@ export interface AppBottomSheetProps {
 }
 
 /**
- * Bottom sheet Editorial Bento dengan transisi buka/tutup halus berbasis native-driver:
- * scrim hangat memudar lembut dan kartu muncul/menghilang dengan kurva kubik tanpa jatuh kaku.
+ * Bottom sheet Botanical Pop dengan gerak native-driver:
+ * - meluncur dari bawah dengan pegas lembut (tidak memantul berlebihan),
+ * - scrim memudar mengikuti posisi sheet,
+ * - bisa diusap ke bawah dari pegangan/header untuk menutup (kembali memantul
+ *   ke posisi bila usapan kurang jauh atau penutupan sedang diblokir).
  */
 export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   visible,
@@ -55,14 +64,50 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   style,
 }) => {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   const gutter = screenGutter(width - insets.left - insets.right);
   const reducedMotion = useReducedMotion();
+  const useNativeDriver = Platform.OS !== 'web';
 
   const [mounted, setMounted] = useState(visible);
   const startHiddenOnNative = Platform.OS !== 'web';
+  // progress: 0 = tertutup, 1 = terbuka penuh. drag: offset usapan jari (px).
   const [progress] = useState(() => new Animated.Value(visible && !startHiddenOnNative ? 1 : 0));
+  const [drag] = useState(() => new Animated.Value(0));
+  const [sheetHeight, setSheetHeight] = useState(Math.round(windowHeight * 0.6));
   const wasVisibleRef = useRef(visible && !startHiddenOnNative);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4,
+        onPanResponderGrant: () => {
+          drag.stopAnimation();
+        },
+        onPanResponderMove: (_evt, g) => {
+          // Usapan ke atas diberi hambatan kuat agar terasa "menempel".
+          drag.setValue(g.dy >= 0 ? g.dy : g.dy * 0.15);
+        },
+        onPanResponderRelease: (_evt, g) => {
+          const shouldDismiss =
+            g.dy > Math.min(DISMISS_DISTANCE, sheetHeight * 0.35) || g.vy > DISMISS_VELOCITY;
+          if (shouldDismiss) onClose();
+          Animated.spring(drag, {
+            toValue: 0,
+            useNativeDriver: Platform.OS !== 'web',
+            ...motion.spring.sheet,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(drag, {
+            toValue: 0,
+            useNativeDriver: Platform.OS !== 'web',
+            ...motion.spring.sheet,
+          }).start();
+        },
+      }),
+    [drag, onClose, sheetHeight]
+  );
 
   useEffect(() => {
     if (visible) {
@@ -71,16 +116,19 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
       setMounted(true);
       if (reducedMotion) {
         progress.setValue(1);
+        drag.setValue(0);
         return;
       }
       if (!alreadyOpen) {
         progress.stopAnimation();
+        drag.setValue(0);
         progress.setValue(0);
-        const openAnim = Animated.timing(progress, {
+        const openAnim = Animated.spring(progress, {
           toValue: 1,
-          duration: 240,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver,
+          ...motion.spring.sheet,
+          restDisplacementThreshold: 0.001,
+          restSpeedThreshold: 0.001,
         });
         openAnim.start();
         return () => openAnim.stop();
@@ -99,42 +147,57 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
     progress.stopAnimation();
     const closeAnim = Animated.timing(progress, {
       toValue: 0,
-      duration: 185,
-      easing: Easing.inOut(Easing.cubic),
-      useNativeDriver: true,
+      duration: motion.duration.base,
+      easing: motion.easing.exit,
+      useNativeDriver,
     });
     closeAnim.start(({ finished }) => {
-      if (finished && !wasVisibleRef.current) setMounted(false);
+      if (finished && !wasVisibleRef.current) {
+        drag.setValue(0);
+        setMounted(false);
+      }
     });
     return () => closeAnim.stop();
-  }, [visible, reducedMotion, progress]);
+  }, [visible, reducedMotion, progress, drag, useNativeDriver]);
 
   const shouldRender = visible || mounted;
   if (!shouldRender) return null;
 
+  const hiddenOffset = sheetHeight + 48;
+  const clampedDrag = drag.interpolate({
+    inputRange: [-200, 0, 2000],
+    outputRange: [-30, 0, 2000],
+    extrapolate: 'clamp',
+  });
+
   const backdropStyle = {
-    opacity: progress,
+    opacity: Animated.multiply(
+      progress,
+      drag.interpolate({
+        inputRange: [0, hiddenOffset],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      })
+    ),
   };
 
   const sheetAnimatedStyle = {
-    opacity: progress.interpolate({
-      inputRange: [0, 0.35, 1],
-      outputRange: [0, 0.92, 1],
-    }),
     transform: [
       {
-        translateY: progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [22, 0],
-        }),
-      },
-      {
-        scale: progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.97, 1],
-        }),
+        translateY: Animated.add(
+          progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [hiddenOffset, 0],
+          }),
+          clampedDrag
+        ),
       },
     ],
+  };
+
+  const handleSheetLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    if (next > 0 && Math.abs(next - sheetHeight) > 4) setSheetHeight(next);
   };
 
   return (
@@ -143,6 +206,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
       transparent
       animationType="none"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
@@ -160,6 +224,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
           pointerEvents="box-none"
         >
           <Animated.View
+            onLayout={handleSheetLayout}
             style={[
               styles.sheetContainer,
               sheetAnimatedStyle,
@@ -172,49 +237,54 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
               style,
             ]}
           >
-            {/* Subtle Grabber Handle */}
-            <View style={styles.handleWrap}>
-              <View style={styles.handleBar} />
-            </View>
-
-            {/* Editorial Sheet Header */}
-            {(title || icon || headerRight !== undefined) && (
-              <View style={[styles.header, { paddingHorizontal: gutter }]}>
-                <View style={styles.headerLeft}>
-                  {icon && <View style={styles.iconCircle}>{icon}</View>}
-                  <View style={styles.titleCol}>
-                    {title && (
-                      <AppText
-                        accessibilityRole="header"
-                        variant="titleLarge"
-                        color={botanical.ink}
-                        style={styles.titleText}
-                      >
-                        {title}
-                      </AppText>
-                    )}
-                    {subtitle && (
-                      <AppText variant="bodySmall" color={botanical.muted} numberOfLines={2}>
-                        {subtitle}
-                      </AppText>
-                    )}
-                  </View>
-                </View>
-
-                {headerRight !== undefined ? (
-                  headerRight
-                ) : (
-                  <Pressable
-                    onPress={onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel="Tutup modal"
-                    style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
-                  >
-                    <X size={18} color={botanical.citron} strokeWidth={2.6} />
-                  </Pressable>
-                )}
+            {/* Area usap: pegangan + header bisa ditarik ke bawah untuk menutup */}
+            <View {...panResponder.panHandlers}>
+              <View style={styles.handleWrap}>
+                <View style={styles.handleBar} />
               </View>
-            )}
+
+              {/* Editorial Sheet Header */}
+              {(title || icon || headerRight !== undefined) && (
+                <View style={[styles.header, { paddingHorizontal: gutter }]}>
+                  <View style={styles.headerLeft}>
+                    {icon && <View style={styles.iconCircle}>{icon}</View>}
+                    <View style={styles.titleCol}>
+                      {title && (
+                        <AppText
+                          accessibilityRole="header"
+                          variant="titleLarge"
+                          color={botanical.ink}
+                          style={styles.titleText}
+                        >
+                          {title}
+                        </AppText>
+                      )}
+                      {subtitle && (
+                        <AppText variant="bodySmall" color={botanical.muted} numberOfLines={2}>
+                          {subtitle}
+                        </AppText>
+                      )}
+                    </View>
+                  </View>
+
+                  {headerRight !== undefined ? (
+                    headerRight
+                  ) : (
+                    <PressableScale
+                      onPress={onClose}
+                      accessibilityRole="button"
+                      accessibilityLabel="Tutup modal"
+                      hitSlop={6}
+                      scaleTo={0.88}
+                      style={styles.closeBtn}
+                      pressedStyle={styles.closeBtnPressed}
+                    >
+                      <X size={18} color={botanical.citron} strokeWidth={2.6} />
+                    </PressableScale>
+                  )}
+                </View>
+              )}
+            </View>
 
             {/* Content Area */}
             {scrollable ? (
@@ -342,8 +412,7 @@ const styles = StyleSheet.create({
     backgroundColor: botanical.petrol,
   },
   closeBtnPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.96 }],
+    opacity: 0.9,
   },
   scroll: {
     flexShrink: 1,

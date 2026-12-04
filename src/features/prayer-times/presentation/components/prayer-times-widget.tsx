@@ -6,6 +6,7 @@ import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
 import { todayColors as c } from '@/theme/today';
 import { AppText } from '@/shared/ui/app-text';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
+import { hapticSelection } from '@/shared/utils/haptics';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import type { TodayPrayerSchedule } from '../../domain/entities/prayer-times.entity';
 
@@ -23,6 +24,7 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
   const shortCity = cityName.split(' (')[0];
 
   const handleLocationPress = () => {
+    hapticSelection();
     setSheetVisible(false);
     if (onPressLocation) {
       onPressLocation();
@@ -34,7 +36,10 @@ export const PrayerTimesWidget: React.FC<PrayerTimesWidgetProps> = ({ schedule, 
   return (
     <>
       <Pressable
-        onPress={() => setSheetVisible(true)}
+        onPress={() => {
+          hapticSelection();
+          setSheetVisible(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={
           nextPrayer
@@ -181,7 +186,8 @@ const styles = StyleSheet.create({
     color: 'rgba(23, 38, 43, 0.78)',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.9,
+    transform: [{ scale: 0.97 }],
   },
   sheetContent: {
     gap: space[4],

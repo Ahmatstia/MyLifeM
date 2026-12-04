@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { ArrowUpRight, Lightbulb, Pin } from 'lucide-react-native';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { hapticSelection } from '@/shared/utils/haptics';
 import { useNotes } from '../hooks/use-notes';
 
 export const IdeaNotesWidget: React.FC = () => {
@@ -11,7 +12,10 @@ export const IdeaNotesWidget: React.FC = () => {
 
   return (
     <Pressable
-      onPress={() => router.push('/notes')}
+      onPress={() => {
+        hapticSelection();
+        router.push('/notes');
+      }}
       accessibilityRole="button"
       accessibilityLabel={
         featuredNote
@@ -117,6 +121,7 @@ const styles = StyleSheet.create({
     color: 'rgba(18, 61, 74, 0.78)',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.9,
+    transform: [{ scale: 0.97 }],
   },
 });

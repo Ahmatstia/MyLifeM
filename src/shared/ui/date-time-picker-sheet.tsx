@@ -87,10 +87,9 @@ export const VisualDatePickerSheet: React.FC<VisualDatePickerSheetProps> = ({
     }
   }, [visible, value]);
 
-  if (!visible) return null;
-
   // Android: langsung tampilkan modal kalender native bawaan OS
   if (Platform.OS === 'android' && NativeDateTimePicker) {
+    if (!visible) return null;
     return (
       <NativeDateTimePicker
         value={draftDate}
@@ -200,10 +199,9 @@ export const VisualTimePickerSheet: React.FC<VisualTimePickerSheetProps> = ({
     }
   }, [visible, value]);
 
-  if (!visible) return null;
-
   // Android: langsung tampilkan modal jam native (clock dial) bawaan OS
   if (Platform.OS === 'android' && NativeDateTimePicker) {
+    if (!visible) return null;
     return (
       <NativeDateTimePicker
         value={draftTime}

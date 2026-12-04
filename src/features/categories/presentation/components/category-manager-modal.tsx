@@ -15,6 +15,8 @@ import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
 import { Banner } from '@/shared/ui/banner';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticSelection } from '@/shared/utils/haptics';
 import { useCategories } from '../hooks/use-categories';
 import { getCategoryTone } from '../../domain/category-palette';
 
@@ -176,16 +178,19 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     onPress={handleSaveEdit}
                     accessibilityRole="button"
                     accessibilityLabel="Simpan nama kategori"
-                    style={styles.actionIconButton}
+                    style={({ pressed }) => [styles.actionIconButton, pressed && styles.pressed]}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     <Check size={18} color={botanical.petrol} />
                   </Pressable>
                   <Pressable
-                    onPress={() => setEditingId(null)}
+                    onPress={() => {
+                      animateLayout();
+                      setEditingId(null);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel="Batalkan perubahan kategori"
-                    style={styles.actionIconButton}
+                    style={({ pressed }) => [styles.actionIconButton, pressed && styles.pressed]}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     <X size={18} color={botanical.muted} />
@@ -203,11 +208,15 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                   disabled={!onSelectCategory}
                   onPress={() => {
                     if (onSelectCategory) {
+                      hapticSelection();
                       onSelectCategory(cat.id);
                       onClose();
                     }
                   }}
-                  style={styles.categoryTextCol}
+                  style={({ pressed }) => [
+                    styles.categoryTextCol,
+                    onSelectCategory && pressed && styles.pressed,
+                  ]}
                 >
                   <AppText variant="titleMedium">{cat.name}</AppText>
                   <View style={styles.targetCountBadge}>
@@ -221,11 +230,15 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
 
                 <View style={styles.actionButtonsCol}>
                   <Pressable
-                    onPress={() => startEdit(cat.id, cat.name)}
+                    onPress={() => {
+                      hapticSelection();
+                      animateLayout();
+                      startEdit(cat.id, cat.name);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={'Ubah kategori ' + cat.name}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.actionIconButton}
+                    style={({ pressed }) => [styles.actionIconButton, pressed && styles.pressed]}
                   >
                     <Pencil size={16} color={botanical.petrol} />
                   </Pressable>
@@ -234,7 +247,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     accessibilityRole="button"
                     accessibilityLabel={'Hapus kategori ' + cat.name}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.actionIconButton}
+                    style={({ pressed }) => [styles.actionIconButton, pressed && styles.pressed]}
                   >
                     <Trash2 size={16} color={cat.targetCount > 0 ? botanical.ivoryLine : botanical.coral} />
                   </Pressable>
@@ -254,6 +267,10 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: space[3],
     marginBottom: space[3],
+  },
+  pressed: {
+    opacity: 0.86,
+    transform: [{ scale: 0.92 }],
   },
   addCategoryBox: {
     gap: space[2],

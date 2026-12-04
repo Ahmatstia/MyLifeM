@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { radius } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { animateLayout } from '@/shared/ui/motion';
+import { hapticSelection } from '@/shared/utils/haptics';
 import type { CategoryWithCount } from '@/features/categories/domain/entities/category.entity';
 
 export interface CategoryFilterChipsProps {
@@ -35,7 +37,13 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
         contentContainerStyle={styles.scrollContent}
       >
         <Pressable
-          onPress={() => onSelectCategory(null)}
+          onPress={() => {
+            if (!isAllSelected) {
+              hapticSelection();
+              animateLayout();
+            }
+            onSelectCategory(null);
+          }}
           accessibilityRole="button"
           accessibilityState={{ selected: isAllSelected }}
           style={({ pressed }) => [
@@ -60,7 +68,13 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
           return (
             <Pressable
               key={cat.id}
-              onPress={() => onSelectCategory(cat.id)}
+              onPress={() => {
+                if (!isSelected) {
+                  hapticSelection();
+                  animateLayout();
+                }
+                onSelectCategory(cat.id);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
@@ -130,6 +144,7 @@ const styles = StyleSheet.create({
     color: botanical.ink,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.88,
+    transform: [{ scale: 0.95 }],
   },
 });
