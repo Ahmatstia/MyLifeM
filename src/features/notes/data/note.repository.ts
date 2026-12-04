@@ -77,7 +77,8 @@ export const noteRepository = {
           id: generateId(),
           title: cleanTitle,
           body: cleanBody || cleanTitle,
-          category: input.category ?? 'IDEA',
+          category: input.category ?? 'GENERAL',
+          categoryId: input.categoryId?.trim() || null,
           isPinned: Boolean(input.isPinned),
           createdAt: nowIso,
           updatedAt: nowIso,
@@ -106,6 +107,10 @@ export const noteRepository = {
               title: cleanTitle,
               body: cleanBody || cleanTitle,
               category: input.category ?? n.category,
+              categoryId:
+                input.categoryId !== undefined
+                  ? (input.categoryId?.trim() || null)
+                  : (n.categoryId ?? null),
               isPinned: input.isPinned ?? n.isPinned,
               updatedAt: nowIso,
             }

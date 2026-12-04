@@ -190,7 +190,8 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
       id: `weekly-${occ.schedule.id}`,
       kind: 'WEEKLY',
       title: occ.schedule.title,
-      categoryLabel: WEEKLY_TYPE_LABEL[occ.schedule.scheduleType] ?? 'Rutin',
+      categoryLabel:
+        occ.schedule.categoryName || WEEKLY_TYPE_LABEL[occ.schedule.scheduleType] || 'Rutin',
       timeRangeLabel: `${occ.schedule.startTime}–${occ.schedule.endTime}`,
       isRecurring: true,
       isCompleted: occ.isCompleted,
@@ -226,7 +227,7 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
       id: ev.id,
       kind: 'EVENT',
       title: ev.title,
-      categoryLabel: EVENT_TYPE_LABEL[ev.eventType] ?? 'Agenda',
+      categoryLabel: ev.categoryName || EVENT_TYPE_LABEL[ev.eventType] || 'Agenda',
       timeRangeLabel: `${formatHHMM(startDate)}–${formatHHMM(endDate)}`,
       isRecurring: false,
       isCompleted: ev.isCompleted,

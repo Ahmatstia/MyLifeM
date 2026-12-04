@@ -16,6 +16,8 @@ export interface AgendaEventEntity {
   endTime: string;   // ISO-8601
   isAllDay: boolean;
   eventType: AgendaEventType;
+  categoryId?: string | null;
+  categoryName?: string | null;
   location: string | null;
   reminderMinutes: number | null;
   isCompleted: boolean;
@@ -30,6 +32,7 @@ export interface CreateAgendaInput {
   endTime: string;   // ISO-8601
   isAllDay?: boolean;
   eventType?: AgendaEventType;
+  categoryId?: string | null;
   location?: string;
   reminderMinutes?: number | null;
   targetId?: string | null;

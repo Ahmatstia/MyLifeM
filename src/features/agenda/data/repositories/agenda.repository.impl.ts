@@ -13,6 +13,7 @@ import {
   FOLLOW_DEFAULT_ALARM_TRACK_ID,
   FOLLOW_DEFAULT_ALARM_TRACK_NAME,
 } from '@/features/task-manager/domain/alarm-sound';
+import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import { allDayDates, occursOnDate, validateAgenda } from '../../domain/agenda-time';
 import { db } from '@/db/client';
 import { agendaEvents, type AgendaEvent } from '@/db/schema';
@@ -125,9 +126,17 @@ function insertLinkedTask(
   return taskId;
 }
 
-function mapToAgendaEntity(row: AgendaEvent): AgendaEventEntity {
+function mapToAgendaEntity(
+  row: AgendaEvent,
+  agendaCategoryMap?: Record<string, string>,
+  categoryNames?: Map<string, string>
+): AgendaEventEntity {
   if (!row.isAllDay && parseInstant(row.endTime) <= parseInstant(row.startTime)) throw new Error('Agenda ' + row.id + ' memiliki rentang waktu lama yang tidak valid. Catatan asli tidak diubah.');
   const linked = row.taskId ? db.select().from(tasks).where(eq(tasks.id,row.taskId)).get() : null;
+  const assignments = agendaCategoryMap ?? categoryAssignmentStore.readAll().agenda;
+  const names = categoryNames ?? categoryAssignmentStore.getCategoryNameMap();
+  const rawCategoryId = assignments[row.id] ?? null;
+  const resolvedCategoryName = rawCategoryId ? (names.get(rawCategoryId) ?? null) : null;
   return {
     id: row.id,
     targetId: row.targetId,
@@ -139,6 +148,8 @@ function mapToAgendaEntity(row: AgendaEvent): AgendaEventEntity {
     endTime: row.isAllDay ? allDayDates(row.startTime, row.endTime).end : parseInstant(row.endTime).toISOString(),
     isAllDay: row.isAllDay === 1,
     eventType: row.eventType as AgendaEventEntity['eventType'],
+    categoryId: resolvedCategoryName ? rawCategoryId : null,
+    categoryName: resolvedCategoryName,
     location: row.location,
     reminderMinutes: row.isAllDay ? null : row.reminderMinutes,
     isCompleted: linked ? ['COMPLETED','DONE'].includes(linked.status) : row.isCompleted === 1,
@@ -160,8 +171,11 @@ export class AgendaRepositoryImpl implements AgendaRepository {
           OR (substr(${agendaEvents.startTime},1,10) <= ${dateStr} AND substr(${agendaEvents.endTime},1,10) >= ${dateStr})`
       );
 
+    const agendaCategoryMap = categoryAssignmentStore.readAll().agenda;
+    const categoryNames = categoryAssignmentStore.getCategoryNameMap();
+
     // The calendar-date branch also includes offset-less legacy wall times and old all-day values.
-    return rows.map(mapToAgendaEntity).filter(event => occursOnDate(event, dateStr)).sort((a, b) => Number(b.isAllDay) - Number(a.isAllDay) || a.startTime.localeCompare(b.startTime));
+    return rows.map((row) => mapToAgendaEntity(row, agendaCategoryMap, categoryNames)).filter(event => occursOnDate(event, dateStr)).sort((a, b) => Number(b.isAllDay) - Number(a.isAllDay) || a.startTime.localeCompare(b.startTime));
   }
 
   async getEventById(id: string): Promise<AgendaEventEntity | null> {
@@ -182,9 +196,11 @@ export class AgendaRepositoryImpl implements AgendaRepository {
         if (Number.isFinite(ms)) activeAlarmMsByTask.set(profile.id, ms);
       }
     }
+    const agendaCategoryMap = categoryAssignmentStore.readAll().agenda;
+    const categoryNames = categoryAssignmentStore.getCategoryNameMap();
     return rows
       .filter(row => !row.taskId || ['TODO', 'IN_PROGRESS'].includes(db.select().from(tasks).where(eq(tasks.id, row.taskId)).get()?.status ?? 'CANCELLED'))
-      .map(mapToAgendaEntity)
+      .map((row) => mapToAgendaEntity(row, agendaCategoryMap, categoryNames))
       .filter(item => {
         if (item.isCompleted) return false;
         if (item.taskId && item.reminderMinutes !== null) {
@@ -241,6 +257,9 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       };
 
       tx.insert(agendaEvents).values(row).run();
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setAgendaCategory(id, input.categoryId, tx);
+      }
       newRow = row;
     });
 
@@ -306,6 +325,9 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       };
 
       tx.update(agendaEvents).set(patch).where(eq(agendaEvents.id, id)).run();
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setAgendaCategory(id, input.categoryId, tx);
+      }
       updatedRow = { ...existing, ...patch };
     });
 
@@ -369,6 +391,7 @@ export class AgendaRepositoryImpl implements AgendaRepository {
   async deleteEvent(id: string): Promise<void> {
     db.transaction(tx => {
       tx.delete(agendaEvents).where(eq(agendaEvents.id, id)).run();
+      categoryAssignmentStore.removeAgendaCategory(id, tx);
     });
     notifyTaskChanges();
   }

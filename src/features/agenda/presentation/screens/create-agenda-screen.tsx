@@ -37,6 +37,12 @@ import {
 import { agendaRepository } from '../../data/repositories/agenda.repository.impl';
 import { useAgenda } from '../hooks/use-agenda';
 import type { AgendaEventType } from '../../domain/entities/agenda.entity';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
+import {
+  getCategoryTone,
+  mapCategoryNameToEventType,
+} from '@/features/categories/domain/category-palette';
 
 function formatClockHHMM(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -74,10 +80,13 @@ export const CreateAgendaScreen: React.FC = () => {
       : formatLocalDate(new Date());
 
   const { addEvent, editEvent } = useAgenda();
+  const { categories = [] } = useCategories();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [eventType, setEventType] = useState<AgendaEventType>('LEARNING');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [isAllDay, setIsAllDay] = useState(false);
   const [endsTomorrow, setEndsTomorrow] = useState(false);
   const [formDate, setFormDate] = useState(initialDate);
@@ -114,6 +123,7 @@ export const CreateAgendaScreen: React.FC = () => {
         setTitle(ev.title);
         setDescription(ev.description ?? '');
         setEventType(ev.eventType);
+        setSelectedCategoryId(ev.categoryId ?? null);
         setIsAllDay(ev.isAllDay);
         setLocation(ev.location ?? '');
         setReminderMinutes(ev.isAllDay ? null : ev.reminderMinutes);
@@ -146,6 +156,13 @@ export const CreateAgendaScreen: React.FC = () => {
     };
   }, [editingId]);
 
+  useEffect(() => {
+    if (!isEditMode && selectedCategoryId === null && categories.length > 0) {
+      setSelectedCategoryId(categories[0].id);
+      setEventType(mapCategoryNameToEventType(categories[0].name));
+    }
+  }, [isEditMode, selectedCategoryId, categories]);
+
   const handleSubmit = async () => {
     if (submitting.current || isLoadingInitial) return;
     if (!title.trim()) {
@@ -169,13 +186,19 @@ export const CreateAgendaScreen: React.FC = () => {
       submitting.current = true;
       setIsSubmitting(true);
 
+      const selectedCategory = categories.find((c) => c.id === selectedCategoryId) ?? null;
+      const resolvedEventType = selectedCategory
+        ? mapCategoryNameToEventType(selectedCategory.name)
+        : eventType;
+
       const payload = {
         title: title.trim(),
         description: description.trim() || undefined,
         startTime: startIso,
         endTime: endIso,
         isAllDay,
-        eventType,
+        eventType: resolvedEventType,
+        categoryId: selectedCategory ? selectedCategory.id : null,
         location: location.trim() || undefined,
         reminderMinutes: isAllDay ? null : reminderMinutes,
         alsoCreateTask: linkedTaskId ? false : alsoCreateTask,
@@ -233,6 +256,17 @@ export const CreateAgendaScreen: React.FC = () => {
               else setEndTimeStr(next);
             }}
           />
+
+          <CategoryManagerModal
+            visible={categoryModalOpen}
+            onClose={() => setCategoryModalOpen(false)}
+            onSelectCategory={(catId) => {
+              setSelectedCategoryId(catId);
+              const found = categories.find((c) => c.id === catId);
+              if (found) setEventType(mapCategoryNameToEventType(found.name));
+              setCategoryModalOpen(false);
+            }}
+          />
         </>
       }
     >
@@ -288,33 +322,76 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 2: Kategori */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
-            Kategori
-          </AppText>
+          <View style={styles.cardHeaderRow}>
+            <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+              Kategori
+            </AppText>
+            <Pressable
+              onPress={() => setCategoryModalOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Kelola kategori"
+              style={({ pressed }) => [styles.manageCatPill, pressed && styles.pressed]}
+            >
+              <AppText variant="labelSmall" color={botanical.petrol} style={styles.manageCatPillText}>
+                + Kelola
+              </AppText>
+            </Pressable>
+          </View>
           <View style={styles.categoryGrid}>
-            {EVENT_TYPES.map((et) => {
-              const active = eventType === et.type;
-              return (
-                <Pressable
-                  key={et.type}
-                  onPress={() => setEventType(et.type)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.catPill,
-                    active && { backgroundColor: et.bg, borderColor: botanical.petrol },
-                  ]}
-                >
-                  <AppText
-                    variant="labelMedium"
-                    color={active ? et.ink : botanical.ink}
-                    style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
-                  >
-                    {et.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+            {categories.length > 0
+              ? categories.map((cat) => {
+                  const active = selectedCategoryId === cat.id;
+                  const tone = getCategoryTone(cat.name);
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => {
+                        setSelectedCategoryId(cat.id);
+                        setEventType(mapCategoryNameToEventType(cat.name));
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.catPill,
+                        active && { backgroundColor: tone.bg, borderColor: tone.border },
+                      ]}
+                    >
+                      <AppText
+                        variant="labelMedium"
+                        color={active ? tone.ink : botanical.ink}
+                        style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
+                      >
+                        {cat.name}
+                      </AppText>
+                    </Pressable>
+                  );
+                })
+              : EVENT_TYPES.map((et) => {
+                  const active = eventType === et.type;
+                  return (
+                    <Pressable
+                      key={et.type}
+                      onPress={() => {
+                        setSelectedCategoryId(null);
+                        setEventType(et.type);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.catPill,
+                        active && { backgroundColor: et.bg, borderColor: botanical.petrol },
+                      ]}
+                    >
+                      <AppText
+                        variant="labelMedium"
+                        color={active ? et.ink : botanical.ink}
+                        style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
+                      >
+                        {et.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
           </View>
         </View>
 
@@ -518,6 +595,21 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: botanicalFont.bold,
     fontSize: 13,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  manageCatPill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  manageCatPillText: {
+    fontFamily: botanicalFont.extrabold,
   },
   heroInput: {
     fontFamily: botanicalFont.displayExtraBold,

@@ -10,6 +10,7 @@ import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react-native';
 import { radius, space } from '@/theme/tokens';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { getCategoryTone } from '@/features/categories/domain/category-palette';
 import type {
   WeeklyScheduleEntity,
   WeeklyScheduleType,
@@ -151,6 +152,10 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
         <View style={styles.list}>
           {currentDaySchedules.map((item) => {
             const typeInfo = TYPE_PILL[item.scheduleType] || TYPE_PILL.COLLEGE;
+            const badgeLabel = item.categoryName || typeInfo.label;
+            const customTone = item.categoryName ? getCategoryTone(item.categoryName) : null;
+            const badgeBg = customTone ? customTone.bg : typeInfo.bg;
+            const badgeText = customTone ? customTone.ink : typeInfo.text;
             return (
               <View key={item.id} style={styles.routineCard}>
                 {/* Blok Jam Petrol Vertikal di Kiri */}
@@ -184,9 +189,9 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
                     {item.title}
                   </Text>
 
-                  <View style={[styles.typeBadge, { backgroundColor: typeInfo.bg }]}>
-                    <Text style={[styles.typeLabel, { color: typeInfo.text }]}>
-                      {typeInfo.label}
+                  <View style={[styles.typeBadge, { backgroundColor: badgeBg }]}>
+                    <Text style={[styles.typeLabel, { color: badgeText }]}>
+                      {badgeLabel}
                     </Text>
                   </View>
 

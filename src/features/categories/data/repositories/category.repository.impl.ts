@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { categories, targets } from '@/db/schema';
 import { normalizeCategoryName } from '../../domain/entities/category.entity';
+import { categoryAssignmentStore } from '../category-assignment-store';
+import { notifyCategoryChanges } from '../category-changes';
 import type { CategoryRepository } from '../../domain/repositories/category.repository';
 import type {
   CategoryEntity,
@@ -64,12 +66,14 @@ export class CategoryRepositoryImpl implements CategoryRepository {
     const now = new Date().toISOString();
     const id = `cat-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-    return db.transaction(tx => {
+    const created = db.transaction(tx => {
       if (hasDuplicateName(tx, cleanName)) throw new Error(`Kategori "${cleanName}" sudah ada.`);
       const category = { id, name: cleanName, createdAt: now, updatedAt: now };
       tx.insert(categories).values(category).run();
       return category;
     });
+    notifyCategoryChanges();
+    return created;
   }
 
   async update(id: string, input: UpdateCategoryInput): Promise<CategoryEntity> {
@@ -79,11 +83,13 @@ export class CategoryRepositoryImpl implements CategoryRepository {
     }
 
     const now = new Date().toISOString();
-    return db.transaction(tx => {
+    const updated = db.transaction(tx => {
       if (hasDuplicateName(tx, cleanName, id)) throw new Error(`Kategori "${cleanName}" sudah digunakan.`);
       tx.update(categories).set({ name: cleanName, updatedAt: now }).where(eq(categories.id, id)).run();
       return { id, name: cleanName, createdAt: now, updatedAt: now };
     });
+    notifyCategoryChanges();
+    return updated;
   }
 
   async delete(id: string): Promise<{ success: boolean; message?: string }> {
@@ -100,7 +106,11 @@ export class CategoryRepositoryImpl implements CategoryRepository {
       };
     }
 
-    await db.delete(categories).where(eq(categories.id, id));
+    db.transaction((tx) => {
+      tx.delete(categories).where(eq(categories.id, id)).run();
+      categoryAssignmentStore.clearCategoryId(id, tx);
+    });
+    notifyCategoryChanges();
     return { success: true };
   }
 }

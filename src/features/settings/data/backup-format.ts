@@ -9,6 +9,10 @@ import { TIMER_KEY, parseTimer } from '@/features/today-focus/domain/focus-timer
 import { QUICK_TASK_DETAILS_PREFIX, parseQuickTaskDetails } from '@/features/today-focus/domain/quick-task';
 import { HABITS_STORAGE_KEY, parseHabitsJson } from '@/features/habits/domain/habit.entity';
 import { NOTES_STORAGE_KEY, parseIdeaNotesJson } from '@/features/notes/domain/note.entity';
+import {
+  CATEGORY_ASSIGNMENTS_KEY,
+  parseCategoryAssignmentsJson,
+} from '@/features/categories/domain/category-assignments';
 
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 export const MAX_BACKUP_ROWS = 50_000;
@@ -213,6 +217,9 @@ export function parseBackup(json: string): BackupDocument {
     }
     if (row.key === NOTES_STORAGE_KEY) {
       try { parseIdeaNotesJson(row.value); } catch (e) { return invalid(e instanceof Error ? e.message : 'data catatan ide tidak valid.'); }
+    }
+    if (row.key === CATEGORY_ASSIGNMENTS_KEY) {
+      try { parseCategoryAssignmentsJson(row.value); } catch (e) { return invalid(e instanceof Error ? e.message : 'data pemetaan kategori tidak valid.'); }
     }
     if (row.key.startsWith(QUICK_TASK_DETAILS_PREFIX)) {
       if (!ids.get('tasks')!.has(row.key.slice(QUICK_TASK_DETAILS_PREFIX.length))) return invalid('kategori tugas mengacu pada tugas yang tidak ada.');

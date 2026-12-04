@@ -403,16 +403,16 @@ export const SettingsScreen: React.FC = () => {
         <Pressable
           onPress={() => setIsCategoryManagerVisible(true)}
           accessibilityRole="button"
-          accessibilityLabel="Kategori target"
+          accessibilityLabel="Kelola kategori"
           style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
           <View style={[styles.leafIconBox, { backgroundColor: botanical.peach }]}>
             <Palette size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <Text style={styles.settingItemTitle}>Kategori target</Text>
+            <Text style={styles.settingItemTitle}>Kelola kategori</Text>
             <Text style={styles.settingItemSub}>
-              Kelola nama dan pengelompokan tujuanmu.
+              Satu daftar kategori untuk Target, Kalender, Rutin, Tugas Cepat, dan Catatan Ide.
             </Text>
           </View>
           <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />

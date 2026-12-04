@@ -17,6 +17,7 @@ import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
 import { Banner } from '@/shared/ui/banner';
 import { useCategories } from '../hooks/use-categories';
+import { getCategoryTone } from '../../domain/category-palette';
 
 export interface CategoryManagerModalProps {
   visible: boolean;
@@ -107,8 +108,8 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="Kelola Kategori Target"
-      subtitle="Label pengelompokan untuk target pengembangan dirimu"
+      title="Kelola Kategori"
+      subtitle="Dipakai bersama di Target, Kalender, Rutin, Tugas Cepat, dan Catatan Ide"
     >
       {error && <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={refresh} />}
       {isLoading && <ActivityIndicator color={colors.primary} />}
@@ -194,8 +195,11 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
               );
             }
 
+            const tone = getCategoryTone(cat.name);
+
             return (
               <View key={cat.id} style={styles.categoryCard}>
+                <View style={[styles.colorSwatch, { backgroundColor: tone.bg, borderColor: tone.border }]} />
                 <Pressable
                   disabled={!onSelectCategory}
                   onPress={() => {
@@ -269,6 +273,13 @@ const styles = StyleSheet.create({
   },
   categoryList: {
     gap: space[2],
+  },
+  colorSwatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    marginRight: 10,
   },
   categoryCard: {
     flexDirection: 'row',

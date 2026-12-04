@@ -20,6 +20,11 @@ import type {
   CreateWeeklyScheduleInput,
 } from '../../domain/entities/weekly-schedule.entity';
 import { DAY_NAMES, DAY_SHORT_NAMES } from '../../domain/entities/weekly-schedule.entity';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import {
+  getCategoryTone,
+  mapCategoryNameToWeeklyType,
+} from '@/features/categories/domain/category-palette';
 
 export interface AddEditWeeklyScheduleModalProps {
   visible: boolean;
@@ -54,12 +59,14 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
   onClose,
   onSubmit,
 }) => {
+  const { categories = [] } = useCategories();
   const [dayOfWeek, setDayOfWeek] = useState(defaultDayOfWeek);
   const [selectedDays, setSelectedDays] = useState<number[]>([defaultDayOfWeek]);
   const [title, setTitle] = useState('');
   const [startTime, setStartTime] = useState('08:00');
   const [endTime, setEndTime] = useState('10:00');
   const [scheduleType, setScheduleType] = useState<WeeklyScheduleType>(initialScheduleType || 'COLLEGE');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [reminderMinutes, setReminderMinutes] = useState<number | null>(15);
@@ -79,6 +86,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
         setStartTime(initialData.startTime);
         setEndTime(initialData.endTime);
         setScheduleType(initialData.scheduleType);
+        setSelectedCategoryId(initialData.categoryId ?? null);
         setLocation(initialData.location || '');
         setNotes(initialData.notes || '');
         setReminderMinutes(initialData.reminderMinutes);
@@ -90,6 +98,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
         setStartTime(initialScheduleType === 'ROUTINE' ? '05:00' : '08:00');
         setEndTime(initialScheduleType === 'ROUTINE' ? '06:00' : '10:00');
         setScheduleType(initialScheduleType || 'COLLEGE');
+        setSelectedCategoryId(categories[0]?.id ?? null);
         setLocation('');
         setNotes('');
         setReminderMinutes(initialScheduleType === 'ROUTINE' ? null : 15);
@@ -141,12 +150,18 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
     setErrorMessage(null);
     submitting.current = true;
     setIsSubmitting(true);
+    const selectedCategory = categories.find((c) => c.id === selectedCategoryId) ?? null;
+    const resolvedScheduleType = selectedCategory
+      ? mapCategoryNameToWeeklyType(selectedCategory.name)
+      : scheduleType;
+
     const input: CreateWeeklyScheduleInput = {
       dayOfWeek: selectedDays[0] || dayOfWeek,
       title: title.trim(),
       startTime: startTime.trim(),
       endTime: endTime.trim(),
-      scheduleType,
+      scheduleType: resolvedScheduleType,
+      categoryId: selectedCategory ? selectedCategory.id : null,
       location: location.trim() || null,
       notes: notes.trim() || null,
       reminderMinutes,
@@ -277,33 +292,64 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           />
         </View>
 
-        {/* 3. Tipe Kegiatan */}
+        {/* 3. Kategori Kegiatan (Master Kategori dari Pengaturan) */}
         <View style={styles.fieldGroup}>
           <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
             KATEGORI KEGIATAN
           </AppText>
           <View style={styles.typeRow}>
-            {SCHEDULE_TYPES.map((t) => {
-              const selected = t.type === scheduleType;
-              return (
-                <Pressable
-                  key={t.type}
-                  onPress={() => setScheduleType(t.type)}
-                  accessibilityRole="button"
-                  style={[
-                    styles.typeChip,
-                    selected && { backgroundColor: t.color, borderColor: t.color },
-                  ]}
-                >
-                  <AppText
-                    variant="labelSmall"
-                    color={selected ? 'onPrimary' : 'onSurface'}
-                  >
-                    {t.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+            {categories.length > 0
+              ? categories.map((cat) => {
+                  const selected = cat.id === selectedCategoryId;
+                  const tone = getCategoryTone(cat.name);
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => {
+                        setSelectedCategoryId(cat.id);
+                        setScheduleType(mapCategoryNameToWeeklyType(cat.name));
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.typeChip,
+                        selected && { backgroundColor: tone.bg, borderColor: tone.border },
+                      ]}
+                    >
+                      <AppText
+                        variant="labelSmall"
+                        color={selected ? tone.ink : botanical.ink}
+                        style={{ fontFamily: selected ? botanicalFont.extrabold : botanicalFont.bold }}
+                      >
+                        {cat.name}
+                      </AppText>
+                    </Pressable>
+                  );
+                })
+              : SCHEDULE_TYPES.map((t) => {
+                  const selected = t.type === scheduleType;
+                  return (
+                    <Pressable
+                      key={t.type}
+                      onPress={() => {
+                        setSelectedCategoryId(null);
+                        setScheduleType(t.type);
+                      }}
+                      accessibilityRole="button"
+                      style={[
+                        styles.typeChip,
+                        selected && { backgroundColor: t.color, borderColor: t.color },
+                      ]}
+                    >
+                      <AppText
+                        variant="labelSmall"
+                        color={selected ? 'onPrimary' : 'onSurface'}
+                      >
+                        {t.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
           </View>
         </View>
 

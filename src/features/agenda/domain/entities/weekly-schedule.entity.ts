@@ -36,6 +36,8 @@ export interface WeeklyScheduleEntity {
   startTime: string; // 'HH:mm', misal '08:00'
   endTime: string;   // 'HH:mm', misal '10:00'
   scheduleType: WeeklyScheduleType;
+  categoryId?: string | null;
+  categoryName?: string | null;
   location: string | null;
   notes: string | null;
   reminderMinutes: number | null;
@@ -60,6 +62,7 @@ export interface CreateWeeklyScheduleInput {
   startTime: string; // 'HH:mm'
   endTime: string;   // 'HH:mm'
   scheduleType?: WeeklyScheduleType;
+  categoryId?: string | null;
   location?: string | null;
   notes?: string | null;
   reminderMinutes?: number | null;
@@ -72,6 +75,7 @@ export interface UpdateWeeklyScheduleInput {
   startTime?: string;
   endTime?: string;
   scheduleType?: WeeklyScheduleType;
+  categoryId?: string | null;
   location?: string | null;
   notes?: string | null;
   reminderMinutes?: number | null;

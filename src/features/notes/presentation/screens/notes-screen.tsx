@@ -24,21 +24,23 @@ import { formInputBase } from '@/shared/ui/form-control-styles';
 import { backOrHome } from '@/shared/utils/back-or-home';
 import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
+import { getCategoryTone, NEUTRAL_CATEGORY_TONE } from '@/features/categories/domain/category-palette';
 import {
-  NOTE_CATEGORIES,
   filterIdeaNotes,
   type IdeaNoteEntity,
   type NoteCategory,
 } from '../../domain/note.entity';
 import { useNotes } from '../hooks/use-notes';
 
-type NoteFilter = 'ALL' | 'PINNED' | NoteCategory;
+type NoteFilter = 'ALL' | 'PINNED' | 'UNCATEGORIZED' | string;
 
-const CATEGORY_STYLE: Record<NoteCategory, { label: string; bg: string; text: string }> = {
+const LEGACY_CATEGORY_STYLE: Record<NoteCategory, { label: string; bg: string; text: string }> = {
   IDEA: { label: 'Ide', bg: botanical.citron, text: botanical.petrol },
   WORK: { label: 'Karya', bg: botanical.peach, text: botanical.petrol },
   LEARNING: { label: 'Belajar', bg: botanical.tealSoft, text: botanical.petrol },
-  GENERAL: { label: 'Umum', bg: botanical.ivorySand, text: botanical.ink },
+  GENERAL: { label: 'Umum', bg: NEUTRAL_CATEGORY_TONE.bg, text: NEUTRAL_CATEGORY_TONE.ink },
 };
 
 function formatNoteDate(iso: string): string {
@@ -54,35 +56,54 @@ function formatNoteDate(iso: string): string {
 
 export const NotesScreen: React.FC = () => {
   const { notes, error, refresh, addNote, editNote, togglePin, removeNote } = useNotes();
+  const { categories = [] } = useCategories();
 
   const [quickIdea, setQuickIdea] = useState('');
   const [quickBusy, setQuickBusy] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchVisible, setSearchVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState<NoteFilter>('ALL');
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
   // Editor sheet states
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<IdeaNoteEntity | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftBody, setDraftBody] = useState('');
-  const [draftCategory, setDraftCategory] = useState<NoteCategory>('IDEA');
+  const [draftCategoryId, setDraftCategoryId] = useState<string | null>(null);
   const [draftPinned, setDraftPinned] = useState(false);
   const [editorBusy, setEditorBusy] = useState(false);
   const [editorError, setEditorError] = useState('');
 
+  const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+  const validCategoryIds = new Set(categories.map((c) => c.id));
   const pinnedCount = notes.filter((n) => n.isPinned).length;
-  const visibleNotes = filterIdeaNotes(notes, searchQuery, activeFilter);
+  const visibleNotes = filterIdeaNotes(notes, searchQuery, activeFilter, validCategoryIds);
+
+  const resolveNoteBadge = (note: IdeaNoteEntity): { label: string; bg: string; text: string } => {
+    if (note.categoryId && categoryMap.has(note.categoryId)) {
+      const name = categoryMap.get(note.categoryId)!;
+      const tone = getCategoryTone(name);
+      return { label: name, bg: tone.bg, text: tone.ink };
+    }
+    return LEGACY_CATEGORY_STYLE[note.category] ?? LEGACY_CATEGORY_STYLE.GENERAL;
+  };
 
   const handleQuickCapture = async () => {
     const trimmed = quickIdea.trim();
     if (!trimmed || quickBusy) return;
     setQuickBusy(true);
-    const defaultCategory: NoteCategory =
-      activeFilter !== 'ALL' && activeFilter !== 'PINNED' ? activeFilter : 'IDEA';
+    const activeMasterCategoryId =
+      activeFilter !== 'ALL' &&
+      activeFilter !== 'PINNED' &&
+      activeFilter !== 'UNCATEGORIZED' &&
+      validCategoryIds.has(activeFilter)
+        ? activeFilter
+        : null;
     const ok = await addNote({
       body: trimmed,
-      category: defaultCategory,
+      category: 'GENERAL',
+      categoryId: activeMasterCategoryId,
       isPinned: activeFilter === 'PINNED',
     });
     setQuickBusy(false);
@@ -93,9 +114,14 @@ export const NotesScreen: React.FC = () => {
     setEditingNote(null);
     setDraftTitle('');
     setDraftBody('');
-    setDraftCategory(
-      activeFilter !== 'ALL' && activeFilter !== 'PINNED' ? activeFilter : 'IDEA'
-    );
+    const activeMasterCategoryId =
+      activeFilter !== 'ALL' &&
+      activeFilter !== 'PINNED' &&
+      activeFilter !== 'UNCATEGORIZED' &&
+      validCategoryIds.has(activeFilter)
+        ? activeFilter
+        : null;
+    setDraftCategoryId(activeMasterCategoryId);
     setDraftPinned(activeFilter === 'PINNED');
     setEditorError('');
     setEditorOpen(true);
@@ -105,7 +131,9 @@ export const NotesScreen: React.FC = () => {
     setEditingNote(note);
     setDraftTitle(note.title);
     setDraftBody(note.body);
-    setDraftCategory(note.category);
+    setDraftCategoryId(
+      note.categoryId && validCategoryIds.has(note.categoryId) ? note.categoryId : null
+    );
     setDraftPinned(note.isPinned);
     setEditorError('');
     setEditorOpen(true);
@@ -122,7 +150,8 @@ export const NotesScreen: React.FC = () => {
     const payload = {
       title: draftTitle.trim(),
       body: draftBody.trim() || draftTitle.trim(),
-      category: draftCategory,
+      category: 'GENERAL' as const,
+      categoryId: draftCategoryId,
       isPinned: draftPinned,
     };
     const ok = editingNote
@@ -168,6 +197,7 @@ export const NotesScreen: React.FC = () => {
       scrollable
       style={styles.screenBg}
       overlay={
+        <>
         <AppBottomSheet
           visible={editorOpen}
           onClose={() => {
@@ -235,29 +265,59 @@ export const NotesScreen: React.FC = () => {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Kategori</Text>
+              <View style={styles.fieldHeaderRow}>
+                <Text style={styles.fieldLabel}>Kategori</Text>
+                <Pressable
+                  onPress={() => setCategoryModalOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kelola kategori"
+                  style={({ pressed }) => [styles.manageCatPill, pressed && styles.pressed]}
+                >
+                  <Text style={styles.manageCatPillText}>+ Kelola</Text>
+                </Pressable>
+              </View>
               <View style={styles.catGrid}>
-                {NOTE_CATEGORIES.map((cat) => {
-                  const selected = draftCategory === cat.key;
+                <Pressable
+                  onPress={() => setDraftCategoryId(null)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: draftCategoryId === null }}
+                  style={({ pressed }) => [
+                    styles.catChip,
+                    draftCategoryId === null && styles.catChipSelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      draftCategoryId === null && styles.catChipTextSelected,
+                    ]}
+                  >
+                    Umum
+                  </Text>
+                </Pressable>
+                {categories.map((cat) => {
+                  const selected = draftCategoryId === cat.id;
+                  const tone = getCategoryTone(cat.name);
                   return (
                     <Pressable
-                      key={cat.key}
-                      onPress={() => setDraftCategory(cat.key)}
+                      key={cat.id}
+                      onPress={() => setDraftCategoryId(cat.id)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                       style={({ pressed }) => [
                         styles.catChip,
-                        selected && styles.catChipSelected,
+                        selected && { backgroundColor: tone.bg, borderColor: tone.border },
                         pressed && styles.pressed,
                       ]}
                     >
                       <Text
                         style={[
                           styles.catChipText,
-                          selected && styles.catChipTextSelected,
+                          selected && { color: tone.ink, fontFamily: botanicalFont.extrabold },
                         ]}
                       >
-                        {cat.label}
+                        {cat.name}
                       </Text>
                     </Pressable>
                   );
@@ -305,6 +365,16 @@ export const NotesScreen: React.FC = () => {
             </View>
           </View>
         </AppBottomSheet>
+
+        <CategoryManagerModal
+          visible={categoryModalOpen}
+          onClose={() => setCategoryModalOpen(false)}
+          onSelectCategory={(catId) => {
+            setDraftCategoryId(catId);
+            setCategoryModalOpen(false);
+          }}
+        />
+        </>
       }
     >
       {/* Header */}
@@ -413,11 +483,12 @@ export const NotesScreen: React.FC = () => {
         >
           {(
             [
-              { key: 'ALL' as const, label: `Semua (${notes.length})` },
+              { key: 'ALL', label: `Semua (${notes.length})` },
               ...(pinnedCount > 0
-                ? [{ key: 'PINNED' as const, label: `Disematkan (${pinnedCount})` }]
+                ? [{ key: 'PINNED', label: `Disematkan (${pinnedCount})` }]
                 : []),
-              ...NOTE_CATEGORIES.map((c) => ({ key: c.key, label: c.label })),
+              ...categories.map((c) => ({ key: c.id, label: c.name })),
+              { key: 'UNCATEGORIZED', label: 'Umum' },
             ] as { key: NoteFilter; label: string }[]
           ).map((pill) => {
             const active = activeFilter === pill.key;
@@ -468,7 +539,7 @@ export const NotesScreen: React.FC = () => {
       ) : (
         <View style={styles.notesList}>
           {visibleNotes.map((note) => {
-            const catMeta = CATEGORY_STYLE[note.category];
+            const catMeta = resolveNoteBadge(note);
             const showBodyPreview = note.body.trim() !== note.title.trim();
             return (
               <Pressable
@@ -840,6 +911,23 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     gap: 6,
+  },
+  fieldHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  manageCatPill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  manageCatPillText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    color: botanical.petrol,
   },
   fieldLabel: {
     fontFamily: botanicalFont.bold,

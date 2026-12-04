@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { subscribeCategoryChanges } from '../../data/category-changes';
 import { categoryRepository } from '../../data/repositories/category.repository.impl';
 import type { CategoryWithCount } from '../../domain/entities/category.entity';
 
@@ -21,7 +22,10 @@ export function useCategories() {
   }, []);
 
   useEffect(() => {
-    fetchCategories();
+    void fetchCategories();
+    return subscribeCategoryChanges(() => {
+      void fetchCategories();
+    });
   }, [fetchCategories]);
 
   const addCategory = async (name: string): Promise<{ success: boolean; message?: string }> => {

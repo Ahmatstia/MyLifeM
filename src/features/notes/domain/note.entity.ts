@@ -8,6 +8,8 @@ export interface IdeaNoteEntity {
   title: string;
   body: string;
   category: NoteCategory;
+  /** ID kategori master dari Pengaturan (null = Umum / belum dikategorikan). */
+  categoryId?: string | null;
   isPinned: boolean;
   createdAt: string;
   updatedAt: string;
@@ -17,6 +19,7 @@ export interface SaveNoteInput {
   title?: string;
   body: string;
   category?: NoteCategory;
+  categoryId?: string | null;
   isPinned?: boolean;
 }
 
@@ -57,12 +60,20 @@ export function sortIdeaNotes(notes: IdeaNoteEntity[]): IdeaNoteEntity[] {
 export function filterIdeaNotes(
   notes: IdeaNoteEntity[],
   query: string,
-  filter: 'ALL' | 'PINNED' | NoteCategory
+  filter: 'ALL' | 'PINNED' | 'UNCATEGORIZED' | string,
+  validCategoryIds?: Set<string>
 ): IdeaNoteEntity[] {
   const q = query.trim().toLowerCase();
   return sortIdeaNotes(notes).filter((note) => {
     if (filter === 'PINNED' && !note.isPinned) return false;
-    if (filter !== 'ALL' && filter !== 'PINNED' && note.category !== filter) return false;
+    if (filter === 'UNCATEGORIZED') {
+      const hasValidMaster =
+        Boolean(note.categoryId) &&
+        (!validCategoryIds || validCategoryIds.has(note.categoryId!));
+      if (hasValidMaster) return false;
+    } else if (filter !== 'ALL' && filter !== 'PINNED') {
+      if (note.categoryId !== filter && note.category !== filter) return false;
+    }
     if (!q) return true;
     return (
       note.title.toLowerCase().includes(q) ||
@@ -106,7 +117,11 @@ export function parseIdeaNotesJson(raw: string): IdeaNoteEntity[] {
     const category: NoteCategory =
       typeof rec.category === 'string' && VALID_CATEGORIES.has(rec.category)
         ? (rec.category as NoteCategory)
-        : 'IDEA';
+        : 'GENERAL';
+    const categoryId =
+      typeof rec.categoryId === 'string' && rec.categoryId.trim()
+        ? rec.categoryId.trim()
+        : null;
     const isPinned = Boolean(rec.isPinned);
     const createdAt =
       typeof rec.createdAt === 'string' && rec.createdAt.trim()
@@ -123,6 +138,7 @@ export function parseIdeaNotesJson(raw: string): IdeaNoteEntity[] {
       title,
       body,
       category,
+      categoryId,
       isPinned,
       createdAt,
       updatedAt,

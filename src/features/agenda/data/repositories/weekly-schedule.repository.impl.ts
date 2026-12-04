@@ -7,6 +7,7 @@ import {
   type WeeklyScheduleLog,
 } from '@/db/schema';
 import { localTimeToIso } from '@/shared/utils/local-date';
+import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import type {
   WeeklyScheduleEntity,
   CreateWeeklyScheduleInput,
@@ -28,7 +29,15 @@ function generateId(): string {
   });
 }
 
-function mapToEntity(row: WeeklySchedule): WeeklyScheduleEntity {
+function mapToEntity(
+  row: WeeklySchedule,
+  weeklyCategoryMap?: Record<string, string>,
+  categoryNames?: Map<string, string>
+): WeeklyScheduleEntity {
+  const assignments = weeklyCategoryMap ?? categoryAssignmentStore.readAll().weekly;
+  const names = categoryNames ?? categoryAssignmentStore.getCategoryNameMap();
+  const rawCategoryId = assignments[row.id] ?? null;
+  const resolvedCategoryName = rawCategoryId ? (names.get(rawCategoryId) ?? null) : null;
   return {
     id: row.id,
     dayOfWeek: row.dayOfWeek,
@@ -36,6 +45,8 @@ function mapToEntity(row: WeeklySchedule): WeeklyScheduleEntity {
     startTime: row.startTime,
     endTime: row.endTime,
     scheduleType: row.scheduleType as WeeklyScheduleEntity['scheduleType'],
+    categoryId: resolvedCategoryName ? rawCategoryId : null,
+    categoryName: resolvedCategoryName,
     location: row.location,
     notes: row.notes,
     reminderMinutes: row.reminderMinutes,
@@ -47,7 +58,14 @@ function mapToEntity(row: WeeklySchedule): WeeklyScheduleEntity {
 
 export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
   async getReminderEvents(now = new Date()) {
-    const schedules = db.select().from(weeklySchedules).where(eq(weeklySchedules.isActive, 1)).all().map(mapToEntity);
+    const weeklyMap = categoryAssignmentStore.readAll().weekly;
+    const names = categoryAssignmentStore.getCategoryNameMap();
+    const schedules = db
+      .select()
+      .from(weeklySchedules)
+      .where(eq(weeklySchedules.isActive, 1))
+      .all()
+      .map((row) => mapToEntity(row, weeklyMap, names));
     const logs = db.select().from(weeklyScheduleLogs).all();
     return projectWeeklyReminders(schedules, logs, now);
   }
@@ -57,7 +75,9 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
       .select()
       .from(weeklySchedules)
       .orderBy(asc(weeklySchedules.dayOfWeek), asc(weeklySchedules.startTime));
-    return rows.map(mapToEntity);
+    const weeklyMap = categoryAssignmentStore.readAll().weekly;
+    const names = categoryAssignmentStore.getCategoryNameMap();
+    return rows.map((row) => mapToEntity(row, weeklyMap, names));
   }
 
   async getWeeklySchedulesByDay(dayOfWeek: number): Promise<WeeklyScheduleEntity[]> {
@@ -66,7 +86,9 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
       .from(weeklySchedules)
       .where(eq(weeklySchedules.dayOfWeek, dayOfWeek))
       .orderBy(asc(weeklySchedules.startTime));
-    return rows.map(mapToEntity);
+    const weeklyMap = categoryAssignmentStore.readAll().weekly;
+    const names = categoryAssignmentStore.getCategoryNameMap();
+    return rows.map((row) => mapToEntity(row, weeklyMap, names));
   }
 
   async getScheduleById(id: string): Promise<WeeklyScheduleEntity | null> {
@@ -104,8 +126,18 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
         updatedAt: now,
       };
     });
-    db.transaction(tx => tx.insert(weeklySchedules).values(rows).run());
-    return rows.map(mapToEntity);
+    db.transaction(tx => {
+      tx.insert(weeklySchedules).values(rows).run();
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setWeeklyCategoriesBatch(
+          rows.map((r) => ({ scheduleId: r.id, categoryId: input.categoryId ?? null })),
+          tx
+        );
+      }
+    });
+    const weeklyMap = categoryAssignmentStore.readAll().weekly;
+    const names = categoryAssignmentStore.getCategoryNameMap();
+    return rows.map((row) => mapToEntity(row, weeklyMap, names));
   }
 
   async updateWeeklySchedule(
@@ -128,28 +160,36 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
     validateWeeklySchedule({ title, dayOfWeek, startTime, endTime, scheduleType, reminderMinutes });
 
     const now = new Date().toISOString();
-    await db
-      .update(weeklySchedules)
-      .set({
-        dayOfWeek,
-        title,
-        startTime,
-        endTime,
-        scheduleType,
-        location,
-        notes,
-        reminderMinutes,
-        isActive,
-        updatedAt: now,
-      })
-      .where(eq(weeklySchedules.id, id));
+    db.transaction((tx) => {
+      tx.update(weeklySchedules)
+        .set({
+          dayOfWeek,
+          title,
+          startTime,
+          endTime,
+          scheduleType,
+          location,
+          notes,
+          reminderMinutes,
+          isActive,
+          updatedAt: now,
+        })
+        .where(eq(weeklySchedules.id, id))
+        .run();
+      if (input.categoryId !== undefined) {
+        categoryAssignmentStore.setWeeklyCategory(id, input.categoryId, tx);
+      }
+    });
 
     const updated = await this.getScheduleById(id);
     return updated!;
   }
 
   async deleteWeeklySchedule(id: string): Promise<void> {
-    await db.delete(weeklySchedules).where(eq(weeklySchedules.id, id));
+    db.transaction((tx) => {
+      tx.delete(weeklySchedules).where(eq(weeklySchedules.id, id)).run();
+      categoryAssignmentStore.removeWeeklyCategory(id, tx);
+    });
   }
 
   async getProjectedSchedulesForDate(dateStr: string): Promise<ProjectedWeeklyOccurrence[]> {
@@ -175,6 +215,9 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
       logMap.set(log.scheduleId, log);
     }
 
+    const weeklyMap = categoryAssignmentStore.readAll().weekly;
+    const names = categoryAssignmentStore.getCategoryNameMap();
+
     // 3. Project occurrences
     return schedules.map((schedule) => {
       const log = logMap.get(schedule.id);
@@ -182,7 +225,7 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
       const endIso = localTimeToIso(dateStr, schedule.endTime);
 
       return {
-        schedule: mapToEntity(schedule),
+        schedule: mapToEntity(schedule, weeklyMap, names),
         date: dateStr,
         startIso,
         endIso,

@@ -577,6 +577,10 @@ async function checkQuickTaskForm() {
         if (mode === 'pending') return new Promise(resolve => { release = resolve; }); return false; },
       addTaskToToday: async () => { selected++; return true; },
     }) },
+    '@/features/categories/presentation/hooks/use-categories': { useCategories: () => ({ ...base,
+      categories: [{ id: 'learning', name: 'Belajar', targetCount: 1 }, { id: 'work', name: 'Kerja', targetCount: 0 }],
+      addCategory: noop, editCategory: noop, removeCategory: noop,
+    }) },
   })('src/features/today-focus/presentation/screens/create-priority-screen.tsx');
   const render = () => { stateIndex = 0; effectIndex = 0; return CreatePriorityScreen(); };
   const find = predicate => descendants(render()).find(predicate);

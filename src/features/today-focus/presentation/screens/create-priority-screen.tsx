@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   TextInput,
@@ -23,6 +23,8 @@ import {
 } from '@/shared/ui';
 import { useTodayFocus } from '../hooks/use-today-focus';
 import type { QuickTaskCategory } from '../../domain/quick-task';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
 
 const s = colors.sprout;
 
@@ -37,13 +39,32 @@ const DURATION_OPTIONS = [null, 15, 30, 45, 60] as const;
 
 export const CreatePriorityScreen: React.FC = () => {
   const { availableTasks = [], addQuickTask, addTaskToToday, isLoading, error } = useTodayFocus();
+  const { categories = [] } = useCategories();
+
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((cat) => ({ id: cat.name, label: cat.name }))
+      : QUICK_CATEGORIES;
 
   const [quickTitle, setQuickTitle] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<QuickTaskCategory>('Belajar');
+  const [selectedCategory, setSelectedCategory] = useState<QuickTaskCategory>(
+    categoryOptions[0]?.id ?? 'Belajar'
+  );
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const userPickedCategory = useRef(false);
   const submitting = useRef(false);
   const [selectedMinutes, setSelectedMinutes] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!userPickedCategory.current && categoryOptions.length > 0) {
+      const exists = categoryOptions.some((c) => c.id === selectedCategory);
+      if (!exists) {
+        setSelectedCategory(categoryOptions[0].id);
+      }
+    }
+  }, [categoryOptions, selectedCategory]);
 
 
 
@@ -72,6 +93,20 @@ export const CreatePriorityScreen: React.FC = () => {
     <Screen
       scrollable
       style={styles.screenBg}
+      overlay={
+        <CategoryManagerModal
+          visible={categoryModalOpen}
+          onClose={() => setCategoryModalOpen(false)}
+          onSelectCategory={(catId) => {
+            const found = categories.find((c) => c.id === catId);
+            if (found) {
+              userPickedCategory.current = true;
+              setSelectedCategory(found.name);
+            }
+            setCategoryModalOpen(false);
+          }}
+        />
+      }
     >
 
       <KeyboardAvoidingView
@@ -104,15 +139,32 @@ export const CreatePriorityScreen: React.FC = () => {
             />
           </View>
 
-          {/* Kategori Pills */}
-          <FieldLabel>Kategori</FieldLabel>
+          {/* Kategori Pills (Master Kategori dari Pengaturan) */}
+          <View style={styles.categoryHeaderRow}>
+            <FieldLabel>Kategori</FieldLabel>
+            <Pressable
+              onPress={() => setCategoryModalOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Kelola kategori"
+              style={({ pressed }) => [styles.manageCatPill, pressed && { opacity: 0.78 }]}
+            >
+              <AppText variant="labelSmall" color={botanical.petrol} style={styles.manageCatPillText}>
+                + Kelola
+              </AppText>
+            </Pressable>
+          </View>
           <View style={styles.categoryTilesRow}>
-            {QUICK_CATEGORIES.map((cat) => (
+            {categoryOptions.map((cat) => (
               <ChoiceTile
                 key={cat.id}
                 label={cat.label}
                 selected={selectedCategory === cat.id}
-                onPress={() => { if (!submitting.current) setSelectedCategory(cat.id as QuickTaskCategory); }}
+                onPress={() => {
+                  if (!submitting.current) {
+                    userPickedCategory.current = true;
+                    setSelectedCategory(cat.id);
+                  }
+                }}
               />
             ))}
           </View>
@@ -197,6 +249,21 @@ const styles = StyleSheet.create({
     backgroundColor: botanical.peachSoft,
     borderRadius: 18,
     padding: space[3],
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  manageCatPill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  manageCatPillText: {
+    fontFamily: botanicalFont.extrabold,
   },
   categoryTilesRow: {
     flexDirection: 'row',
