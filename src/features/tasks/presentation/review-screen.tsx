@@ -25,8 +25,9 @@ import {
 import { taskService, type UnifiedTask } from '../data/task.service';
 import { formatLocalDate, shiftDate } from '@/shared/utils/local-date';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import { todayColors as c } from '@/theme/today';
-import { fontFamily, radius, space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from './components/botanical-tokens';
+import { WeeklyFocusInsightsCard } from './components/weekly-focus-insights';
 
 const ACTION_LABELS: Record<string, string> = {
   SELECT: 'Dipilih',
@@ -139,7 +140,7 @@ export function ReviewScreen() {
         <AppText accessibilityRole="header" variant="headlineSmall" style={styles.introHeading}>
           Apa yang sudah bergerak?
         </AppText>
-        <AppText variant="bodySmall" color={c.muted}>
+        <AppText variant="bodySmall" color={botanical.muted}>
           Lihat hasil 7 hari terakhir, lalu putuskan langkah berikutnya dengan tenang.
         </AppText>
       </View>
@@ -153,7 +154,7 @@ export function ReviewScreen() {
           accessibilityLabel="Hari sebelumnya"
           style={({ pressed }) => [styles.dateArrowBtn, pressed && styles.pressed]}
         >
-          <ChevronLeft size={18} color={c.ink} />
+          <ChevronLeft size={18} color={botanical.ink} strokeWidth={2.4} />
         </Pressable>
 
         <Pressable
@@ -163,16 +164,16 @@ export function ReviewScreen() {
           accessibilityLabel="Pilih tanggal tinjauan"
           style={({ pressed }) => [styles.dateCenterBtn, pressed && styles.pressed]}
         >
-          <CalendarDays size={15} color={c.goldInk} />
-          <AppText variant="labelLarge" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+          <CalendarDays size={15} color={botanical.tealInk} strokeWidth={2.3} />
+          <AppText variant="labelLarge" color={botanical.ink} style={{ fontFamily: botanicalFont.bold }}>
             {formatIndonesianDateShort(day)}
           </AppText>
           {day === today ? (
-            <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+            <AppText variant="labelSmall" color={botanical.tealInk} style={{ fontFamily: botanicalFont.extrabold }}>
               · Hari ini
             </AppText>
           ) : (
-            <AppText variant="bodySmall" color={c.muted} tabularNums>
+            <AppText variant="bodySmall" color={botanical.muted} tabularNums>
               ({day})
             </AppText>
           )}
@@ -185,7 +186,7 @@ export function ReviewScreen() {
           accessibilityLabel="Hari berikutnya"
           style={({ pressed }) => [styles.dateArrowBtn, pressed && styles.pressed]}
         >
-          <ChevronRight size={18} color={c.ink} />
+          <ChevronRight size={18} color={botanical.ink} strokeWidth={2.4} />
         </Pressable>
       </View>
 
@@ -195,19 +196,9 @@ export function ReviewScreen() {
             disabled={busy}
             onPress={() => selectDay(today)}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              {
-                paddingHorizontal: 14,
-                paddingVertical: 7,
-                borderRadius: radius.pill,
-                backgroundColor: c.goldSoft,
-                borderWidth: 1,
-                borderColor: c.gold,
-              },
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.backTodayPill, pressed && styles.pressed]}
           >
-            <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+            <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
               Kembali ke hari ini
             </AppText>
           </Pressable>
@@ -218,30 +209,32 @@ export function ReviewScreen() {
         <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={load} />
       ) : null}
 
-      {/* 2-Column Bento Stats: 7 Hari Terakhir */}
+      {/* 2-Column Botanical Bento Stats + Grafik & Insight Fokus 7 Hari */}
       {data && (
         <>
+          <WeeklyFocusInsightsCard sessions={data.sessions} endDay={day} />
+
           <View style={[styles.bentoGrid, largeText && styles.bentoStacked]}>
-            <View style={styles.bentoTile}>
-              <View style={[styles.iconBadge, { backgroundColor: c.mint }]}>
-                <CheckCircle2 size={15} color={c.mintInk} />
+            <View style={styles.bentoCitron}>
+              <View style={[styles.iconBadge, { backgroundColor: botanical.petrol }]}>
+                <CheckCircle2 size={15} color={botanical.citron} strokeWidth={2.4} />
               </View>
               <AppText variant="headlineSmall" tabularNums style={styles.bentoValue}>
                 {data.completed.length}
               </AppText>
-              <AppText variant="labelSmall" color={c.muted}>
+              <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.bold }}>
                 Tugas selesai (7 hari)
               </AppText>
             </View>
 
-            <View style={styles.bentoTile}>
-              <View style={[styles.iconBadge, { backgroundColor: c.sky }]}>
-                <Clock size={15} color={c.skyInk} />
+            <View style={styles.bentoTeal}>
+              <View style={[styles.iconBadge, { backgroundColor: botanical.petrol }]}>
+                <Clock size={15} color={botanical.tealSoft} strokeWidth={2.4} />
               </View>
               <AppText variant="headlineSmall" tabularNums style={styles.bentoValue}>
                 {totalFocusMinutes}m
               </AppText>
-              <AppText variant="labelSmall" color={c.muted}>
+              <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.bold }}>
                 Menit fokus tercatat
               </AppText>
             </View>
@@ -249,16 +242,16 @@ export function ReviewScreen() {
 
           {data.completed.length > 0 && (
             <View style={styles.card}>
-              <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-                SELESAI 7 HARI TERAKHIR
+              <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+                Selesai 7 hari terakhir
               </AppText>
               <View style={styles.completedList}>
                 {data.completed.slice(0, 6).map((t) => (
                   <View key={t.id} style={styles.completedRow}>
                     <View style={styles.miniCheck}>
-                      <Check size={10} color={c.mintInk} strokeWidth={3} />
+                      <Check size={11} color={botanical.petrol} strokeWidth={3} />
                     </View>
-                    <AppText variant="bodySmall" color={c.ink} style={{ flex: 1 }} numberOfLines={1}>
+                    <AppText variant="bodySmall" color={botanical.ink} style={{ flex: 1, fontFamily: botanicalFont.semibold }} numberOfLines={1}>
                       {t.title}
                     </AppText>
                   </View>
@@ -277,7 +270,7 @@ export function ReviewScreen() {
           </AppText>
           {unfinished.length > 0 && (
             <View style={styles.countPill}>
-              <AppText variant="labelSmall" tabularNums color={c.peachInk} style={{ fontFamily: fontFamily.semibold }}>
+              <AppText variant="labelSmall" tabularNums color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
                 {unfinished.length}
               </AppText>
             </View>
@@ -285,7 +278,7 @@ export function ReviewScreen() {
         </View>
 
         {unfinished.length === 0 ? (
-          <AppText variant="bodySmall" color={c.muted}>
+          <AppText variant="bodySmall" color={botanical.muted}>
             Tidak ada tugas aktif yang tersisa pada tanggal ini.
           </AppText>
         ) : (
@@ -304,8 +297,8 @@ export function ReviewScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.triagePrimaryChip, pressed && styles.pressed]}
                   >
-                    <ArrowRight size={12} color={c.card} />
-                    <AppText variant="labelSmall" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+                    <ArrowRight size={12} color={botanical.citron} strokeWidth={2.5} />
+                    <AppText variant="labelSmall" color={botanical.citron} style={{ fontFamily: botanicalFont.extrabold }}>
                       Lanjut besok
                     </AppText>
                   </Pressable>
@@ -315,7 +308,7 @@ export function ReviewScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.triageSecondaryChip, pressed && styles.pressed]}
                   >
-                    <AppText variant="labelSmall" color={c.ink}>
+                    <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.bold }}>
                       Pecah langkah
                     </AppText>
                   </Pressable>
@@ -326,7 +319,7 @@ export function ReviewScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.triageSecondaryChip, pressed && styles.pressed]}
                   >
-                    <AppText variant="labelSmall" color={c.muted}>
+                    <AppText variant="labelSmall" color={botanical.muted} style={{ fontFamily: botanicalFont.bold }}>
                       Nanti
                     </AppText>
                   </Pressable>
@@ -340,7 +333,9 @@ export function ReviewScreen() {
       {/* Reflection Card */}
       <View style={styles.card}>
         <View style={styles.reflectionHeader}>
-          <Sparkles size={15} color={c.goldInk} />
+          <View style={styles.reflectionIconBadge}>
+            <Sparkles size={15} color={botanical.petrol} strokeWidth={2.3} />
+          </View>
           <AppText variant="titleMedium" style={styles.sectionTitle}>
             Refleksi harian
           </AppText>
@@ -354,7 +349,7 @@ export function ReviewScreen() {
           ] as const
         ).map(([key, label, placeholder]) => (
           <View key={key} style={styles.reflectionField}>
-            <AppText variant="labelMedium" color={c.muted}>
+            <AppText variant="labelMedium" color={botanical.muted} style={{ fontFamily: botanicalFont.bold }}>
               {label}
             </AppText>
             <TextInput
@@ -365,7 +360,7 @@ export function ReviewScreen() {
                 setSaved(false);
               }}
               placeholder={placeholder}
-              placeholderTextColor={c.muted}
+              placeholderTextColor={botanical.muted}
               multiline
               editable={!busy}
               style={styles.reflectionInput}
@@ -375,6 +370,7 @@ export function ReviewScreen() {
 
         <Button
           title="Simpan tinjauan"
+          variant="accent"
           loading={busy}
           onPress={() =>
             void act(async () => {
@@ -386,8 +382,8 @@ export function ReviewScreen() {
 
         {saved ? (
           <View style={styles.savedBanner} accessibilityLiveRegion="polite">
-            <Check size={14} color={c.mintInk} />
-            <AppText variant="labelMedium" color={c.mintInk}>
+            <Check size={14} color={botanical.tealInk} strokeWidth={2.8} />
+            <AppText variant="labelMedium" color={botanical.tealInk} style={{ fontFamily: botanicalFont.bold }}>
               Tinjauan tersimpan.
             </AppText>
           </View>
@@ -397,20 +393,20 @@ export function ReviewScreen() {
       {/* Recent Actions Timeline */}
       {data?.actions.length ? (
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            KEPUTUSAN TERAKHIR
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Keputusan terakhir
           </AppText>
           <View style={styles.actionsList}>
             {data.actions.slice(0, 12).map((item) => (
               <View key={item.id} style={styles.actionRow}>
                 <View style={styles.actionDot} />
-                <AppText variant="bodySmall" color={c.muted} style={{ flex: 1 }} numberOfLines={2}>
-                  <AppText variant="labelSmall" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+                <AppText variant="bodySmall" color={botanical.muted} style={{ flex: 1 }} numberOfLines={2}>
+                  <AppText variant="labelSmall" color={botanical.ink} style={{ fontFamily: botanicalFont.bold }}>
                     {ACTION_LABELS[item.action] ?? item.action}
                   </AppText>
                   {`: ${item.taskTitle}`}
                 </AppText>
-                <AppText variant="labelSmall" tabularNums color={c.muted} style={{ fontSize: 10 }}>
+                <AppText variant="labelSmall" tabularNums color={botanical.muted} style={{ fontSize: 10 }}>
                   {item.date.slice(5)}
                 </AppText>
               </View>
@@ -423,9 +419,13 @@ export function ReviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  screenBg: { backgroundColor: c.paper },
+  screenBg: { backgroundColor: botanical.ivory },
   introCopy: { gap: 4 },
-  introHeading: { fontFamily: fontFamily.display, color: c.ink },
+  introHeading: {
+    fontFamily: botanicalFont.displayExtraBold,
+    color: botanical.ink,
+    letterSpacing: -0.4,
+  },
   dateBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,76 +434,90 @@ const styles = StyleSheet.create({
   dateArrowBtn: {
     width: 42,
     height: 42,
-    borderRadius: 14,
-    backgroundColor: c.card,
+    borderRadius: 21,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dateCenterBtn: {
     flex: 1,
     minHeight: 42,
-    borderRadius: 14,
-    backgroundColor: c.card,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+  },
+  backTodayPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.citron,
   },
   bentoGrid: {
     flexDirection: 'row',
-    gap: space[3],
+    gap: 12,
   },
   bentoStacked: {
     flexDirection: 'column',
   },
-  bentoTile: {
+  bentoCitron: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 20,
-    padding: 14,
-    gap: 4,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    backgroundColor: botanical.citron,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomRightRadius: 26,
+    borderBottomLeftRadius: 10,
+    padding: 16,
+    gap: 6,
+  },
+  bentoTeal: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: botanical.tealSoft,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 10,
+    padding: 16,
+    gap: 6,
   },
   iconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    borderBottomRightRadius: 14,
+    borderBottomLeftRadius: 5,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   bentoValue: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 28,
+    lineHeight: 32,
+    color: botanical.petrol,
+    letterSpacing: -0.5,
   },
   card: {
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 22,
-    padding: 16,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 26,
+    padding: 18,
     gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   eyebrow: {
-    letterSpacing: 0.8,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -512,12 +526,13 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   sectionTitle: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    color: botanical.ink,
+    letterSpacing: -0.3,
   },
   countPill: {
-    backgroundColor: c.peach,
-    paddingHorizontal: 9,
+    backgroundColor: botanical.peach,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
@@ -527,13 +542,13 @@ const styles = StyleSheet.create({
   completedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   miniCheck: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: c.mint,
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    backgroundColor: botanical.citron,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -541,61 +556,72 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   triageItem: {
-    backgroundColor: c.paper,
-    borderRadius: 16,
+    backgroundColor: botanical.ivory,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: c.line,
-    padding: 12,
+    borderColor: botanical.ivoryLine,
+    padding: 14,
     gap: 10,
   },
   triageTitle: {
-    fontFamily: fontFamily.semibold,
-    color: c.ink,
+    fontFamily: botanicalFont.bold,
+    color: botanical.ink,
   },
   triageChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   triagePrimaryChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: c.ink,
+    backgroundColor: botanical.petrol,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   triageSecondaryChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reflectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  reflectionIconBadge: {
+    width: 34,
+    height: 34,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    borderBottomRightRadius: 14,
+    borderBottomLeftRadius: 5,
+    backgroundColor: botanical.citron,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   reflectionField: {
     gap: 6,
   },
   reflectionInput: {
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 68,
-    fontFamily: fontFamily.regular,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1.2,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    minHeight: 72,
+    fontFamily: botanicalFont.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: c.ink,
+    color: botanical.ink,
     textAlignVertical: 'top',
   },
   savedBanner: {
@@ -603,9 +629,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: c.mint,
+    backgroundColor: botanical.tealSoft,
     borderRadius: radius.pill,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   actionsList: {
     gap: 8,
@@ -616,10 +642,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   actionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: c.line,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: botanical.teal,
   },
-  pressed: { opacity: 0.72 },
+  pressed: { opacity: 0.78 },
 });

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { AppBottomSheet, AppText, Banner, Button } from '@/shared/ui';
-import { todayColors as c } from '@/theme/today';
-import { fontFamily, radius, space, touchTarget } from '@/theme/tokens';
+import { radius, space, touchTarget } from '@/theme/tokens';
+import { botanical, botanicalFont } from './botanical-tokens';
 import {
   BUILT_IN_ALARM_TRACKS,
   type CustomAlarmTrack,
@@ -174,7 +174,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
 
         {customFileMissing ? (
           <View style={styles.missingNotice}>
-            <AppText variant="bodySmall" color={c.ink}>
+            <AppText variant="bodySmall" color={botanical.peachInk}>
               Berkas audio sebelumnya tidak ditemukan di perangkat. Suara bawaan MyLife akan dipakai sebagai cadangan.
             </AppText>
           </View>
@@ -193,16 +193,16 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
             ]}
           >
             <View style={styles.optionCopy}>
-              <AppText variant="titleSmall" color={c.ink} style={styles.optionTitle}>
+              <AppText variant="titleSmall" color={botanical.ink} style={styles.optionTitle}>
                 Gunakan suara default MyLife
               </AppText>
-              <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+              <AppText variant="bodySmall" color={botanical.muted} numberOfLines={1}>
                 Default saat ini: {globalDefault.name}
               </AppText>
             </View>
             {followingDefault && (
               <View style={styles.activeTag}>
-                <AppText variant="labelSmall" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+                <AppText variant="labelSmall" color={botanical.citron} style={{ fontFamily: botanicalFont.extrabold }}>
                   Aktif
                 </AppText>
               </View>
@@ -222,32 +222,34 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
           ]}
         >
           <View style={styles.optionCopy}>
-            <AppText variant="titleSmall" color={c.ink} style={styles.optionTitle}>
+            <AppText variant="titleSmall" color={botanical.ink} style={styles.optionTitle}>
               Pilih audio dari perangkat
             </AppText>
-            <AppText variant="bodySmall" color={c.muted} numberOfLines={1}>
+            <AppText variant="bodySmall" color={botanical.muted} numberOfLines={1}>
               {isCustomSelected && selectedTrackName
                 ? `Dipilih: ${selectedTrackName}`
                 : 'MP3, WAV, M4A, atau OGG dari penyimpanan HP'}
             </AppText>
           </View>
           {picking ? (
-            <ActivityIndicator size="small" color={c.ink} />
+            <ActivityIndicator size="small" color={botanical.petrol} />
           ) : isCustomSelected ? (
             <View style={styles.activeTag}>
-              <AppText variant="labelSmall" color={c.card} style={{ fontFamily: fontFamily.semibold }}>
+              <AppText variant="labelSmall" color={botanical.citron} style={{ fontFamily: botanicalFont.extrabold }}>
                 Aktif
               </AppText>
             </View>
           ) : (
-            <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
-              Pilih
-            </AppText>
+            <View style={styles.chooseChip}>
+              <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.bold }}>
+                Pilih
+              </AppText>
+            </View>
           )}
         </Pressable>
 
-        <AppText variant="labelSmall" color={c.muted} style={styles.sectionLabel}>
-          NADA BAWAAN MYLIFE
+        <AppText variant="labelSmall" color={botanical.muted} style={styles.sectionLabel}>
+          Nada bawaan MyLife
         </AppText>
         <View style={styles.builtInList}>
           {BUILT_IN_ALARM_TRACKS.map((track) => {
@@ -267,14 +269,14 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
                 >
                   <AppText
                     variant="labelLarge"
-                    color={c.ink}
+                    color={botanical.ink}
                     numberOfLines={1}
-                    style={[styles.optionCopy, isSelected && { fontFamily: fontFamily.semibold }]}
+                    style={[styles.optionCopy, isSelected && { fontFamily: botanicalFont.extrabold }]}
                   >
                     {track.name}
                   </AppText>
                   {isSelected && (
-                    <AppText variant="labelSmall" color={c.goldInk} style={{ fontFamily: fontFamily.semibold }}>
+                    <AppText variant="labelSmall" color={botanical.tealInk} style={{ fontFamily: botanicalFont.extrabold }}>
                       Aktif
                     </AppText>
                   )}
@@ -293,8 +295,8 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
                 >
                   <AppText
                     variant="labelSmall"
-                    color={isPlaying ? c.card : c.ink}
-                    style={{ fontFamily: fontFamily.semibold }}
+                    color={isPlaying ? botanical.citron : botanical.petrol}
+                    style={{ fontFamily: botanicalFont.extrabold }}
                   >
                     {isPlaying ? 'Stop' : 'Tes'}
                   </AppText>
@@ -314,7 +316,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
             }
             style={({ pressed }) => [styles.previewBtn, pressed && styles.pressed]}
           >
-            <AppText variant="labelMedium" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+            <AppText variant="labelMedium" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
               {previewingId === activePreviewTrack.id ? 'Hentikan' : 'Pratinjau'}
             </AppText>
           </Pressable>
@@ -332,30 +334,30 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   missingNotice: {
-    backgroundColor: c.goldSoft,
-    borderRadius: 12,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 16,
     padding: 12,
   },
   sectionLabel: {
-    letterSpacing: 0.8,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
     marginTop: 2,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    minHeight: 54,
+    paddingVertical: 12,
+    minHeight: 56,
   },
   optionRowSelected: {
-    borderColor: c.ink,
-    backgroundColor: '#FFFDF7',
+    borderColor: botanical.teal,
+    backgroundColor: botanical.tealSoft,
   },
   optionCopy: {
     flex: 1,
@@ -363,12 +365,18 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   optionTitle: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.extrabold,
   },
   activeTag: {
-    backgroundColor: c.ink,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    backgroundColor: botanical.petrol,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  chooseChip: {
+    backgroundColor: botanical.ivorySand,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
   builtInList: {
@@ -378,13 +386,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingLeft: 14,
     paddingRight: 8,
-    minHeight: 46,
+    minHeight: 48,
   },
   builtInSelectArea: {
     flex: 1,
@@ -395,19 +403,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   previewChip: {
-    minWidth: 46,
+    minWidth: 48,
     height: 32,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     borderRadius: radius.pill,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewChipActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   footerRow: {
     flexDirection: 'row',
@@ -419,13 +427,11 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.min,
     paddingHorizontal: 18,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+    backgroundColor: botanical.citron,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.78,
   },
 });

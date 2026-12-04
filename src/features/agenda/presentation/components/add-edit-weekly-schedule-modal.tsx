@@ -13,6 +13,7 @@ import { botanical, botanicalFont } from '@/features/tasks/presentation/componen
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
+import { VisualTimePickerSheet } from '@/shared/ui/date-time-picker-sheet';
 import type {
   WeeklyScheduleEntity,
   WeeklyScheduleType,
@@ -65,6 +66,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
   const [isActive, setIsActive] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timePickerKind, setTimePickerKind] = useState<'START' | 'END' | null>(null);
   const submitting = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -311,31 +313,35 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
             JAM MULAI & SELESAI (24 JAM)
           </AppText>
           <View style={styles.timeRow}>
-            <View style={styles.timeInputCol}>
-              <TextInput accessibilityLabel="Jam mulai"
-                style={[styles.input, styles.timeTextInput]}
-                value={startTime}
-                onChangeText={setStartTime}
-                placeholder="JJ:MM"
-                maxLength={5}
-                keyboardType="numbers-and-punctuation"
-                placeholderTextColor={colors.onSurfaceVariant}
-              />
-              <AppText variant="bodySmall" color="onSurfaceVariant">Mulai</AppText>
-            </View>
+            <Pressable
+              onPress={() => setTimePickerKind('START')}
+              disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Jam mulai"
+              style={({ pressed }) => [styles.timeTileBtn, pressed && { opacity: 0.78 }]}
+            >
+              <AppText variant="labelSmall" color={botanical.muted}>
+                Mulai
+              </AppText>
+              <AppText variant="titleLarge" tabularNums style={styles.timeTileValue}>
+                {startTime}
+              </AppText>
+            </Pressable>
 
-            <View style={styles.timeInputCol}>
-              <TextInput accessibilityLabel="Jam selesai"
-                style={[styles.input, styles.timeTextInput]}
-                value={endTime}
-                onChangeText={setEndTime}
-                placeholder="JJ:MM"
-                maxLength={5}
-                keyboardType="numbers-and-punctuation"
-                placeholderTextColor={colors.onSurfaceVariant}
-              />
-              <AppText variant="bodySmall" color="onSurfaceVariant">Selesai</AppText>
-            </View>
+            <Pressable
+              onPress={() => setTimePickerKind('END')}
+              disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Jam selesai"
+              style={({ pressed }) => [styles.timeTileBtn, pressed && { opacity: 0.78 }]}
+            >
+              <AppText variant="labelSmall" color={botanical.muted}>
+                Selesai
+              </AppText>
+              <AppText variant="titleLarge" tabularNums style={styles.timeTileValue}>
+                {endTime}
+              </AppText>
+            </Pressable>
           </View>
         </View>
 
@@ -416,13 +422,26 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           />
           <Button
             title={isSubmitting ? 'Menyimpan...' : initialData ? 'Simpan Perubahan' : 'Buat Jadwal Tetap'}
-            variant="filled"
+            variant="accent"
             onPress={handleSubmit}
             disabled={isSubmitting}
             style={styles.actionBtn}
           />
         </View>
       </View>
+
+      <VisualTimePickerSheet
+        visible={timePickerKind !== null}
+        value={timePickerKind === 'START' ? startTime : endTime}
+        title={timePickerKind === 'START' ? 'Jam mulai' : 'Jam selesai'}
+        allowClear={false}
+        onClose={() => setTimePickerKind(null)}
+        onSelect={(next) => {
+          if (!next) return;
+          if (timePickerKind === 'START') setStartTime(next);
+          else setEndTime(next);
+        }}
+      />
     </AppBottomSheet>
   );
 };
@@ -518,22 +537,23 @@ const styles = StyleSheet.create({
   },
   timeRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space[3],
+    gap: 10,
   },
-  timeInputCol: {
-    flexGrow: 1,
-    flexBasis: 152,
-    minWidth: 0,
-    alignItems: 'flex-start',
-    gap: space[1],
+  timeTileBtn: {
+    flex: 1,
+    minHeight: 62,
+    backgroundColor: botanical.tealSoft,
+    borderWidth: 1,
+    borderColor: botanical.teal,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 2,
   },
-  timeTextInput: {
-    width: '100%',
-    fontSize: 16,
-    fontFamily: botanicalFont.extrabold,
-    textAlign: 'center',
+  timeTileValue: {
+    fontFamily: botanicalFont.displayExtraBold,
+    color: botanical.petrol,
   },
   reminderRow: {
     flexDirection: 'row',

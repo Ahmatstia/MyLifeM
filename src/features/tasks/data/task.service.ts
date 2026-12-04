@@ -688,6 +688,7 @@ export const taskService = {
       sessions: db
         .select()
         .from(focusSessions)
+        .orderBy(desc(focusSessions.startedAt))
         .all()
         .filter((t) => {
           const local = formatLocalDate(new Date(t.startedAt));

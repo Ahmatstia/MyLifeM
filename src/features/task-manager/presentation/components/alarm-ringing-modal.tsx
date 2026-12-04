@@ -19,9 +19,9 @@ import {
   X,
 } from 'lucide-react-native';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
-import { colors } from '@/theme/colors';
-import { layout, screenGutter, touchTarget, fontFamily, space, radius, stroke, typography } from '@/theme/tokens';
+import { layout, screenGutter, space, radius, typography } from '@/theme/tokens';
 import { AppText } from '@/shared/ui';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   formatDayAndDateIndo,
   type ManagedTaskEntity,
@@ -32,8 +32,6 @@ import {
   clearRingingAlarm,
 } from '../../data/repositories/managed-task.repository';
 import { TaskAlarmAudioService } from '../../data/services/task-alarm-audio.service';
-
-const s = colors.sprout;
 
 /** Durasi bunyi maksimal alarm utama sebelum berhenti otomatis (2 menit). */
 export const MAX_ALARM_RING_DURATION_MS = 120_000;
@@ -214,7 +212,7 @@ export const AlarmRingingModal: React.FC = () => {
 
             {/* Top Badge */}
             <View style={styles.topAlertPill}>
-              <BellRing size={16} color={s.ink} strokeWidth={2.6} />
+              <BellRing size={16} color={botanical.petrol} strokeWidth={2.6} />
               <AppText style={styles.topAlertPillText}>
                 {isTest ? 'Tes alarm · maks. 10 detik' : 'Pengingat Tugas'}
               </AppText>
@@ -242,7 +240,7 @@ export const AlarmRingingModal: React.FC = () => {
                 </View>
                 {ringingTask.estimatedMinutes > 0 && (
                   <View style={styles.durationChip}>
-                    <Clock size={12} color={s.forest} strokeWidth={2.4} />
+                    <Clock size={12} color={botanical.petrol} strokeWidth={2.4} />
                     <AppText style={styles.durationChipText}>
                       Estimasi {ringingTask.estimatedMinutes} mnt
                     </AppText>
@@ -262,7 +260,7 @@ export const AlarmRingingModal: React.FC = () => {
 
               {ringingTask.hasDeadline !== false && (
                 <View style={styles.deadlineBanner}>
-                  <CalendarClock size={16} color={colors.warning} strokeWidth={2.4} />
+                  <CalendarClock size={16} color={botanical.peachInk} strokeWidth={2.4} />
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.deadlineBannerLabel}>Tenggat</AppText>
                     <AppText style={styles.deadlineBannerValue}>
@@ -273,7 +271,7 @@ export const AlarmRingingModal: React.FC = () => {
               )}
 
               <View style={styles.audioPlayingStrip}>
-                <Volume2 size={16} color={s.forest} strokeWidth={2.5} />
+                <Volume2 size={16} color={botanical.tealInk} strokeWidth={2.5} />
                 <AppText style={styles.audioPlayingText} numberOfLines={1}>
                   Suara: {displaySoundName}
                 </AppText>
@@ -290,7 +288,7 @@ export const AlarmRingingModal: React.FC = () => {
                     accessibilityLabel="Tunda alarm 5 menit"
                     style={({ pressed }) => [styles.snoozeBtn, pressed && { opacity: 0.8 }]}
                   >
-                    <Clock size={16} color={colors.surfaceContainerLowest} strokeWidth={2.3} />
+                    <Clock size={16} color={botanical.ivory} strokeWidth={2.3} />
                     <AppText style={styles.snoozeBtnText}>Tunda 5 Menit</AppText>
                   </Pressable>
 
@@ -300,7 +298,7 @@ export const AlarmRingingModal: React.FC = () => {
                     accessibilityLabel="Tandai tugas sudah selesai"
                     style={({ pressed }) => [styles.markDoneBtn, pressed && { opacity: 0.8 }]}
                   >
-                    <CheckCircle2 size={16} color={s.forest} strokeWidth={2.4} />
+                    <CheckCircle2 size={16} color={botanical.petrol} strokeWidth={2.4} />
                     <AppText style={styles.markDoneBtnText}>Tandai Selesai</AppText>
                   </Pressable>
                 </View>
@@ -320,7 +318,7 @@ export const AlarmRingingModal: React.FC = () => {
               accessibilityLabel={isTest ? 'Hentikan tes alarm' : 'Hentikan alarm'}
               style={({ pressed }) => [styles.stopButton, pressed && { opacity: 0.85 }]}
             >
-              <X size={20} color={s.ink} strokeWidth={2.6} />
+              <X size={20} color={botanical.petrol} strokeWidth={2.6} />
               <AppText style={styles.stopButtonText}>
                 {isTest ? 'Hentikan Tes Alarm' : 'Hentikan'}
               </AppText>
@@ -333,7 +331,7 @@ export const AlarmRingingModal: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  fullScreenRoot: { flex: 1, backgroundColor: colors.inverseSurface },
+  fullScreenRoot: { flex: 1, backgroundColor: botanical.petrol },
   column: { flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
   scroll: { flex: 1 },
   alarmBody: {
@@ -343,46 +341,45 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
     paddingVertical: layout.screenTop,
   },
-  errorNotice: { backgroundColor: colors.errorContainer, padding: space[3], borderRadius: radius.md, width: '100%' },
+  errorNotice: { backgroundColor: botanical.peachSoft, padding: space[3], borderRadius: 18, width: '100%' },
   dismissFooter: { paddingTop: space[2], paddingBottom: space[4] },
   topAlertPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: s.sun,
+    backgroundColor: botanical.citron,
     paddingHorizontal: space[4],
     paddingVertical: space[2],
     borderRadius: radius.pill,
   },
   topAlertPillText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    letterSpacing: 0.7,
-    color: s.ink,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 13,
+    letterSpacing: 0.4,
+    color: botanical.petrol,
   },
   clockBlock: {
     alignItems: 'center',
     gap: space[1],
   },
   bigClockText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.timer.fontSize,
-    lineHeight: typography.timer.lineHeight,
-    color: colors.surfaceContainerLowest,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 60,
+    lineHeight: 66,
+    color: botanical.ivory,
+    letterSpacing: -1.5,
   },
   wakeHeadline: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.semibold,
     fontSize: typography.titleSmall.fontSize,
-    color: colors.onHeroMuted,
+    color: botanical.mutedOnPetrol,
   },
   taskCommandCard: {
     width: '100%',
-    backgroundColor: s.cream,
-    borderRadius: radius.lg,
-    padding: space[5],
-    gap: space[3],
-    borderWidth: stroke.selected,
-    borderColor: s.sun,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 28,
+    padding: 20,
+    gap: 12,
   },
   contextBadgeRow: {
     flexWrap: 'wrap',
@@ -392,146 +389,142 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   contextChip: {
-    backgroundColor: s.leafSoft,
-    paddingHorizontal: space[3],
-    paddingVertical: space[1],
-    borderRadius: radius.sm,
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
   contextChipText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.forest,
-    letterSpacing: 0.4,
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    color: botanical.petrol,
   },
   durationChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[1],
-    backgroundColor: colors.surfaceContainerLow,
-    paddingHorizontal: space[2],
-    paddingVertical: space[1],
-    borderRadius: radius.sm,
+    gap: 5,
+    backgroundColor: botanical.ivorySand,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
   durationChipText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.forest,
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    color: botanical.petrol,
   },
   taskTitleText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.headlineMedium.fontSize,
-    lineHeight: typography.headlineMedium.lineHeight,
-    color: s.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 24,
+    lineHeight: 29,
+    color: botanical.ink,
+    letterSpacing: -0.4,
   },
   taskNotesText: {
-    fontFamily: fontFamily.medium,
-    fontSize: typography.labelMedium.fontSize,
-    lineHeight: typography.labelMedium.lineHeight,
-    color: s.inkMuted,
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: botanical.muted,
   },
   deadlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    backgroundColor: colors.warningContainer,
-    borderWidth: stroke.hairline,
-    borderColor: colors.warningContainer,
-    borderRadius: radius.lg,
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
+    gap: 10,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   deadlineBannerLabel: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    letterSpacing: 0.5,
-    color: colors.warning,
+    fontFamily: botanicalFont.bold,
+    fontSize: 11,
+    color: botanical.peachInk,
   },
   deadlineBannerValue: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: colors.warning,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 13,
+    color: botanical.peachInk,
   },
   audioPlayingStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    backgroundColor: s.leafSoft,
-    borderRadius: radius.md,
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
+    gap: 8,
+    backgroundColor: botanical.tealSoft,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   audioPlayingText: {
     flex: 1,
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.forest,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    color: botanical.tealInk,
   },
   actionsStack: {
     width: '100%',
-    gap: space[2],
+    gap: 10,
   },
   secondaryButtonsRow: {
     flexDirection: 'row',
-    gap: space[2],
+    gap: 10,
   },
   snoozeBtn: {
     flex: 1,
-    minHeight: touchTarget.min,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[2],
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderWidth: stroke.hairline,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: radius.lg,
-    paddingVertical: space[3],
-    paddingHorizontal: space[3],
+    gap: 8,
+    backgroundColor: botanical.petrolGlass,
+    borderWidth: 1.5,
+    borderColor: botanical.petrolOutline,
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   snoozeBtnText: {
-    fontFamily: fontFamily.semibold,
-    fontSize: typography.labelLarge.fontSize,
-    color: colors.surfaceContainerLowest,
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    color: botanical.ivory,
   },
   markDoneBtn: {
     flex: 1,
-    minHeight: touchTarget.min,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[2],
-    backgroundColor: s.leafSoft,
-    borderRadius: radius.lg,
-    paddingVertical: space[3],
-    paddingHorizontal: space[3],
+    gap: 8,
+    backgroundColor: botanical.tealSoft,
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   markDoneBtnText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelLarge.fontSize,
-    color: s.forest,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 14,
+    color: botanical.petrol,
   },
   autoStopHint: {
-    fontFamily: fontFamily.regular,
-    fontSize: typography.labelSmall.fontSize,
-    color: colors.onHeroMuted,
+    fontFamily: botanicalFont.medium,
+    fontSize: 12,
+    color: botanical.mutedOnPetrol,
     textAlign: 'center',
-    opacity: 0.85,
   },
   stopButton: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[2],
-    backgroundColor: s.sun,
-    borderRadius: radius.lg,
-    paddingVertical: space[4],
-    borderWidth: stroke.selected,
-    borderColor: '#FFF3C4',
+    gap: 8,
+    backgroundColor: botanical.citron,
+    borderRadius: radius.pill,
+    paddingVertical: 14,
+    borderBottomWidth: 3,
+    borderBottomColor: botanical.citronEdge,
   },
   stopButtonText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.titleMedium.fontSize,
-    color: s.ink,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 16,
+    color: botanical.petrol,
   },
 });
