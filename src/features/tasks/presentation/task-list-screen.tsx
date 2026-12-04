@@ -140,7 +140,14 @@ export function TaskListScreen() {
               : filter === 'SOMEDAY'
                 ? active && isParked(item)
                 : active && item.planningState === filter;
-    return matches && item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase());
+    const q = search.trim().toLocaleLowerCase();
+    if (!matches) return false;
+    if (!q) return true;
+    return (
+      item.title.toLocaleLowerCase().includes(q) ||
+      (item.description?.toLocaleLowerCase().includes(q) ?? false) ||
+      (item.targetName?.toLocaleLowerCase().includes(q) ?? false)
+    );
   });
 
   const handleQuickCapture = () => {
@@ -661,8 +668,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   allActiveBlobSelected: {
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#0A242D',
+    shadowColor: botanical.petrolDeep,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
   },
   citronIconCircle: {
     width: 44,
@@ -728,6 +738,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   blobSelectedRing: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
     borderWidth: 2.2,
     borderColor: botanical.petrol,
   },

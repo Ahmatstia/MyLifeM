@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
 import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -106,13 +105,13 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
         <View style={styles.actionRow}>
           <Button
             title="Batal"
-            variant="tonal"
+            variant="outlined"
             onPress={onClose}
             style={styles.cancelBtn}
           />
           <Button
             title={initialData ? 'Simpan Perubahan' : 'Buat Tugas'}
-            variant="filled"
+            variant="accent"
             onPress={handleSubmit}
             loading={isSubmitting}
             style={styles.submitBtn}
@@ -122,7 +121,7 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
     >
       {errorMessage && (
         <View style={styles.errorBox}>
-          <AppText variant="bodySmall" color="onErrorContainer">
+          <AppText variant="bodySmall" color={botanical.peachInk}>
             {errorMessage}
           </AppText>
         </View>
@@ -138,7 +137,7 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
           if (errorMessage) setErrorMessage(null);
         }}
         placeholder="Masukkan nama tugas"
-        placeholderTextColor={colors.onSurfaceSubtle}
+        placeholderTextColor={botanical.muted}
         style={styles.textInput}
       />
 
@@ -149,7 +148,7 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
         value={description}
         onChangeText={setDescription}
         placeholder="Masukkan deskripsi tugas (opsional)"
-        placeholderTextColor={colors.onSurfaceSubtle}
+        placeholderTextColor={botanical.muted}
         multiline
         numberOfLines={2}
         style={[styles.textInput, styles.textArea]}
@@ -169,14 +168,17 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
         ).map((p) => {
           const isSelected = priority === p.key;
           return (
-            <Pressable accessibilityState={{ selected: isSelected }}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
               key={p.key}
               onPress={() => setPriority(p.key)}
               style={[styles.choiceChip, isSelected && styles.choiceChipSelected]}
             >
               <AppText
                 variant="labelMedium"
-                color={isSelected ? 'onPrimaryContainer' : 'onSurface'}
+                color={isSelected ? botanical.petrol : botanical.ink}
+                style={{ fontFamily: isSelected ? botanicalFont.extrabold : botanicalFont.bold }}
               >
                 {p.label}
               </AppText>
@@ -193,7 +195,7 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
         value={estimatedHours}
         onChangeText={setEstimatedHours}
         placeholder="Masukkan estimasi dalam jam"
-        placeholderTextColor={colors.onSurfaceSubtle}
+        placeholderTextColor={botanical.muted}
         keyboardType="decimal-pad"
         style={styles.textInput}
       />
@@ -223,7 +225,8 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
             >
               <AppText
                 variant="labelSmall"
-                color={isSelected ? 'onPrimaryContainer' : 'onSurface'}
+                color={isSelected ? botanical.petrol : botanical.ink}
+                style={{ fontFamily: isSelected ? botanicalFont.extrabold : botanicalFont.bold }}
               >
                 {s.label}
               </AppText>

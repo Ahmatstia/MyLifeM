@@ -332,9 +332,8 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
               const left = block.col * (colWidth + COL_GAP);
 
               const isLightText = block.tone === 'petrol' || block.tone === 'teal';
-              const isPeach = block.tone === 'peach';
               const isCancelled = block.tone === 'cancelled';
-              const showConflictBorder = isPeach && block.hasConflict;
+              const showConflictBorder = !isCancelled && block.hasConflict;
 
               const blockBg =
                 block.tone === 'petrol'

@@ -46,6 +46,8 @@ import {
   formatIndonesianDateShort,
 } from '@/shared/ui/date-time-picker-sheet';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { getCategoryTone } from '@/features/categories/domain/category-palette';
 import { useTargetDetail } from '../hooks/use-target-detail';
 import { StageCard } from '@/features/stages/presentation/components/stage-card';
 import { AddEditStageModal } from '@/features/stages/presentation/components/add-edit-stage-modal';
@@ -76,11 +78,13 @@ function formatCompactDateId(dateStr?: string | null, fallback = 'Fleksibel'): s
   });
 }
 
-function calculateActiveDays(startDateStr?: string | null): number {
+function calculateActiveDays(startDateStr?: string | null, endDateStr?: string | null): number {
   if (!startDateStr) return 1;
   const start = new Date(startDateStr);
   if (Number.isNaN(start.getTime())) return 1;
-  const diffMs = Date.now() - start.getTime();
+  const endMs = endDateStr ? Date.parse(endDateStr) : Date.now();
+  const safeEndMs = Number.isFinite(endMs) ? endMs : Date.now();
+  const diffMs = safeEndMs - start.getTime();
   return Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
 }
 
@@ -147,10 +151,12 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
     }
   };
 
+  const { categories = [] } = useCategories();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editTargetOpen, setEditTargetOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState<string | null>(null);
   const [editPriority, setEditPriority] = useState<TargetPriority>('MEDIUM');
   const [editTargetDate, setEditTargetDate] = useState<string | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
@@ -173,6 +179,7 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
     if (!target) return;
     setEditTitle(target.title);
     setEditDescription(target.description ?? '');
+    setEditCategoryId(target.categoryId ?? null);
     setEditPriority(target.priority ?? 'MEDIUM');
     setEditTargetDate(target.targetDate ? target.targetDate.slice(0, 10) : null);
     setEditTargetError('');
@@ -190,6 +197,7 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
     const ok = await editTarget({
       title: editTitle.trim(),
       description: editDescription.trim(),
+      ...(editCategoryId ? { categoryId: editCategoryId } : {}),
       priority: editPriority,
       targetDate: editTargetDate,
     });
@@ -314,7 +322,10 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
 
   const formattedStartDate = formatCompactDateId(target.startDate || target.createdAt, 'Hari ini');
   const formattedTargetDate = formatCompactDateId(target.targetDate, 'Fleksibel');
-  const activeDays = calculateActiveDays(target.startDate || target.createdAt);
+  const activeDays = calculateActiveDays(
+    target.startDate || target.createdAt,
+    isTargetCompleted ? target.completedAt : null
+  );
   const roundedHours = Math.round((target.totalEstimatedHours || 0) * 10) / 10;
 
   const planStatusLabel =
@@ -860,6 +871,40 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
               </AppText>
             </Pressable>
           </View>
+
+          {categories.length > 0 ? (
+            <View style={styles.fieldGroup}>
+              <AppText variant="labelMedium" color={botanical.muted}>
+                Kategori
+              </AppText>
+              <View style={styles.priorityRow}>
+                {categories.map((cat) => {
+                  const active = editCategoryId === cat.id;
+                  const tone = getCategoryTone(cat.name);
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => setEditCategoryId(cat.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.priorityChip,
+                        active && { backgroundColor: tone.bg, borderColor: tone.border },
+                      ]}
+                    >
+                      <AppText
+                        variant="labelMedium"
+                        color={active ? tone.ink : botanical.ink}
+                        style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
+                      >
+                        {cat.name}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
 
           <View style={styles.fieldGroup}>
             <AppText variant="labelMedium" color={botanical.muted}>

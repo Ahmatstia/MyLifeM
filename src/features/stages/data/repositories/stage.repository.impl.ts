@@ -2,6 +2,13 @@ import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { normalizeTaskStatus, summarizeTasks, taskStatusFields } from '@/shared/domain/task-status';
 import { writeTaskStatus } from '@/shared/data/task-status';
 import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
+import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
+import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
+import {
+  clearRingingAlarmIfMatches,
+  clearSilencedOccurrence,
+  managedTaskRepository,
+} from '@/features/task-manager/data/repositories/managed-task.repository';
 import { eq, and, asc, desc, inArray } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { stages, tasks, taskProfiles, agendaEvents } from '@/db/schema';
@@ -165,8 +172,25 @@ export class StageRepositoryImpl implements StageRepository {
   }
 
   async deleteStage(id: string): Promise<void> {
-    db.transaction(tx => { tx.delete(stages).where(eq(stages.id, id)).run(); removeOrphanQuickTaskDetails(tx); });
+    const taskIds: string[] = [];
+    db.transaction(tx => {
+      const stageTasks = tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.stageId, id)).all();
+      for (const t of stageTasks) {
+        taskIds.push(t.id);
+        const blocks = tx.select({ id: agendaEvents.id }).from(agendaEvents).where(eq(agendaEvents.taskId, t.id)).all();
+        for (const b of blocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
+        tx.delete(agendaEvents).where(eq(agendaEvents.taskId, t.id)).run();
+      }
+      tx.delete(stages).where(eq(stages.id, id)).run();
+      removeOrphanQuickTaskDetails(tx);
+    });
+    for (const taskId of taskIds) {
+      clearRingingAlarmIfMatches(taskId);
+      clearSilencedOccurrence(taskId);
+    }
     notifyTaskChanges();
+    await managedTaskRepository.syncAlarms();
+    await syncCalendarReminders();
   }
 
   async reorderStage(id: string, direction: 'UP' | 'DOWN'): Promise<void> {
@@ -310,6 +334,14 @@ export class StageRepositoryImpl implements StageRepository {
       if (input.status !== undefined) writeTaskStatus(tx, id, input.status, updates.updatedAt);
     });
 
+    if (input.status === 'COMPLETED' || input.status === 'CANCELLED') {
+      clearRingingAlarmIfMatches(id);
+    }
+    if (input.status !== undefined) {
+      await managedTaskRepository.syncAlarms();
+      await syncCalendarReminders();
+    }
+
     const updated = await db.select().from(tasks).where(eq(tasks.id, id));
     const res = updated[0];
     const resolvedHours =
@@ -332,8 +364,18 @@ export class StageRepositoryImpl implements StageRepository {
   }
 
   async deleteTask(id: string): Promise<void> {
-    db.transaction(tx => { tx.delete(tasks).where(eq(tasks.id, id)).run(); removeOrphanQuickTaskDetails(tx); });
+    db.transaction(tx => {
+      const blocks = tx.select({ id: agendaEvents.id }).from(agendaEvents).where(eq(agendaEvents.taskId, id)).all();
+      for (const b of blocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
+      tx.delete(agendaEvents).where(eq(agendaEvents.taskId, id)).run();
+      tx.delete(tasks).where(eq(tasks.id, id)).run();
+      removeOrphanQuickTaskDetails(tx);
+    });
+    clearRingingAlarmIfMatches(id);
+    clearSilencedOccurrence(id);
     notifyTaskChanges();
+    await managedTaskRepository.syncAlarms();
+    await syncCalendarReminders();
   }
 
   async setTaskStatus(id: string, status: TaskStatus): Promise<TaskItemEntity> {

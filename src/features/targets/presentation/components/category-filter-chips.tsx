@@ -31,6 +31,7 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
         <Pressable
@@ -85,15 +86,23 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {},
+  container: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   scrollContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingVertical: 2,
   },
   chip: {
-    minHeight: 40,
+    height: 40,
     paddingHorizontal: 18,
-    paddingVertical: 9,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

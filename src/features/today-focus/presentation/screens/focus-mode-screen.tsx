@@ -53,6 +53,7 @@ export const FocusModeScreen: React.FC = () => {
   const timer = useFocusTimer({ onSessionRecorded: refresh });
   const appliedParamRef = useRef<{ taskId?: string; hadMatch: boolean }>({ hadMatch: false });
   const userClearedTaskRef = useRef(false);
+  const [userClearedTask, setUserClearedTask] = useState(false);
   const reflectionSubmittedRef = useRef(false);
 
   const [steps, setSteps] = useState<StepRow[]>(() => {
@@ -65,6 +66,11 @@ export const FocusModeScreen: React.FC = () => {
   const [finishSheetOpen, setFinishSheetOpen] = useState(false);
 
   const activeTaskId = timer.activeTask?.id ?? null;
+  const fallbackParamTitle =
+    !userClearedTask && typeof taskTitle === 'string' && taskTitle.trim()
+      ? taskTitle.trim()
+      : null;
+  const displayTaskTitle = timer.activeTask?.title || fallbackParamTitle;
 
   const loadSteps = useCallback(async (id: string) => {
     try {
@@ -78,9 +84,10 @@ export const FocusModeScreen: React.FC = () => {
 
   useEffect(() => {
     userClearedTaskRef.current = false;
+    setUserClearedTask(false);
     appliedParamRef.current = { hadMatch: false };
     setTaskMarkedDone(false);
-  }, [taskId]);
+  }, [taskId, taskTitle]);
 
   useEffect(() => {
     if (!activeTaskId) {
@@ -220,7 +227,7 @@ export const FocusModeScreen: React.FC = () => {
               if (!timer.hasSession) setModeSheetOpen(true);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`${timer.activeTask ? timer.activeTask.title : 'Fokus mandiri'}, ${modeBadgeLabel}${
+            accessibilityLabel={`${displayTaskTitle ?? 'Fokus mandiri'}, ${modeBadgeLabel}${
               timer.hasSession ? ', mode dikunci selama sesi berjalan' : ', ketuk untuk ubah mode'
             }`}
             style={({ pressed }) => [
@@ -230,7 +237,7 @@ export const FocusModeScreen: React.FC = () => {
           >
             <View style={styles.contextDot} />
             <Text style={styles.contextTask} numberOfLines={1}>
-              {timer.activeTask ? timer.activeTask.title : 'Fokus mandiri'}
+              {displayTaskTitle ?? 'Fokus mandiri'}
             </Text>
             <Text style={styles.contextMode} numberOfLines={1}>
               {modeBadgeLabel}
@@ -506,10 +513,11 @@ export const FocusModeScreen: React.FC = () => {
             ))}
           </View>
 
-          {timer.activeTask ? (
+          {displayTaskTitle ? (
             <Pressable
               onPress={() => {
                 userClearedTaskRef.current = true;
+                setUserClearedTask(true);
                 timer.setActiveTask(null);
                 setModeSheetOpen(false);
               }}

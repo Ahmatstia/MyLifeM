@@ -223,7 +223,7 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
       ) : null}
 
       {narrow && expanded ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator>
+        <ScrollView horizontal showsHorizontalScrollIndicator style={styles.narrowMonthScroll}>
           {monthGrid}
         </ScrollView>
       ) : (
@@ -236,6 +236,10 @@ export const DateStripHeader: React.FC<DateStripHeaderProps> = ({
 const styles = StyleSheet.create({
   wrap: {
     gap: 8,
+  },
+  narrowMonthScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   monthPillBar: {
     flexDirection: 'row',
@@ -325,7 +329,7 @@ const styles = StyleSheet.create({
   },
   weekCapsuleSelected: {
     backgroundColor: botanical.petrol,
-    borderColor: botanical.petrol,
+    borderWidth: 0,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderBottomRightRadius: 24,
@@ -345,7 +349,7 @@ const styles = StyleSheet.create({
   },
   monthDayCellSelected: {
     backgroundColor: botanical.petrol,
-    borderColor: botanical.petrol,
+    borderWidth: 0,
     borderBottomLeftRadius: 8,
   },
   dayCellToday: {

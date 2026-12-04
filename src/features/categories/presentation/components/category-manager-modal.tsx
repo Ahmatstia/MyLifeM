@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { X, Pencil, Trash2, Check } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
 import { formInputBase, formInputCompact } from '@/shared/ui/form-control-styles';
 import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -109,14 +108,14 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Kelola Kategori"
-      subtitle="Dipakai bersama di Target, Kalender, Rutin, Tugas Cepat, dan Catatan Ide"
+      subtitle="Dipakai bersama di Target, Kalender, Rutin, dan Catatan Ide"
     >
       {error && <Banner variant="error" message={error} actionText="Coba lagi" onActionPress={refresh} />}
-      {isLoading && <ActivityIndicator color={colors.primary} />}
+      {isLoading && <ActivityIndicator color={botanical.petrol} />}
       {/* Error Message */}
       {errorMessage && (
         <View style={styles.errorBox}>
-          <AppText variant="bodySmall" color="onErrorContainer">
+          <AppText variant="bodySmall" color={botanical.peachInk}>
             {errorMessage}
           </AppText>
         </View>
@@ -133,13 +132,13 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
             if (errorMessage) setErrorMessage(null);
           }}
           placeholder="Masukkan nama kategori"
-          placeholderTextColor={colors.onSurfaceSubtle}
+          placeholderTextColor={botanical.muted}
           style={styles.textInput}
         />
         <Button
           title="Tambah"
           onPress={handleAddCategory}
-          variant="filled"
+          variant="accent"
           size="standard"
           loading={isSubmitting}
           style={styles.addButton}
@@ -180,7 +179,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     style={styles.actionIconButton}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Check size={18} color={colors.primary} />
+                    <Check size={18} color={botanical.petrol} />
                   </Pressable>
                   <Pressable
                     onPress={() => setEditingId(null)}
@@ -189,7 +188,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     style={styles.actionIconButton}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <X size={18} color={colors.onSurfaceVariant} />
+                    <X size={18} color={botanical.muted} />
                   </Pressable>
                 </View>
               );
@@ -226,7 +225,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.actionIconButton}
                   >
-                    <Pencil size={16} color={colors.primary} />
+                    <Pencil size={16} color={botanical.petrol} />
                   </Pressable>
                   <Pressable
                     onPress={() => handleDelete(cat.id, cat.name, cat.targetCount)}
@@ -235,7 +234,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.actionIconButton}
                   >
-                    <Trash2 size={16} color={cat.targetCount > 0 ? colors.outline : colors.error} />
+                    <Trash2 size={16} color={cat.targetCount > 0 ? botanical.ivoryLine : botanical.coral} />
                   </Pressable>
                 </View>
               </View>

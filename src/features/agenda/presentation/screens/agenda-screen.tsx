@@ -20,7 +20,6 @@ import { useAgenda } from '../hooks/use-agenda';
 import { useWeeklySchedules } from '../hooks/use-weekly-schedules';
 import { DateStripHeader } from '../components/date-strip-header';
 import { DailyTimeGrid, type UnifiedCalendarBlock } from '../components/daily-time-grid';
-import { AddEventModal } from '../components/add-event-modal';
 import { WeeklyScheduleManager } from '../components/weekly-schedule-manager';
 import { AddEditWeeklyScheduleModal } from '../components/add-edit-weekly-schedule-modal';
 import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
@@ -70,7 +69,6 @@ export const AgendaScreen: React.FC = () => {
     isLoading: isAgendaLoading,
     error: agendaError,
     refresh: refreshAgenda,
-    addEvent,
     linkEventToTask,
     toggleEvent,
     removeEvent,
@@ -95,7 +93,6 @@ export const AgendaScreen: React.FC = () => {
     removeSchedule,
   } = useWeeklySchedules();
 
-  const [isAddEventModalVisible, setIsAddEventModalVisible] = useState(false);
   const [isWeeklyModalVisible, setIsWeeklyModalVisible] = useState(false);
   const [editingWeeklySchedule, setEditingWeeklySchedule] = useState<
     WeeklyScheduleEntity | undefined
@@ -228,15 +225,6 @@ export const AgendaScreen: React.FC = () => {
       style={styles.screenBg}
       overlay={
         <>
-          {isAddEventModalVisible && (
-            <AddEventModal
-              visible
-              onClose={() => setIsAddEventModalVisible(false)}
-              onSubmit={addEvent}
-              selectedDate={selectedDate}
-            />
-          )}
-
           <AddEditWeeklyScheduleModal
             visible={isWeeklyModalVisible}
             initialData={editingWeeklySchedule}

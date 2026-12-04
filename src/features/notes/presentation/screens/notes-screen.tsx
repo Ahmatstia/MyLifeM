@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -80,6 +80,21 @@ export const NotesScreen: React.FC = () => {
   const pinnedCount = notes.filter((n) => n.isPinned).length;
   const visibleNotes = filterIdeaNotes(notes, searchQuery, activeFilter, validCategoryIds);
 
+  useEffect(() => {
+    if (activeFilter === 'PINNED' && pinnedCount === 0) {
+      setActiveFilter('ALL');
+      return;
+    }
+    if (
+      activeFilter !== 'ALL' &&
+      activeFilter !== 'PINNED' &&
+      activeFilter !== 'UNCATEGORIZED' &&
+      !categories.some((c) => c.id === activeFilter)
+    ) {
+      setActiveFilter('ALL');
+    }
+  }, [activeFilter, pinnedCount, categories]);
+
   const resolveNoteBadge = (note: IdeaNoteEntity): { label: string; bg: string; text: string } => {
     if (note.categoryId && categoryMap.has(note.categoryId)) {
       const name = categoryMap.get(note.categoryId)!;
@@ -150,7 +165,7 @@ export const NotesScreen: React.FC = () => {
     const payload = {
       title: draftTitle.trim(),
       body: draftBody.trim() || draftTitle.trim(),
-      category: 'GENERAL' as const,
+      category: draftCategoryId ? ('GENERAL' as const) : (editingNote?.category ?? ('GENERAL' as const)),
       categoryId: draftCategoryId,
       isPinned: draftPinned,
     };
@@ -353,7 +368,15 @@ export const NotesScreen: React.FC = () => {
 
               {editingNote ? (
                 <Pressable
-                  onPress={() => handleConvertToTask(editingNote)}
+                  onPress={() => {
+                    const effectiveTitle = draftTitle.trim() || editingNote.title;
+                    const effectiveBody = draftBody.trim() || editingNote.body;
+                    handleConvertToTask({
+                      ...editingNote,
+                      title: effectiveTitle,
+                      body: effectiveBody,
+                    });
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel="Jadikan tugas"
                   style={({ pressed }) => [styles.convertPill, pressed && styles.pressed]}

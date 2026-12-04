@@ -2,7 +2,7 @@ import React from 'react';
 import { View, ScrollView, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/theme/colors';
+import { botanical } from '@/features/tasks/presentation/components/botanical-tokens';
 import { layout, screenGutter, space, touchTarget } from '@/theme/tokens';
 
 export interface ScreenProps {
@@ -53,7 +53,7 @@ export const Screen: React.FC<ScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: botanical.ivory },
   column: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: layout.maxWidth },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: layout.screenTop, gap: layout.sectionGap },

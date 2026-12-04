@@ -17,15 +17,15 @@ import {
   Banner,
   Button,
   FormScreenHeader,
-  ChoiceTile,
 } from '@/shared/ui';
 import {
   VisualDatePickerSheet,
   formatIndonesianDateShort,
 } from '@/shared/ui/date-time-picker-sheet';
-import { categoryRepository } from '@/features/categories/data/repositories/category.repository.impl';
+import { useCategories } from '@/features/categories/presentation/hooks/use-categories';
+import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
+import { getCategoryTone } from '@/features/categories/domain/category-palette';
 import { targetRepository } from '../../data/repositories/target.repository.impl';
-import type { CategoryWithCount } from '@/features/categories/domain/entities/category.entity';
 import type { TargetPriority } from '../../domain/entities/target.entity';
 
 const PRIORITY_OPTIONS: { value: TargetPriority; label: string }[] = [
@@ -35,36 +35,23 @@ const PRIORITY_OPTIONS: { value: TargetPriority; label: string }[] = [
 ];
 
 export const CreateTargetScreen: React.FC = () => {
+  const { categories = [], isLoading: isLoadingCats } = useCategories();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [categories, setCategories] = useState<CategoryWithCount[]>([]);
   const [categoryId, setCategoryId] = useState<string>('');
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [priority, setPriority] = useState<TargetPriority>('MEDIUM');
   const [targetDate, setTargetDate] = useState<string | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [isLoadingCats, setIsLoadingCats] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    categoryRepository
-      .getAll()
-      .then((data) => {
-        if (!active) return;
-        setCategories(data);
-        if (data.length > 0) {
-          setCategoryId(data[0].id);
-        }
-        setIsLoadingCats(false);
-      })
-      .catch(() => {
-        if (active) setIsLoadingCats(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (categories.length === 0) return;
+    if (!categoryId || !categories.some((c) => c.id === categoryId)) {
+      setCategoryId(categories[0].id);
+    }
+  }, [categories, categoryId]);
 
   const handleSubmit = async () => {
     if (!title.trim()) {
@@ -101,14 +88,24 @@ export const CreateTargetScreen: React.FC = () => {
       scrollable
       style={styles.screenBg}
       overlay={
-        <VisualDatePickerSheet
-          visible={datePickerOpen}
-          value={targetDate}
-          title="Tenggat target"
-          allowClear
-          onClose={() => setDatePickerOpen(false)}
-          onSelect={(next) => setTargetDate(next)}
-        />
+        <>
+          <VisualDatePickerSheet
+            visible={datePickerOpen}
+            value={targetDate}
+            title="Tenggat target"
+            allowClear
+            onClose={() => setDatePickerOpen(false)}
+            onSelect={(next) => setTargetDate(next)}
+          />
+          <CategoryManagerModal
+            visible={categoryModalOpen}
+            onClose={() => setCategoryModalOpen(false)}
+            onSelectCategory={(catId) => {
+              setCategoryId(catId);
+              setCategoryModalOpen(false);
+            }}
+          />
+        </>
       }
     >
       <KeyboardAvoidingView
@@ -159,21 +156,50 @@ export const CreateTargetScreen: React.FC = () => {
           </AppText>
 
           <View style={styles.fieldGroup}>
-            <AppText variant="labelMedium" color={botanical.muted} style={styles.fieldLabelText}>
-              Kategori
-            </AppText>
+            <View style={styles.categoryHeaderRow}>
+              <AppText variant="labelMedium" color={botanical.muted} style={styles.fieldLabelText}>
+                Kategori
+              </AppText>
+              <Pressable
+                onPress={() => setCategoryModalOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Kelola kategori"
+                style={({ pressed }) => [styles.manageCatPill, pressed && styles.pressed]}
+              >
+                <AppText variant="labelSmall" color={botanical.petrol} style={styles.manageCatPillText}>
+                  + Kelola
+                </AppText>
+              </Pressable>
+            </View>
             {isLoadingCats ? (
               <ActivityIndicator size="small" color={botanical.petrol} style={{ alignSelf: 'flex-start' }} />
             ) : (
               <View style={styles.categoryTilesRow}>
-                {categories.map((cat) => (
-                  <ChoiceTile
-                    key={cat.id}
-                    label={cat.name}
-                    selected={categoryId === cat.id}
-                    onPress={() => setCategoryId(cat.id)}
-                  />
-                ))}
+                {categories.map((cat) => {
+                  const selected = categoryId === cat.id;
+                  const tone = getCategoryTone(cat.name);
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => setCategoryId(cat.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={({ pressed }) => [
+                        styles.catChip,
+                        selected && { backgroundColor: tone.bg, borderColor: tone.border },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <AppText
+                        variant="labelMedium"
+                        color={selected ? tone.ink : botanical.ink}
+                        style={{ fontFamily: selected ? botanicalFont.extrabold : botanicalFont.bold }}
+                      >
+                        {cat.name}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -292,10 +318,35 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 8,
   },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  manageCatPill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  manageCatPillText: {
+    fontFamily: botanicalFont.extrabold,
+  },
   categoryTilesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  catChip: {
+    minHeight: 42,
+    paddingHorizontal: 15,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1.2,
+    borderColor: botanical.ivoryLine,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pickerTile: {
     backgroundColor: botanical.ivory,

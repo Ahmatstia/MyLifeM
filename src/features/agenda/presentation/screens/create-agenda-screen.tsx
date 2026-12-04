@@ -252,8 +252,20 @@ export const CreateAgendaScreen: React.FC = () => {
             onClose={() => setTimePickerKind(null)}
             onSelect={(next) => {
               if (!next) return;
-              if (timePickerKind === 'START') setStartTimeStr(next);
-              else setEndTimeStr(next);
+              if (timePickerKind === 'START') {
+                setStartTimeStr(next);
+                if (!endsTomorrow && next >= endTimeStr) {
+                  const [h, m] = next.split(':').map(Number);
+                  if (Number.isFinite(h) && Number.isFinite(m)) {
+                    const endTotal = Math.min(23 * 60 + 59, h * 60 + m + 60);
+                    const eh = Math.floor(endTotal / 60);
+                    const em = endTotal % 60;
+                    setEndTimeStr(`${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`);
+                  }
+                }
+              } else {
+                setEndTimeStr(next);
+              }
             }}
           />
 

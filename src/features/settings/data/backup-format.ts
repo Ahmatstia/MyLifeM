@@ -240,6 +240,14 @@ export function parseBackup(json: string): BackupDocument {
       if (!/^\d+$/.test(String(row.value)) || Number(row.value) < 1 || Number(row.value) > 1440) return invalid('durasi pengaturan harus 1–1440 menit.');
     }
     if ((row.key === 'haptics_enabled' || row.key === 'keep_awake_enabled') && row.value !== 'true' && row.value !== 'false') return invalid('preferensi harus true/false.');
+    if (row.key === 'prayer_latitude') {
+      const lat = Number(row.value);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) return invalid('koordinat lintang jadwal shalat tidak valid.');
+    }
+    if (row.key === 'prayer_longitude') {
+      const lng = Number(row.value);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) return invalid('koordinat bujur jadwal shalat tidak valid.');
+    }
   }
   for (const row of typed.weeklySchedules) {
     try { validateWeeklySchedule(row); }

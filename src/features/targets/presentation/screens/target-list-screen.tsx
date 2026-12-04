@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
@@ -14,7 +14,6 @@ import { botanical, botanicalFont } from '@/features/tasks/presentation/componen
 import { useTargets } from '../hooks/use-targets';
 import { CategoryFilterChips } from '../components/category-filter-chips';
 import { TargetCard } from '../components/target-card';
-import { AddTargetModal } from '../components/add-target-modal';
 import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
 
 const BENTO_RING_SIZE = 56;
@@ -34,10 +33,8 @@ export const TargetListScreen: React.FC = () => {
     isLoading,
     error,
     refresh,
-    addTarget,
   } = useTargets();
 
-  const [isModalVisible, setIsModalVisible] = useState(false);
   useOpenAddFromParam(() => router.push('/targets/new'));
 
   const totalTasks = targets.reduce((sum, target) => sum + target.totalTasks, 0);
@@ -64,14 +61,6 @@ export const TargetListScreen: React.FC = () => {
       scrollable
       insideTabs
       style={styles.screenBg}
-      overlay={
-        <AddTargetModal
-          visible={isModalVisible}
-          categories={categories}
-          onClose={() => setIsModalVisible(false)}
-          onSubmit={addTarget}
-        />
-      }
     >
       {/* Header Botanical Pop */}
       <View style={styles.header}>

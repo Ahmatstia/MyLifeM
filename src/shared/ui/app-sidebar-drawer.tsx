@@ -26,7 +26,6 @@ import {
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
 import { layout, space, touchTarget } from '@/theme/tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -296,7 +295,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: colors.scrim,
+    backgroundColor: 'rgba(13, 47, 58, 0.44)',
   },
   drawerPanel: {
     height: '100%',

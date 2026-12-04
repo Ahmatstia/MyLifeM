@@ -434,8 +434,8 @@ export function TaskEditorScreen() {
       {/* Card 1: Detail Utama */}
       <View style={styles.card}>
         <View style={styles.cardEyebrowRow}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            {isTodayMode ? 'RENCANA HARI INI' : 'DETAIL UTAMA'}
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            {isTodayMode ? 'Rencana hari ini' : 'Detail utama'}
           </AppText>
         </View>
 
@@ -466,8 +466,8 @@ export function TaskEditorScreen() {
 
       {/* Card 2: Waktu, Durasi & Alarm Utama */}
       <View style={styles.card}>
-        <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-          WAKTU & DURASI
+        <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+          Waktu & durasi
         </AppText>
 
         {isTodayMode ? (
@@ -636,7 +636,7 @@ export function TaskEditorScreen() {
         {/* Alarm Utama */}
         <View style={styles.alarmToggleRow}>
           <View style={styles.alarmToggleCopy}>
-            <AppText variant="titleSmall" color={c.ink} style={{ fontFamily: fontFamily.semibold }}>
+            <AppText variant="titleSmall" color={botanical.ink} style={{ fontFamily: botanicalFont.bold }}>
               Aktifkan Alarm
             </AppText>
           </View>
@@ -645,8 +645,6 @@ export function TaskEditorScreen() {
             disabled={busy}
             value={Boolean(draft.alarmEnabled)}
             onValueChange={handleToggleAlarm}
-            trackColor={{ false: c.line, true: c.ink }}
-            thumbColor={c.card}
           />
         </View>
 
@@ -772,8 +770,8 @@ export function TaskEditorScreen() {
 
       {/* Card 3: Prioritas & Target */}
       <View style={styles.card}>
-        <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-          PRIORITAS & TARGET
+        <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+          Prioritas & target
         </AppText>
 
         <View style={styles.priorityGrid}>
@@ -811,6 +809,7 @@ export function TaskEditorScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.targetScrollView}
               contentContainerStyle={styles.targetScroll}
             >
               <Pressable
@@ -1038,12 +1037,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     borderColor: botanical.ivoryLine,
   },
+  targetScrollView: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   targetScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingVertical: 2,
   },
   targetChip: {
-    minHeight: 40,
+    height: 40,
     maxWidth: 200,
     alignItems: 'center',
     justifyContent: 'center',

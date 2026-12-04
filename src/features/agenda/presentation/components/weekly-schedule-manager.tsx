@@ -68,8 +68,9 @@ export const WeeklyScheduleManager: React.FC<WeeklyScheduleManagerProps> = ({
 }) => {
   const [menuItem, setMenuItem] = useState<WeeklyScheduleEntity | null>(null);
   const currentDaySchedules = schedulesByDay[selectedDay] || [];
+  const activeSchedules = currentDaySchedules.filter((item) => item.isActive);
   const currentDayName = DAY_NAMES[selectedDay] || 'Hari';
-  const totalDurationLabel = formatTotalHours(currentDaySchedules);
+  const totalDurationLabel = formatTotalHours(activeSchedules);
 
   const confirmDelete = (item: WeeklyScheduleEntity) => {
     Alert.alert(
@@ -320,7 +321,7 @@ const styles = StyleSheet.create({
   },
   dayPillSelected: {
     backgroundColor: botanical.petrol,
-    borderColor: botanical.petrol,
+    borderWidth: 0,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderBottomRightRadius: 24,

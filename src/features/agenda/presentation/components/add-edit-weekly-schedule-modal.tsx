@@ -198,7 +198,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
       <View style={styles.scrollContent}>
         {errorMessage && (
           <View style={styles.errorBox}>
-            <AppText variant="bodySmall" color="error">
+            <AppText variant="bodySmall" color={botanical.peachInk}>
               {errorMessage}
             </AppText>
           </View>
@@ -207,8 +207,8 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
         {/* 1. Pilih Hari (Senin - Minggu) */}
         <View style={styles.fieldGroup}>
           <View style={styles.labelRow}>
-            <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-              HARI JADWAL RUTIN
+            <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+              Hari jadwal rutin
             </AppText>
             {!initialData && (
               <View style={styles.presetRow}>
@@ -221,7 +221,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                 >
                   <AppText
                     variant="labelSmall"
-                    color={selectedDays.length === 7 ? 'onPrimary' : 'onSurfaceVariant'}
+                    color={selectedDays.length === 7 ? botanical.citron : botanical.muted}
                   >
                     Setiap Hari
                   </AppText>
@@ -237,8 +237,8 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                     variant="labelSmall"
                     color={
                       selectedDays.length === 5 && selectedDays.every((d) => d <= 5)
-                        ? 'onPrimary'
-                        : 'onSurfaceVariant'
+                        ? botanical.citron
+                        : botanical.muted
                     }
                   >
                     Hari Kerja
@@ -260,7 +260,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                 >
                   <AppText
                     variant="labelMedium"
-                    color={selected ? 'onPrimary' : 'onSurface'}
+                    color={selected ? botanical.citron : botanical.ink}
                     style={selected ? styles.dayTextSelected : undefined}
                   >
                     {DAY_SHORT_NAMES[day]}
@@ -282,8 +282,8 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
 
         {/* 2. Judul Jadwal */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            {scheduleType === 'ROUTINE' ? 'NAMA RUTINITAS KESEHARIAN *' : 'NAMA JADWAL / KEGIATAN *'}
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            {scheduleType === 'ROUTINE' ? 'Nama rutinitas keseharian *' : 'Nama jadwal / kegiatan *'}
           </AppText>
           <TextInput accessibilityLabel="Nama kegiatan"
             style={styles.input}
@@ -294,14 +294,14 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                 ? 'Masukkan nama rutinitas'
                 : 'Masukkan nama kegiatan'
             }
-            placeholderTextColor={colors.onSurfaceVariant}
+            placeholderTextColor={botanical.muted}
           />
         </View>
 
         {/* 3. Kategori Kegiatan (Master Kategori dari Pengaturan) */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            KATEGORI KEGIATAN
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            Kategori kegiatan
           </AppText>
           <View style={styles.typeRow}>
             {categories.length > 0
@@ -361,8 +361,8 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
 
         {/* 4. Rentang Waktu (Jam Mulai - Selesai) */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            JAM MULAI & SELESAI (24 JAM)
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            Jam mulai & selesai (24 jam)
           </AppText>
           <View style={styles.timeRow}>
             <Pressable
@@ -399,36 +399,36 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
 
         {/* 5. Lokasi / Ruangan */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            RUANG / LOKASI (OPSIONAL)
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            Ruang / lokasi (opsional)
           </AppText>
           <TextInput accessibilityLabel="Lokasi atau tautan"
             style={styles.input}
             value={location}
             onChangeText={setLocation}
             placeholder="Masukkan lokasi (opsional)"
-            placeholderTextColor={colors.onSurfaceVariant}
+            placeholderTextColor={botanical.muted}
           />
         </View>
 
         {/* 6. Catatan */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            CATATAN (OPSIONAL)
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            Catatan (opsional)
           </AppText>
           <TextInput accessibilityLabel="Catatan"
             style={styles.input}
             value={notes}
             onChangeText={setNotes}
             placeholder="Masukkan catatan (opsional)"
-            placeholderTextColor={colors.onSurfaceVariant}
+            placeholderTextColor={botanical.muted}
           />
         </View>
 
         {/* 7. Pengingat Otomatis */}
         <View style={styles.fieldGroup}>
-          <AppText variant="labelMedium" color="onSurfaceVariant" style={styles.label}>
-            PENGINGAT SEBELUM MULAI
+          <AppText variant="labelMedium" color={botanical.muted} style={styles.label}>
+            Pengingat sebelum mulai
           </AppText>
           <View style={styles.reminderRow}>
             {REMINDER_OPTIONS.map((opt) => {
@@ -440,7 +440,7 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
                   accessibilityRole="button"
                   style={[styles.reminderChip, selected && styles.reminderChipSelected]}
                 >
-                  <AppText variant="labelSmall" color={selected ? 'onPrimary' : 'onSurface'}>
+                  <AppText variant="labelSmall" color={selected ? botanical.citron : botanical.ink}>
                     {opt.label}
                   </AppText>
                 </Pressable>

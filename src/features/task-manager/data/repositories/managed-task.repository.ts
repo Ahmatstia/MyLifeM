@@ -514,8 +514,15 @@ export class ManagedTaskRepository {
     if (!track.id.trim() || !track.name.trim() || !track.uri.trim() || track.isBuiltIn !== false) throw new Error('Data lagu kustom tidak valid.');
     const updated = db.transaction(tx => {
       const row = tx.select().from(userSettings).where(eq(userSettings.key, CUSTOM_TRACKS_KEY)).get();
-      const existing: CustomAlarmTrack[] = row ? JSON.parse(row.value) : [];
-      if (!Array.isArray(existing)) throw new Error('Daftar lagu kustom tidak valid.');
+      let existing: CustomAlarmTrack[] = [];
+      if (row?.value) {
+        try {
+          const parsed = JSON.parse(row.value);
+          if (Array.isArray(parsed)) existing = parsed;
+        } catch {
+          existing = [];
+        }
+      }
       const next = [track, ...existing.filter(item => item.id !== track.id)];
       const value = JSON.stringify(next), updatedAt = new Date().toISOString();
       tx.insert(userSettings).values({ key: CUSTOM_TRACKS_KEY, value, updatedAt })

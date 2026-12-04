@@ -8,7 +8,7 @@ import { AlarmRingingModal } from '@/features/task-manager/presentation/componen
 import { CalendarReminderSync } from '@/features/agenda/presentation/components/calendar-reminder-sync';
 import { ManagedAlarmSync } from '@/features/task-manager/presentation/components/managed-alarm-sync';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
-import { colors } from '@/theme/colors';
+import { botanical } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText, Button, Screen } from '@/shared/ui';
 import { readMigrationBackup, saveBackupFile } from '@/features/settings/data/services/backup-file.service';
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
@@ -74,12 +74,12 @@ export default function RootLayout() {
       dark: false,
       colors: {
         ...DefaultTheme.colors,
-        background: colors.background,
-        card: colors.surfaceContainerLowest,
-        text: colors.onSurface,
-        border: colors.outlineVariant,
-        primary: colors.primary,
-        notification: colors.secondary,
+        background: botanical.ivory,
+        card: botanical.ivoryCard,
+        text: botanical.ink,
+        border: botanical.ivoryLine,
+        primary: botanical.petrol,
+        notification: botanical.teal,
       },
     }),
     []
@@ -107,12 +107,12 @@ export default function RootLayout() {
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.background,
+          backgroundColor: botanical.ivory,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={botanical.petrol} />
       </View>
     );
   }
@@ -123,7 +123,7 @@ export default function RootLayout() {
         key={dataRevision}
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: botanical.ivory },
           animation: reducedMotion ? 'none' : 'slide_from_right',
           gestureEnabled: true,
         }}

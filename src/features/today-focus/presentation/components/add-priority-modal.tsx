@@ -5,9 +5,9 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { colors } from '@/theme/colors';
 import { formInputBase } from '@/shared/ui/form-control-styles';
-import { radius, space, fontFamily } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
@@ -80,7 +80,7 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
       {/* Error notice */}
       {errorMessage && (
         <View style={styles.errorBox}>
-          <AppText variant="bodySmall" color="onErrorContainer">
+          <AppText variant="bodySmall" color={botanical.peachInk}>
             {errorMessage}
           </AppText>
         </View>
@@ -88,7 +88,7 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
 
       {/* Quick Add Section */}
       <AppText variant="labelLarge" style={styles.sectionLabel}>
-        Buat Tugas Cepat Baru
+        Buat tugas cepat baru
       </AppText>
 
       <View style={styles.quickAddRow}>
@@ -96,13 +96,13 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
           value={quickTitle}
           onChangeText={setQuickTitle}
           placeholder="Masukkan nama tugas"
-          placeholderTextColor={colors.onSurfaceSubtle}
+          placeholderTextColor={botanical.muted}
           style={styles.textInput}
         />
         <Button
           title="Tambah"
           onPress={handleQuickAdd}
-          variant="filled"
+          variant="accent"
           size="standard"
           loading={isSubmitting}
           disabled={false}
@@ -114,7 +114,7 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
       {selectableTasks.length > 0 && (
         <>
           <AppText variant="labelLarge" style={styles.sectionLabel}>
-            Atau Pilih Dari Tugas Tersimpan
+            Atau pilih dari tugas tersimpan
           </AppText>
 
           <View style={styles.tasksList}>
@@ -124,18 +124,18 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
                 onPress={() => handleSelectTask(t.id)}
                 accessibilityRole="button"
                 disabled={false}
-                style={styles.taskOptionItem}
+                style={({ pressed }) => [styles.taskOptionItem, pressed && { opacity: 0.78 }]}
               >
                 <View style={styles.taskOptionTextCol}>
-                  <AppText variant="bodyMedium" numberOfLines={1}>
+                  <AppText variant="bodyMedium" color={botanical.ink} numberOfLines={1} style={{ fontFamily: botanicalFont.bold }}>
                     {t.title}
                   </AppText>
-                  <AppText variant="labelSmall" color="onSurfaceSubtle">
+                  <AppText variant="labelSmall" color={botanical.muted}>
                     Estimasi: {t.estimatedMinutes} menit
                   </AppText>
                 </View>
 
-                <AppText variant="labelMedium" color="primary" style={{ fontFamily: fontFamily.semibold }}>
+                <AppText variant="labelMedium" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
                   Pilih
                 </AppText>
               </Pressable>
@@ -149,32 +149,25 @@ export const AddPriorityModal: React.FC<AddPriorityModalProps> = ({
 
 const styles = StyleSheet.create({
   errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.lg,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
     padding: space[3],
     marginBottom: space[3],
   },
   sectionLabel: {
     marginTop: space[2],
     marginBottom: space[2],
-    color: colors.onSurface,
+    color: botanical.ink,
+    fontFamily: botanicalFont.bold,
   },
   quickAddRow: {
     gap: space[2],
     marginBottom: space[4],
   },
   textInput: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.md,
-    color: colors.onSurface,
-    paddingHorizontal: space[4],
-    minHeight: 56,
-    paddingVertical: space[3],
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
     ...formInputBase,
+    minHeight: 52,
+    paddingHorizontal: space[4],
   },
   addButton: {
     minWidth: 100,
@@ -186,23 +179,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceContainerLowest,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.xl,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 20,
     padding: space[3],
-    minHeight: 52,
+    minHeight: 54,
   },
   taskOptionTextCol: {
     flex: 1,
     marginRight: space[2],
-  },
-  selectBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
   },
 });

@@ -16,6 +16,8 @@ import {
   type FocusSession,
 } from '@/db/schema';
 import { occursOnDate } from '@/features/agenda/domain/agenda-time';
+import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
+import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import type {
   DailyFocusItemEntity,
   TaskEntity,
@@ -174,6 +176,7 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
       const blocks = tx.select().from(agendaEvents).where(eq(agendaEvents.taskId, item.taskId)).all();
       for (const block of blocks) {
         if (occursOnDate({ isAllDay: Boolean(block.isAllDay), startTime: block.startTime, endTime: block.endTime }, item.date)) {
+          categoryAssignmentStore.removeAgendaCategory(block.id, tx);
           tx.delete(agendaEvents).where(eq(agendaEvents.id, block.id)).run();
           removedBlocks = true;
         }
@@ -181,6 +184,7 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
     });
     if (removedBlocks) {
       notifyTaskChanges();
+      await syncCalendarReminders();
     }
   }
 
@@ -189,6 +193,8 @@ export class DailyFocusRepositoryImpl implements DailyFocusRepository {
     if (isCompleted) {
       clearRingingAlarmIfMatches(taskId);
     }
+    await managedTaskRepository.syncAlarms();
+    await syncCalendarReminders();
   }
 
   async createQuickTask(

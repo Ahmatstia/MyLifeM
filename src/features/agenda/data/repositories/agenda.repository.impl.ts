@@ -13,6 +13,7 @@ import {
   FOLLOW_DEFAULT_ALARM_TRACK_ID,
   FOLLOW_DEFAULT_ALARM_TRACK_NAME,
 } from '@/features/task-manager/domain/alarm-sound';
+import { clearRingingAlarmIfMatches } from '@/features/task-manager/data/repositories/managed-task.repository';
 import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import { allDayDates, occursOnDate, validateAgenda } from '../../domain/agenda-time';
 import { db } from '@/db/client';
@@ -58,9 +59,11 @@ function deriveTaskFieldsFromAgenda(source: {
   }
 
   const categoryType =
-    source.eventType === 'LEARNING' || source.eventType === 'PERSONAL'
-      ? source.eventType
-      : 'WORK';
+    source.eventType === 'LEARNING'
+      ? 'COLLEGE'
+      : source.eventType === 'PERSONAL'
+        ? 'PERSONAL'
+        : 'WORK';
 
   return { dueDate, estimatedMinutes, estimateKnown, categoryType };
 }
@@ -143,7 +146,7 @@ function mapToAgendaEntity(
     projectId: row.projectId,
     taskId: row.taskId,
     title: linked?.title ?? row.title,
-    description: row.description,
+    description: row.description ?? linked?.description ?? null,
     startTime: row.isAllDay ? allDayDates(row.startTime, row.endTime).start : parseInstant(row.startTime).toISOString(),
     endTime: row.isAllDay ? allDayDates(row.startTime, row.endTime).end : parseInstant(row.endTime).toISOString(),
     isAllDay: row.isAllDay === 1,
@@ -304,6 +307,10 @@ export class AgendaRepositoryImpl implements AgendaRepository {
             })
             .where(eq(tasks.id, nextTaskId))
             .run();
+          tx.update(agendaEvents)
+            .set({ title: trimmedTitle, updatedAt: now })
+            .where(eq(agendaEvents.taskId, nextTaskId))
+            .run();
         }
       }
 
@@ -380,12 +387,17 @@ export class AgendaRepositoryImpl implements AgendaRepository {
   }
 
   async toggleEventCompletion(id: string, isCompleted: boolean): Promise<void> {
+    let linkedTaskId: string | null = null;
     db.transaction(tx => {
       const event = tx.select().from(agendaEvents).where(eq(agendaEvents.id,id)).get();
       if (!event) throw new Error('Agenda tidak ditemukan.');
+      linkedTaskId = event.taskId;
       if (event.taskId) writeTaskStatus(tx,event.taskId,isCompleted ? 'COMPLETED' : 'TODO',new Date().toISOString());
       else tx.update(agendaEvents).set({isCompleted:Number(isCompleted),updatedAt:new Date().toISOString()}).where(eq(agendaEvents.id,id)).run();
     });
+    if (isCompleted && linkedTaskId) {
+      clearRingingAlarmIfMatches(linkedTaskId);
+    }
   }
 
   async deleteEvent(id: string): Promise<void> {

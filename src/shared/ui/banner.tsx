@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, Pressable, type ViewStyle, StyleSheet } from 'react-native';
 import { Info, AlertTriangle, AlertCircle, CheckCircle2 } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
-import { todayColors as c } from '@/theme/today';
+import { botanical } from '@/features/tasks/presentation/components/botanical-tokens';
 import { radius, space } from '@/theme/tokens';
 import { AppText } from './app-text';
 
@@ -23,34 +22,34 @@ export const Banner: React.FC<BannerProps> = ({
   onActionPress,
   style,
 }) => {
-  let backgroundColor: string = c.sky;
-  let onContainerColor: string = c.skyInk;
-  let borderColor: string = 'rgba(61, 102, 130, 0.22)';
+  let backgroundColor: string = botanical.tealSoft;
+  let onContainerColor: string = botanical.petrol;
+  let borderColor: string = 'rgba(26, 138, 129, 0.28)';
   let IconComponent = Info;
 
   switch (variant) {
     case 'info':
-      backgroundColor = c.sky;
-      onContainerColor = c.skyInk;
-      borderColor = 'rgba(61, 102, 130, 0.22)';
+      backgroundColor = botanical.tealSoft;
+      onContainerColor = botanical.petrol;
+      borderColor = 'rgba(26, 138, 129, 0.28)';
       IconComponent = Info;
       break;
     case 'warning':
-      backgroundColor = c.goldSoft;
-      onContainerColor = c.goldInk;
-      borderColor = 'rgba(114, 82, 31, 0.22)';
+      backgroundColor = botanical.citron;
+      onContainerColor = botanical.petrol;
+      borderColor = 'rgba(18, 61, 74, 0.22)';
       IconComponent = AlertTriangle;
       break;
     case 'error':
-      backgroundColor = colors.errorContainer;
-      onContainerColor = colors.onErrorContainer;
-      borderColor = 'rgba(134, 80, 46, 0.24)';
+      backgroundColor = botanical.peachSoft;
+      onContainerColor = botanical.peachInk;
+      borderColor = 'rgba(122, 46, 26, 0.24)';
       IconComponent = AlertCircle;
       break;
     case 'success':
-      backgroundColor = c.mint;
-      onContainerColor = c.mintInk;
-      borderColor = 'rgba(44, 107, 79, 0.22)';
+      backgroundColor = botanical.tealSoft;
+      onContainerColor = botanical.tealInk;
+      borderColor = 'rgba(18, 102, 95, 0.26)';
       IconComponent = CheckCircle2;
       break;
   }

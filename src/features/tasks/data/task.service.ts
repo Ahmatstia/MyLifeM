@@ -19,6 +19,7 @@ import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
 import { formatLocalDate, isDateOnly, isTimeOnly, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
 import { occursOnDate } from '@/features/agenda/domain/agenda-time';
 import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
+import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import {
   clearRingingAlarmIfMatches,
   clearSilencedOccurrence,
@@ -410,6 +411,8 @@ export const taskService = {
       const existing = tx.select().from(tasks).where(eq(tasks.id, id)).get();
       if (!existing) throw new Error('Tugas tidak ditemukan.');
       // Hapus seluruh sesi pengerjaan milik tugas ini agar tidak berubah menjadi acara selesai yatim di Kalender.
+      const blocks = tx.select({ id: agendaEvents.id }).from(agendaEvents).where(eq(agendaEvents.taskId, id)).all();
+      for (const b of blocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
       tx.delete(agendaEvents).where(eq(agendaEvents.taskId, id)).run();
       tx.delete(tasks).where(eq(tasks.id, id)).run();
       removeOrphanQuickTaskDetails(tx);
@@ -481,6 +484,7 @@ export const taskService = {
       const blocks = tx.select().from(agendaEvents).where(eq(agendaEvents.taskId, id)).all();
       for (const block of blocks) {
         if (occursOnDate({ isAllDay: Boolean(block.isAllDay), startTime: block.startTime, endTime: block.endTime }, day)) {
+          categoryAssignmentStore.removeAgendaCategory(block.id, tx);
           tx.delete(agendaEvents).where(eq(agendaEvents.id, block.id)).run();
           removedBlocks = true;
         }
@@ -522,6 +526,12 @@ export const taskService = {
         tx.delete(dailyFocusItems)
           .where(and(eq(dailyFocusItems.taskId, id), sql`${dailyFocusItems.date} >= ${formatLocalDate()}`))
           .run();
+        const futureBlocks = tx
+          .select({ id: agendaEvents.id })
+          .from(agendaEvents)
+          .where(and(eq(agendaEvents.taskId, id), sql`julianday(${agendaEvents.startTime}) > julianday(${now()})`))
+          .all();
+        for (const b of futureBlocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
         tx.delete(agendaEvents)
           .where(and(eq(agendaEvents.taskId, id), sql`julianday(${agendaEvents.startTime}) > julianday(${now()})`))
           .run();
@@ -644,6 +654,7 @@ export const taskService = {
       const block = tx.select().from(agendaEvents).where(eq(agendaEvents.id, id)).get();
       if (!block) throw new Error('Blok tidak ditemukan.');
       // Menghapus sesi pengerjaan tidak menghapus Main Alarm tugas di task_profiles.
+      categoryAssignmentStore.removeAgendaCategory(id, tx);
       tx.delete(agendaEvents).where(eq(agendaEvents.id, id)).run();
     });
     await sync();
@@ -680,8 +691,10 @@ export const taskService = {
         .select()
         .from(tasks)
         .where(sql`${tasks.completedAt} IS NOT NULL`)
+        .orderBy(desc(tasks.completedAt))
         .all()
         .filter((t) => {
+          if (normalizeTaskStatus(t.status) !== 'COMPLETED') return false;
           const local = formatLocalDate(new Date(t.completedAt!));
           return local >= start && local <= day;
         }),
