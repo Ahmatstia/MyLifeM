@@ -1,8 +1,8 @@
-import { AppSwitch as Switch } from '@/shared/ui/app-switch';
 import { backOrHome } from '@/shared/utils/back-or-home';
 import React, { useState } from 'react';
 import {
   View,
+  Text,
   Pressable,
   TextInput,
   StyleSheet,
@@ -10,12 +10,13 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
+  ChevronLeft,
   ChevronRight,
   Palette,
   Vibrate,
   Sun,
   Coffee,
-  Flame,
+  Droplet,
   Download,
   ShieldCheck,
   Lock,
@@ -26,20 +27,19 @@ import {
   Moon,
   Check,
   Compass,
-  BellRing,
+  Bell,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { todayColors as c } from '@/theme/today';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { space, fontFamily, radius, typography, touchTarget } from '@/theme/tokens';
 import {
   Screen,
   AppText,
-  FormScreenHeader,
   Button,
   AppBottomSheet,
   Banner,
 } from '@/shared/ui';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
 import { AlarmSoundPickerSheet } from '@/features/tasks/presentation/components/alarm-sound-picker-sheet';
 import { DEFAULT_SETTINGS } from '../../domain/entities/settings.entity';
@@ -49,10 +49,56 @@ import {
 } from '@/features/prayer-times/domain/entities/prayer-times.entity';
 import { useSettings } from '../hooks/use-settings';
 
-const s = colors.sprout;
-
 const POMODORO_OPTIONS = [15, 25, 45, 60];
 const DEEP_FLOW_OPTIONS = [45, 50, 60, 90];
+
+interface BotanicalSwitchProps {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel: string;
+}
+
+const BotanicalSwitch: React.FC<BotanicalSwitchProps> = ({
+  value,
+  onValueChange,
+  disabled,
+  accessibilityLabel,
+}) => (
+  <Pressable
+    onPress={() => {
+      if (!disabled) onValueChange(!value);
+    }}
+    disabled={disabled}
+    accessibilityRole="switch"
+    accessibilityLabel={accessibilityLabel}
+    accessibilityState={{ checked: value, disabled: !!disabled }}
+    hitSlop={8}
+    style={[
+      styles.switchTrack,
+      value ? styles.switchTrackOn : styles.switchTrackOff,
+      disabled && styles.switchDisabled,
+    ]}
+  >
+    <View style={[styles.switchThumb, value ? styles.switchThumbOn : styles.switchThumbOff]} />
+  </Pressable>
+);
+
+interface SectionHeadingProps {
+  title: string;
+  icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+}
+
+const SectionHeading: React.FC<SectionHeadingProps> = ({ title, icon: Icon }) => (
+  <View style={styles.sectionHeaderRow}>
+    <Text accessibilityRole="header" style={styles.sectionHeaderTitle}>
+      {title}
+    </Text>
+    <View style={styles.sectionIconCircle}>
+      <Icon size={14} color={botanical.tealInk} strokeWidth={2.3} />
+    </View>
+  </View>
+);
 
 export const SettingsScreen: React.FC = () => {
   const params = useLocalSearchParams<{ section?: string }>();
@@ -103,11 +149,11 @@ export const SettingsScreen: React.FC = () => {
   const activeDefaultAlarmTrackUri =
     settings.defaultAlarmTrackUri ?? DEFAULT_SETTINGS.defaultAlarmTrackUri;
 
-  const filteredCities = INDONESIA_PRAYER_CITIES.filter((c) => {
-    const matchesRegion = regionFilter === 'ALL' || c.region === regionFilter;
+  const filteredCities = INDONESIA_PRAYER_CITIES.filter((city) => {
+    const matchesRegion = regionFilter === 'ALL' || city.region === regionFilter;
     const matchesQuery =
       !citySearch.trim() ||
-      c.cityName.toLowerCase().includes(citySearch.trim().toLowerCase());
+      city.cityName.toLowerCase().includes(citySearch.trim().toLowerCase());
     return matchesRegion && matchesQuery;
   });
 
@@ -148,192 +194,143 @@ export const SettingsScreen: React.FC = () => {
   };
 
   return (
-    <Screen
-      scrollable
-      style={styles.screenRoot}
-    >
-
-
-      <FormScreenHeader title="Pengaturan" onBack={backOrHome} />
-
-      {settingsError && (
-        <View style={styles.cardGroup}>
-          <Banner variant="error" message={settingsError} />
-          <Button title="Muat Ulang Pengaturan" variant="outlined" onPress={refresh} disabled={isLoading || isSavingSettings} />
-        </View>
-      )}
-
-      {/* 2. Section: Lokasi & Jadwal Azan */}
-      <View style={styles.sectionHeaderRow}>
-        <AppText
-          variant="labelSmall"
-          accessibilityRole="header"
-          style={styles.sectionHeaderTag}
+    <Screen scrollable style={styles.screenRoot}>
+      {/* Header Botanical Pop */}
+      <View style={styles.topHeader}>
+        <Pressable
+          onPress={backOrHome}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          style={({ pressed }) => [styles.backCircleBtn, pressed && styles.pressed]}
         >
-          Lokasi dan jadwal azan
-        </AppText>
-        <Moon size={15} color={c.mintInk} strokeWidth={2.3} />
+          <ChevronLeft size={21} color={botanical.ink} strokeWidth={2.4} />
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.pageTitle}>
+          Pengaturan
+        </Text>
       </View>
 
+      {settingsError ? (
+        <View style={styles.cardGroup}>
+          <Banner variant="error" message={settingsError} />
+          <Button
+            title="Muat Ulang Pengaturan"
+            variant="outlined"
+            onPress={refresh}
+            disabled={isLoading || isSavingSettings}
+          />
+        </View>
+      ) : null}
+
+      {/* 1. Lokasi dan jadwal azan */}
+      <SectionHeading title="Lokasi dan jadwal azan" icon={Moon} />
       <View style={styles.cardGroup}>
         <Pressable
           onPress={() => setIsLocationPickerVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Lokasi jadwal azan"
-          style={({ pressed }) => [
-            styles.settingItemRow,
-            pressed && styles.pressedRow,
-          ]}
+          style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
-          <View style={styles.iconLeaf}>
-            <MapPin size={20} color={c.mintInk} strokeWidth={2.3} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.citron }]}>
+            <MapPin size={19} color={botanical.petrol} strokeWidth={2.3} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              Lokasi jadwal azan
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              {activePrayerCity} ({activePrayerLat.toFixed(2)}, {activePrayerLng.toFixed(2)})
-            </AppText>
+            <Text style={styles.settingItemTitle}>Lokasi jadwal azan</Text>
+            <Text style={styles.settingItemSub} numberOfLines={1}>
+              {activePrayerCity}
+            </Text>
+            <Text style={styles.settingItemCoords} numberOfLines={1}>
+              {`${activePrayerLat.toFixed(2)}, ${activePrayerLng.toFixed(2)}`}
+            </Text>
           </View>
-          <View style={styles.actionPillPrimary}>
-            <AppText variant="labelSmall" style={styles.actionPillPrimaryText}>
-              Ubah Kota
-            </AppText>
+          <View style={styles.pillPeach}>
+            <Text style={styles.pillPeachText}>Ubah kota</Text>
           </View>
         </Pressable>
       </View>
 
-      {/* 3. Section: Organisasi */}
-      <View style={styles.sectionHeaderRow}>
-        <AppText
-          variant="labelSmall"
-          accessibilityRole="header"
-          style={styles.sectionHeaderTag}
-        >
-          Kategori
-        </AppText>
-      </View>
-
+      {/* 2. Kategori */}
+      <SectionHeading title="Kategori" icon={Palette} />
       <View style={styles.cardGroup}>
         <Pressable
           onPress={() => setIsCategoryManagerVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Kategori target"
-          style={({ pressed }) => [
-            styles.settingItemRow,
-            pressed && styles.pressedRow,
-          ]}
+          style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
-          <View style={styles.iconLavender}>
-            <Palette size={20} color={c.lilacInk} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.peach }]}>
+            <Palette size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              Kategori target
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
+            <Text style={styles.settingItemTitle}>Kategori target</Text>
+            <Text style={styles.settingItemSub}>
               Kelola nama dan pengelompokan tujuanmu.
-            </AppText>
+            </Text>
           </View>
-          <ChevronRight size={18} color={s.inkMuted} />
+          <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
         </Pressable>
       </View>
 
-      {/* 3b. Section: Alarm Tugas */}
-      <View style={styles.sectionHeaderRow}>
-        <AppText
-          variant="labelSmall"
-          accessibilityRole="header"
-          style={styles.sectionHeaderTag}
-        >
-          Alarm tugas
-        </AppText>
-        <BellRing size={15} color={c.peachInk} />
-      </View>
-
+      {/* 3. Alarm tugas */}
+      <SectionHeading title="Alarm tugas" icon={Bell} />
       <View style={styles.cardGroup}>
         <Pressable
           onPress={() => setIsAlarmSoundPickerVisible(true)}
           disabled={isLoading || isSavingSettings}
           accessibilityRole="button"
           accessibilityLabel="Suara alarm default"
-          style={({ pressed }) => [
-            styles.settingItemRow,
-            pressed && styles.pressedRow,
-          ]}
+          style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
-          <View style={styles.iconWarmPeach}>
-            <BellRing size={20} color={c.peachInk} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.peachSoft }]}>
+            <Bell size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              Suara alarm default
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
+            <Text style={styles.settingItemTitle}>Suara alarm default</Text>
+            <Text style={styles.settingItemSub} numberOfLines={1}>
               {activeDefaultAlarmTrackName}
-            </AppText>
+            </Text>
           </View>
-          <View style={styles.actionPillNeutral}>
-            <AppText variant="labelSmall" style={styles.actionPillNeutralText}>
-              Ubah
-            </AppText>
+          <View style={styles.pillOutline}>
+            <Text style={styles.pillOutlineText}>Ubah</Text>
           </View>
         </Pressable>
       </View>
 
-      {/* 4. Section: Fokus & Kenyamanan */}
-      <View style={styles.sectionHeaderRow}>
-        <AppText
-          variant="labelSmall"
-          accessibilityRole="header"
-          style={styles.sectionHeaderTag}
-        >
-          Preferensi fokus
-        </AppText>
-        <Coffee size={15} color={c.goldInk} />
-      </View>
-
+      {/* 4. Preferensi fokus */}
+      <SectionHeading title="Preferensi fokus" icon={Coffee} />
       <View style={styles.cardGroup}>
-        {/* Toggle 1: Layar tetap terjaga */}
+        {/* Layar tetap terjaga */}
         <View style={styles.settingItemRow}>
-          <View style={styles.iconWarmPeach}>
-            <Sun size={20} color={c.peachInk} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.peachSoft }]}>
+            <Sun size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              Layar tetap terjaga
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              Preferensi layar selama sesi fokus.
-            </AppText>
+            <Text style={styles.settingItemTitle}>Layar tetap terjaga</Text>
+            <Text style={styles.settingItemSub}>Layar menyala selama sesi fokus.</Text>
           </View>
-          <Switch
+          <BotanicalSwitch
             accessibilityLabel="Layar tetap terjaga"
             disabled={isLoading || isSavingSettings}
             value={settings.keepAwakeEnabled}
-            onValueChange={(value) => { void updateSetting({ keepAwakeEnabled: value }); }}
-            trackColor={{
-              false: colors.outlineVariant,
-              true: s.forest,
+            onValueChange={(value) => {
+              void updateSetting({ keepAwakeEnabled: value });
             }}
-            thumbColor={colors.surfaceContainerLowest}
           />
         </View>
 
-        {/* Segmented Picker: Durasi Pomodoro */}
+        <View style={styles.divider} />
+
+        {/* Durasi Pomodoro */}
         <View style={styles.chipSettingBlock}>
           <View style={styles.chipSettingHeader}>
-            <View style={styles.iconPeach}>
-              <Coffee size={18} color={c.goldInk} />
+            <View style={[styles.leafIconBox, { backgroundColor: botanical.citron }]}>
+              <Coffee size={19} color={botanical.petrol} strokeWidth={2.2} />
             </View>
             <View style={styles.chipSettingText}>
-              <AppText variant="titleSmall" style={styles.settingItemTitle}>
-                Durasi Pomodoro
-              </AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant">
-                {settings.pomodoroMinutes} menit per sesi
-              </AppText>
+              <Text style={styles.settingItemTitle}>Durasi Pomodoro</Text>
+              <Text style={styles.settingItemSub}>
+                {`${settings.pomodoroMinutes} menit per sesi`}
+              </Text>
             </View>
           </View>
           <View style={styles.chipsRow}>
@@ -346,40 +343,42 @@ export const SettingsScreen: React.FC = () => {
                   disabled={isLoading || isSavingSettings}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.durationChip,
-                    isSelected && styles.durationChipActivePrimary,
+                    isSelected && styles.durationChipActive,
+                    pressed && styles.pressed,
                   ]}
                 >
-                  <AppText
-                    variant="labelMedium"
+                  <Text
                     style={[
                       styles.durationChipText,
                       isSelected && styles.durationChipTextActive,
                     ]}
                   >
-                    {mins}m
-                  </AppText>
-                  {isSelected && <Star size={11} color={colors.surfaceContainerLowest} />}
+                    {`${mins}m`}
+                  </Text>
+                  {isSelected ? (
+                    <Star size={11} color={botanical.citron} fill={botanical.citron} />
+                  ) : null}
                 </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* Segmented Picker: Durasi Deep Flow */}
+        <View style={styles.divider} />
+
+        {/* Durasi Deep Flow */}
         <View style={styles.chipSettingBlock}>
           <View style={styles.chipSettingHeader}>
-            <View style={styles.iconTertiary}>
-              <Flame size={18} color={c.skyInk} />
+            <View style={[styles.leafIconBox, { backgroundColor: botanical.tealSoft }]}>
+              <Droplet size={19} color={botanical.petrol} strokeWidth={2.2} />
             </View>
             <View style={styles.chipSettingText}>
-              <AppText variant="titleSmall" style={styles.settingItemTitle}>
-                Durasi Deep Flow
-              </AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant">
-                {settings.deepFlowMinutes} menit per sesi
-              </AppText>
+              <Text style={styles.settingItemTitle}>Durasi Deep Flow</Text>
+              <Text style={styles.settingItemSub}>
+                {`${settings.deepFlowMinutes} menit per sesi`}
+              </Text>
             </View>
           </View>
           <View style={styles.chipsRow}>
@@ -392,145 +391,116 @@ export const SettingsScreen: React.FC = () => {
                   disabled={isLoading || isSavingSettings}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.durationChip,
-                    isSelected && styles.durationChipActiveSecondary,
+                    isSelected && styles.durationChipActive,
+                    pressed && styles.pressed,
                   ]}
                 >
-                  <AppText
-                    variant="labelMedium"
+                  <Text
                     style={[
                       styles.durationChipText,
                       isSelected && styles.durationChipTextActive,
                     ]}
                   >
-                    {mins}m
-                  </AppText>
-                  {isSelected && <Star size={11} color={colors.surfaceContainerLowest} />}
+                    {`${mins}m`}
+                  </Text>
+                  {isSelected ? (
+                    <Star size={11} color={botanical.citron} fill={botanical.citron} />
+                  ) : null}
                 </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* Toggle 2: Getaran haptik */}
+        <View style={styles.divider} />
+
+        {/* Getaran haptik */}
         <View style={styles.settingItemRow}>
-          <View style={styles.iconNeutral}>
-            <Vibrate size={20} color={s.ink} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.ivorySand }]}>
+            <Vibrate size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              Getaran haptik
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              Preferensi umpan balik sentuh.
-            </AppText>
+            <Text style={styles.settingItemTitle}>Getaran haptik</Text>
+            <Text style={styles.settingItemSub}>Umpan balik saat menyentuh.</Text>
           </View>
-          <Switch
+          <BotanicalSwitch
             disabled={isLoading || isSavingSettings}
             accessibilityLabel="Getaran haptik"
             value={settings.hapticsEnabled}
-            onValueChange={(value) => { void updateSetting({ hapticsEnabled: value }); }}
-            trackColor={{
-              false: colors.outlineVariant,
-              true: s.forest,
+            onValueChange={(value) => {
+              void updateSetting({ hapticsEnabled: value });
             }}
-            thumbColor={colors.surfaceContainerLowest}
           />
         </View>
       </View>
 
-      {/* 5. Section: Data & Privasi */}
-      <View style={styles.sectionHeaderRow}>
-        <AppText
-          variant="labelSmall"
-          accessibilityRole="header"
-          style={styles.sectionHeaderTag}
-        >
-          Data dan privasi
-        </AppText>
-        <Lock size={15} color={c.mintInk} />
-      </View>
-
-      {/* 100% On-Device Banner */}
-      <View style={styles.onDeviceBanner}>
-        <ShieldCheck size={22} color={c.mintInk} />
+      {/* 5. Data dan privasi */}
+      <SectionHeading title="Data dan privasi" icon={Lock} />
+      <View style={styles.onDeviceCard}>
+        <View style={[styles.leafIconBox, { backgroundColor: botanical.tealSoft }]}>
+          <ShieldCheck size={20} color={botanical.tealInk} strokeWidth={2.2} />
+        </View>
         <View style={styles.onDeviceBannerContent}>
-          <AppText variant="labelMedium" style={styles.onDeviceBannerTitle}>
-            100% On-Device Storage
-          </AppText>
-          <AppText
-            variant="bodySmall"
-            color="onSurfaceVariant"
-            style={styles.onDeviceBannerDesc}
-          >
-            Seluruh catatan, target, dan jadwal tersimpan aman di memori lokal ponselmu tanpa server pihak ketiga atau analitik pelacak.
-          </AppText>
+          <Text style={styles.onDeviceBannerTitle}>100% penyimpanan di perangkat</Text>
+          <Text style={styles.onDeviceBannerDesc}>
+            Semua catatan, target, dan jadwal tersimpan di memori ponselmu. Tanpa server pihak
+            ketiga dan tanpa pelacak.
+          </Text>
         </View>
       </View>
 
-      {/* Data Stats Bento Grid */}
-      {!isLoading && (
-        <View style={styles.statsCard}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.statsCardTitle}>
-            CATATAN DI PERANGKAT INI
-          </AppText>
-          <View style={styles.statsGrid}>
-            {[
-              ['Target', stats.targetsCount, c.peach],
-              ['Tugas', stats.tasksCount, c.lilac],
-              ['Sesi fokus', stats.focusSessionsCount, c.sky],
-              ['Agenda', stats.agendaEventsCount, c.mint],
-            ].map(([label, value, dotBg]) => (
-              <View key={String(label)} style={styles.statBox}>
-                <View style={[styles.statAccentBar, { backgroundColor: String(dotBg) }]} />
-                <AppText
-                  variant="headlineSmall"
-                  color={c.ink}
-                  tabularNums
-                  style={styles.statValue}
-                >
-                  {value}
-                </AppText>
-                <AppText variant="labelSmall" color={c.muted}>
+      {/* 6. Catatan di perangkat ini — Deep Petrol 4-Column Stat Strip */}
+      {!isLoading ? (
+        <>
+          <SectionHeading title="Catatan di perangkat ini" icon={Download} />
+          <View style={styles.petrolStatsStrip}>
+            {(
+              [
+                ['Target', stats.targetsCount, botanical.citron],
+                ['Tugas', stats.tasksCount, botanical.peach],
+                ['Sesi fokus', stats.focusSessionsCount, botanical.tealSoft],
+                ['Agenda', stats.agendaEventsCount, botanical.citron],
+              ] as const
+            ).map(([label, value, numColor]) => (
+              <View key={label} style={styles.petrolStatCol}>
+                <Text style={[styles.petrolStatValue, { color: numColor }]}>{value}</Text>
+                <Text style={styles.petrolStatLabel} numberOfLines={2}>
                   {label}
-                </AppText>
+                </Text>
               </View>
             ))}
           </View>
-        </View>
-      )}
+        </>
+      ) : null}
 
-      {/* Backup Actions */}
+      {/* 7. Cadangan */}
+      <SectionHeading title="Cadangan" icon={Download} />
       <View style={styles.cardGroup}>
         <Pressable
           onPress={backupBusy ? undefined : exportBackup}
           accessibilityRole="button"
           accessibilityLabel="Buat cadangan"
-          style={({ pressed }) => [
-            styles.settingItemRow,
-            pressed && styles.pressedRow,
-          ]}
+          style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
-          <View style={styles.iconLavender}>
-            <Download size={20} color={c.lilacInk} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.citron }]}>
+            <Download size={19} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              {backupBusy === 'export'
-                ? 'Menyiapkan cadangan…'
-                : 'Buat cadangan'}
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              Simpan seluruh catatan, kategori, tahapan, dan preferensi sebagai berkas JSON.
-            </AppText>
+            <Text style={styles.settingItemTitle}>
+              {backupBusy === 'export' ? 'Menyiapkan cadangan…' : 'Buat cadangan'}
+            </Text>
+            <Text style={styles.settingItemSub}>
+              Simpan catatan, kategori, tahapan, dan preferensi sebagai berkas JSON.
+            </Text>
           </View>
-          <View style={styles.actionPillPrimary}>
-            <AppText variant="labelSmall" style={styles.actionPillPrimaryText}>
-              Ekspor
-            </AppText>
+          <View style={styles.pillCitron}>
+            <Text style={styles.pillCitronText}>Ekspor</Text>
           </View>
         </Pressable>
+
+        <View style={styles.divider} />
 
         <Pressable
           onPress={
@@ -543,87 +513,80 @@ export const SettingsScreen: React.FC = () => {
           }
           accessibilityRole="button"
           accessibilityLabel="Pulihkan dari berkas"
-          style={({ pressed }) => [
-            styles.settingItemRow,
-            pressed && styles.pressedRow,
-          ]}
+          style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
         >
-          <View style={styles.iconPeach}>
-            <RefreshCw size={20} color={c.goldInk} />
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.peach }]}>
+            <RefreshCw size={18} color={botanical.petrol} strokeWidth={2.2} />
           </View>
           <View style={styles.settingItemContent}>
-            <AppText variant="titleSmall" style={styles.settingItemTitle}>
-              {backupBusy === 'pick'
-                ? 'Memeriksa berkas…'
-                : 'Pulihkan dari berkas'}
-            </AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              Tinjau isi cadangan sebelum mengganti data di perangkat ini.
-            </AppText>
+            <Text style={styles.settingItemTitle}>
+              {backupBusy === 'pick' ? 'Memeriksa berkas…' : 'Pulihkan dari berkas'}
+            </Text>
+            <Text style={styles.settingItemSub}>
+              Tinjau isi cadangan sebelum mengganti data di ponsel ini.
+            </Text>
           </View>
-          <View style={styles.actionPillNeutral}>
-            <AppText variant="labelSmall" style={styles.actionPillNeutralText}>
-              Pilih File
-            </AppText>
+          <View style={styles.pillOutline}>
+            <Text style={styles.pillOutlineText}>Pilih file</Text>
           </View>
         </Pressable>
 
-        {recoveryAvailable && (
-          <Pressable
-            onPress={backupBusy ? undefined : exportRecovery}
-            accessibilityRole="button"
-            accessibilityLabel="Cadangan sebelum pemulihan"
-            style={({ pressed }) => [
-              styles.settingItemRow,
-              pressed && styles.pressedRow,
-            ]}
-          >
-            <View style={styles.iconLavender}>
-              <Download size={20} color={s.forest} />
-            </View>
-            <View style={styles.settingItemContent}>
-              <AppText variant="titleSmall" style={styles.settingItemTitle}>
-                Cadangan sebelum pemulihan
-              </AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant">
-                Simpan salinan data sebelum pemulihan terakhir.
-              </AppText>
-            </View>
-            <ChevronRight size={18} color={s.inkMuted} />
-          </Pressable>
-        )}
+        {recoveryAvailable ? (
+          <>
+            <View style={styles.divider} />
+            <Pressable
+              onPress={backupBusy ? undefined : exportRecovery}
+              accessibilityRole="button"
+              accessibilityLabel="Cadangan sebelum pemulihan"
+              style={({ pressed }) => [styles.settingItemRow, pressed && styles.pressedRow]}
+            >
+              <View style={[styles.leafIconBox, { backgroundColor: botanical.tealSoft }]}>
+                <ShieldCheck size={19} color={botanical.petrol} strokeWidth={2.2} />
+              </View>
+              <View style={styles.settingItemContent}>
+                <Text style={styles.settingItemTitle}>Cadangan sebelum pemulihan</Text>
+                <Text style={styles.settingItemSub}>
+                  Salinan data sebelum pemulihan terakhir.
+                </Text>
+              </View>
+              <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
+            </Pressable>
+          </>
+        ) : null}
 
-        {backupError && !pendingBackup && (
-          <Banner variant="error" message={backupError} />
-        )}
-        {backupNotice && <Banner variant="info" message={backupNotice} />}
+        {backupError && !pendingBackup ? (
+          <View style={styles.bannerPad}>
+            <Banner variant="error" message={backupError} />
+          </View>
+        ) : null}
+        {backupNotice ? (
+          <View style={styles.bannerPad}>
+            <Banner variant="info" message={backupNotice} />
+          </View>
+        ) : null}
       </View>
 
-      {/* 6. Footer Philosophy Card */}
-      <View style={styles.footerPhilosophyCard}>
-        <View style={styles.footerIconCircle}>
-          <Heart size={20} color={c.mintInk} />
+      {/* 8. Footer Philosophy */}
+      <View style={styles.footerBlock}>
+        <View style={[styles.leafIconBox, styles.footerHeartBox]}>
+          <Heart size={19} color={botanical.petrol} strokeWidth={2.2} />
         </View>
-        <View style={styles.footerBadge}>
-          <AppText variant="labelSmall" style={styles.footerBadgeText}>
-            MyLife App v1.0.0 • Edisi Kertas Hangat
-          </AppText>
-        </View>
-        <View style={styles.quoteBox}>
-          <AppText variant="bodyMedium" style={styles.quoteText}>
-            “Ruang pribadi untuk merawat hidup yang kamu pilih — tanpa kebisingan notifikasi, tanpa algoritma manipulatif.”
-          </AppText>
-        </View>
+        <Text style={styles.footerVersion}>MyLife v1.0.0 · Edisi Kertas Hangat</Text>
+        <Text style={styles.footerQuote}>
+          Ruang pribadi untuk merawat hidup yang kamu pilih. Tanpa kebisingan notifikasi, tanpa
+          algoritma manipulatif.
+        </Text>
       </View>
 
       <View style={{ height: space[10] }} />
 
-      {isCategoryManagerVisible && (
+      {/* Modals & Sheets */}
+      {isCategoryManagerVisible ? (
         <CategoryManagerModal
           visible
           onClose={() => setIsCategoryManagerVisible(false)}
         />
-      )}
+      ) : null}
 
       <AlarmSoundPickerSheet
         visible={isAlarmSoundPickerVisible}
@@ -649,17 +612,20 @@ export const SettingsScreen: React.FC = () => {
       {/* Location Picker Sheet for Azan */}
       <AppBottomSheet
         visible={isLocationPickerVisible}
-        onClose={() => { if (!isSavingSettings) setIsLocationPickerVisible(false); }}
+        onClose={() => {
+          if (!isSavingSettings) setIsLocationPickerVisible(false);
+        }}
         title="Pilih Lokasi Jadwal Azan"
         subtitle="Jadwal waktu shalat dihitung akurat menggunakan metode Kemenag RI sesuai titik koordinat kotamu."
       >
         <View style={styles.locationSheetBody}>
-          {settingsError && <Banner variant="error" message={settingsError} />}
-          <TextInput accessibilityLabel="Cari kota"
+          {settingsError ? <Banner variant="error" message={settingsError} /> : null}
+          <TextInput
+            accessibilityLabel="Cari kota"
             value={citySearch}
             onChangeText={setCitySearch}
             placeholder="Cari nama kota"
-            placeholderTextColor={s.inkSubtle}
+            placeholderTextColor={botanical.muted}
             style={styles.searchCityInput}
           />
 
@@ -667,14 +633,12 @@ export const SettingsScreen: React.FC = () => {
             {(['ALL', 'WIB', 'WITA', 'WIT'] as const).map((reg) => {
               const selected = regionFilter === reg;
               return (
-                <Pressable accessibilityState={{ selected: selected }}
+                <Pressable
+                  accessibilityState={{ selected }}
                   key={reg}
                   onPress={() => setRegionFilter(reg)}
                   accessibilityRole="button"
-                  style={[
-                    styles.regionPill,
-                    selected && styles.regionPillActive,
-                  ]}
+                  style={[styles.regionPill, selected && styles.regionPillActive]}
                 >
                   <AppText
                     style={[
@@ -713,7 +677,7 @@ export const SettingsScreen: React.FC = () => {
                     <View style={styles.cityRowLeft}>
                       <MapPin
                         size={16}
-                        color={isSelected ? colors.surfaceContainerLowest : s.forest}
+                        color={isSelected ? botanical.citron : botanical.petrol}
                         strokeWidth={2.3}
                       />
                       <View>
@@ -735,9 +699,9 @@ export const SettingsScreen: React.FC = () => {
                         </AppText>
                       </View>
                     </View>
-                    {isSelected && (
-                      <Check size={18} color={colors.surfaceContainerLowest} strokeWidth={2.8} />
-                    )}
+                    {isSelected ? (
+                      <Check size={18} color={botanical.citron} strokeWidth={2.8} />
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -746,43 +710,46 @@ export const SettingsScreen: React.FC = () => {
 
           <View style={styles.customCoordBox}>
             <View style={styles.customCoordHeader}>
-              <Compass size={15} color={s.forest} strokeWidth={2.3} />
+              <Compass size={15} color={botanical.petrol} strokeWidth={2.3} />
               <AppText style={styles.customCoordTitle}>
                 Atau masukkan koordinat daerah kustom
               </AppText>
             </View>
 
-            <TextInput accessibilityLabel="Nama kota atau kabupaten"
+            <TextInput
+              accessibilityLabel="Nama kota atau kabupaten"
               value={customCityName}
               editable={!isSavingSettings}
               onChangeText={setCustomCityName}
               placeholder="Masukkan nama kota atau kabupaten"
-              placeholderTextColor={s.inkSubtle}
+              placeholderTextColor={botanical.muted}
               style={styles.customInput}
             />
             <View style={styles.customLatLngRow}>
-              <TextInput accessibilityLabel="Lintang lokasi"
+              <TextInput
+                accessibilityLabel="Lintang lokasi"
                 value={customLat}
                 editable={!isSavingSettings}
                 onChangeText={setCustomLat}
                 placeholder="Masukkan latitude"
-                placeholderTextColor={s.inkSubtle}
+                placeholderTextColor={botanical.muted}
                 keyboardType="numbers-and-punctuation"
                 style={[styles.customInput, { flex: 1 }]}
               />
-              <TextInput accessibilityLabel="Bujur lokasi"
+              <TextInput
+                accessibilityLabel="Bujur lokasi"
                 value={customLng}
                 editable={!isSavingSettings}
                 onChangeText={setCustomLng}
                 placeholder="Masukkan longitude"
-                placeholderTextColor={s.inkSubtle}
+                placeholderTextColor={botanical.muted}
                 keyboardType="numbers-and-punctuation"
                 style={[styles.customInput, { flex: 1 }]}
               />
             </View>
-            {customLocError && (
+            {customLocError ? (
               <AppText style={styles.customErrorText}>{customLocError}</AppText>
-            )}
+            ) : null}
             <Button
               title="Simpan Lokasi Kustom"
               onPress={handleSaveCustomLocation}
@@ -809,34 +776,28 @@ export const SettingsScreen: React.FC = () => {
           />
         }
       >
-        {pendingBackup && (
+        {pendingBackup ? (
           <View style={styles.durationOptions}>
             <AppText variant="bodyMedium">
               Cadangan dibuat{' '}
-              {new Date(pendingBackup.summary.exportedAt).toLocaleString(
-                'id-ID'
-              )}
-              .
+              {new Date(pendingBackup.summary.exportedAt).toLocaleString('id-ID')}.
             </AppText>
             <AppText variant="bodyMedium">
-              {pendingBackup.summary.total} catatan: {pendingBackup.summary.targets}{' '}
-              target, {pendingBackup.summary.tasks} tugas,{' '}
-              {pendingBackup.summary.categories} kategori,{' '}
-              {pendingBackup.summary.stages} tahapan,{' '}
-              {pendingBackup.summary.sessions} sesi fokus, dan{' '}
-              {pendingBackup.summary.agenda} agenda. Pilar, prioritas harian, dan
-              preferensi ikut dipulihkan.
+              {pendingBackup.summary.total} catatan: {pendingBackup.summary.targets} target,{' '}
+              {pendingBackup.summary.tasks} tugas, {pendingBackup.summary.categories} kategori,{' '}
+              {pendingBackup.summary.stages} tahapan, {pendingBackup.summary.sessions} sesi fokus,
+              dan {pendingBackup.summary.agenda} agenda. Pilar, prioritas harian, dan preferensi
+              ikut dipulihkan.
             </AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
-              Jika cadangan memuat proyek versi lama, datanya dipulihkan sebagai Target. Jumlah Target dan tahapan dapat bertambah.
+              Jika cadangan memuat proyek versi lama, datanya dipulihkan sebagai Target. Jumlah
+              Target dan tahapan dapat bertambah.
             </AppText>
             <Banner
               variant="warning"
               message="Sesi fokus yang sedang berjalan akan dihentikan. Salinan data saat ini disimpan sebelum penggantian. Berkas lagu kustom tidak ikut dicadangkan; pilih ulang jika tidak tersedia. Jangan tutup aplikasi selama proses berlangsung."
             />
-            <AppText variant="labelLarge">
-              Ketik PULIHKAN untuk melanjutkan
-            </AppText>
+            <AppText variant="labelLarge">Ketik PULIHKAN untuk melanjutkan</AppText>
             <TextInput
               accessibilityLabel="Ketik PULIHKAN untuk mengonfirmasi penggantian data"
               value={confirmation}
@@ -846,260 +807,342 @@ export const SettingsScreen: React.FC = () => {
               editable={!backupBusy}
               style={styles.confirmationInput}
             />
-            {backupError && <Banner variant="error" message={backupError} />}
+            {backupError ? <Banner variant="error" message={backupError} /> : null}
           </View>
-        )}
+        ) : null}
       </AppBottomSheet>
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  screenRoot: { backgroundColor: c.paper },
+  screenRoot: {
+    backgroundColor: botanical.ivory,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  backCircleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 30,
+    lineHeight: 34,
+    color: botanical.ink,
+    letterSpacing: -0.6,
+  },
+
+  // Section Headers
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    marginTop: space[1],
+    marginTop: 6,
   },
-  sectionHeaderTag: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
-    color: c.muted,
+  sectionHeaderTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: botanical.ink,
+    letterSpacing: -0.3,
   },
+  sectionIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: botanical.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Grouped Ivory Cards
   cardGroup: {
-    backgroundColor: c.card,
-    borderRadius: 22,
-    paddingHorizontal: space[2],
-    paddingVertical: space[1],
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: c.line,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: botanical.ivoryLine,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  settingItemRow: { minHeight: touchTarget.comfortable, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2], borderRadius: radius.md },
-  pressedRow: { backgroundColor: c.paper },
-  settingItemContent: { flex: 1 },
+  divider: {
+    height: 1,
+    backgroundColor: botanical.ivoryLine,
+    opacity: 0.7,
+    marginVertical: 4,
+  },
+  settingItemRow: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+  },
+  pressedRow: {
+    opacity: 0.82,
+  },
+  settingItemContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
   settingItemTitle: {
-    fontFamily: fontFamily.semibold,
-    fontSize: typography.bodyMedium.fontSize,
-    color: c.ink,
-    marginBottom: 2,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 15,
+    lineHeight: 19,
+    color: botanical.ink,
   },
-  iconLeaf: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.mint,
+  settingItemSub: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 17,
+    color: botanical.muted,
+  },
+  settingItemCoords: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  leafIconBox: {
+    width: 40,
+    height: 40,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconLavender: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.lilac,
-    alignItems: 'center',
+
+  // Botanical Switch
+  switchTrack: {
+    width: 52,
+    height: 30,
+    borderRadius: 15,
+    padding: 2,
     justifyContent: 'center',
+    borderWidth: 1.8,
   },
-  iconPeach: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.goldSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  switchTrackOn: {
+    backgroundColor: botanical.citron,
+    borderColor: botanical.petrol,
+    alignItems: 'flex-end',
   },
-  iconWarmPeach: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.peach,
-    alignItems: 'center',
-    justifyContent: 'center',
+  switchTrackOff: {
+    backgroundColor: botanical.ivorySand,
+    borderColor: '#C5BFA9',
+    alignItems: 'flex-start',
   },
-  iconTertiary: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.sky,
-    alignItems: 'center',
-    justifyContent: 'center',
+  switchDisabled: {
+    opacity: 0.5,
   },
-  iconNeutral: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.paper,
-    alignItems: 'center',
-    justifyContent: 'center',
+  switchThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
   },
+  switchThumbOn: {
+    backgroundColor: botanical.petrol,
+  },
+  switchThumbOff: {
+    backgroundColor: botanical.muted,
+  },
+
+  // Action Pills
+  pillPeach: {
+    backgroundColor: botanical.peach,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  pillPeachText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.petrol,
+  },
+  pillCitron: {
+    backgroundColor: botanical.citron,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  pillCitronText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.petrol,
+  },
+  pillOutline: {
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1.5,
+    borderColor: botanical.petrol,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+  },
+  pillOutlineText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.petrol,
+  },
+
+  // Duration Chips
   chipSettingBlock: {
-    padding: space[2],
-    borderTopWidth: 1,
-    borderColor: c.line,
+    paddingVertical: 10,
+    gap: 10,
   },
   chipSettingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    marginBottom: space[2],
+    gap: 12,
   },
-  chipSettingText: { flex: 1 },
-  chipsRow: { flexDirection: 'row', gap: space[2], marginTop: space[1] },
+  chipSettingText: {
+    flex: 1,
+    gap: 1,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   durationChip: {
-    minHeight: touchTarget.min,
+    minHeight: 42,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[1],
-    paddingVertical: space[1],
-    borderRadius: 12,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+    gap: 4,
+    borderRadius: 16,
+    backgroundColor: botanical.ivorySand,
   },
-  durationChipActivePrimary: { backgroundColor: c.ink, borderColor: c.ink },
-  durationChipActiveSecondary: { backgroundColor: c.ink, borderColor: c.ink },
+  durationChipActive: {
+    backgroundColor: botanical.petrol,
+  },
   durationChipText: {
-    fontFamily: fontFamily.medium,
-    fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.ink,
+    fontVariant: ['tabular-nums'],
   },
-  durationChipTextActive: { color: c.card, fontFamily: fontFamily.semibold },
-  onDeviceBanner: {
+  durationChipTextActive: {
+    fontFamily: botanicalFont.extrabold,
+    color: botanical.ivory,
+  },
+
+  // Data & Privacy Card
+  onDeviceCard: {
     flexDirection: 'row',
-    gap: space[3],
-    backgroundColor: c.card,
-    borderRadius: 20,
-    padding: space[3],
     alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
+    padding: 16,
   },
-  onDeviceBannerContent: { flex: 1 },
-  onDeviceBannerTitle: {
-    fontFamily: fontFamily.semibold,
-    fontSize: typography.labelMedium.fontSize,
-    color: c.mintInk,
-    marginBottom: 2,
-  },
-  onDeviceBannerDesc: {
-    fontSize: typography.labelMedium.fontSize,
-    lineHeight: typography.labelMedium.lineHeight,
-    color: c.muted,
-  },
-  statsCard: { gap: space[2] },
-  statsCardTitle: {
-    fontFamily: fontFamily.semibold,
-    letterSpacing: 0.8,
-  },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  statBox: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 18,
-    padding: 12,
+  onDeviceBannerContent: {
+    flex: 1,
     gap: 4,
   },
-  statAccentBar: {
-    width: 24,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 2,
+  onDeviceBannerTitle: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 15,
+    lineHeight: 19,
+    color: botanical.tealInk,
   },
-  statValue: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 26 },
-  actionPillPrimary: {
-    backgroundColor: c.goldSoft,
-    borderWidth: 1,
-    borderColor: c.gold,
-    paddingHorizontal: space[3],
-    paddingVertical: 5,
-    borderRadius: radius.pill,
+  onDeviceBannerDesc: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.muted,
   },
-  actionPillPrimaryText: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: c.goldInk,
+
+  // Deep Petrol 4-Column Stat Strip
+  petrolStatsStrip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    backgroundColor: botanical.petrol,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomRightRadius: 26,
+    borderBottomLeftRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    gap: 8,
   },
-  actionPillNeutral: {
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
-    paddingHorizontal: space[3],
-    paddingVertical: 5,
-    borderRadius: radius.pill,
+  petrolStatCol: {
+    flex: 1,
+    gap: 2,
   },
-  actionPillNeutralText: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: c.ink,
+  petrolStatValue: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
   },
-  footerPhilosophyCard: {
-    backgroundColor: c.card,
-    borderRadius: 22,
-    padding: space[4],
+  petrolStatLabel: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 12,
+    lineHeight: 15,
+    color: botanical.mutedOnPetrol,
+  },
+  bannerPad: {
+    paddingVertical: 8,
+  },
+
+  // Footer
+  footerBlock: {
     alignItems: 'center',
-    marginTop: space[1],
-    borderWidth: 1,
-    borderColor: c.line,
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    gap: 8,
   },
-  footerIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: c.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space[2],
+  footerHeartBox: {
+    backgroundColor: botanical.peach,
   },
-  footerBadge: {
-    backgroundColor: c.paper,
-    paddingHorizontal: space[3],
-    paddingVertical: space[1],
-    borderRadius: radius.pill,
-    marginBottom: space[2],
-  },
-  footerBadgeText: {
-    fontFamily: fontFamily.semibold,
-    fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
-  },
-  quoteBox: {
-    backgroundColor: c.paper,
-    padding: space[3],
-    borderRadius: 16,
-    width: '100%',
-  },
-  quoteText: {
-    fontSize: typography.labelMedium.fontSize,
-    lineHeight: typography.labelMedium.lineHeight,
+  footerVersion: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: botanical.ink,
     textAlign: 'center',
-    color: c.muted,
   },
-  durationOptions: { gap: space[2] },
-  durationSheetRow: {
-    minHeight: touchTarget.min,
-    padding: space[3],
-    borderRadius: 14,
-    backgroundColor: c.paper,
-    justifyContent: 'center',
+  footerQuote: {
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: botanical.muted,
+    textAlign: 'center',
   },
-  selectedDurationSheetRow: { backgroundColor: c.ink },
+
+  // Sheets (Location Picker & Restore)
+  durationOptions: {
+    gap: space[2],
+  },
   confirmationInput: {
     minHeight: touchTarget.comfortable,
-    color: c.ink,
-    backgroundColor: c.paper,
+    color: botanical.ink,
+    backgroundColor: botanical.ivory,
     paddingHorizontal: space[3],
     borderRadius: 14,
     fontSize: typography.titleMedium.fontSize,
@@ -1111,14 +1154,14 @@ const styles = StyleSheet.create({
   },
   searchCityInput: {
     minHeight: touchTarget.min,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderRadius: 14,
     paddingHorizontal: space[3],
     fontFamily: fontFamily.medium,
     fontSize: typography.bodyMedium.fontSize,
-    color: c.ink,
+    color: botanical.ink,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     ...formInputBase,
   },
   regionFilterRow: {
@@ -1129,25 +1172,25 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: touchTarget.min,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[2],
   },
   regionPillActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   regionPillText: {
     fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
+    color: botanical.muted,
   },
   regionPillTextActive: {
     fontFamily: fontFamily.semibold,
-    color: c.card,
+    color: botanical.citron,
   },
   cityListScroll: {
     maxHeight: 220,
@@ -1162,13 +1205,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3],
     paddingVertical: space[2],
     borderRadius: 14,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
   },
   cityRowItemSelected: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   cityRowLeft: {
     flexDirection: 'row',
@@ -1178,26 +1221,26 @@ const styles = StyleSheet.create({
   cityRowTitle: {
     fontFamily: fontFamily.semibold,
     fontSize: typography.bodyMedium.fontSize,
-    color: c.ink,
+    color: botanical.ink,
   },
   cityRowTitleSelected: {
-    color: c.card,
+    color: botanical.ivory,
   },
   cityRowCoords: {
     fontFamily: fontFamily.regular,
     fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
+    color: botanical.muted,
   },
   cityRowCoordsSelected: {
-    color: c.gold,
+    color: botanical.citron,
   },
   customCoordBox: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderRadius: 18,
     padding: space[3],
     gap: space[2],
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
   },
   customCoordHeader: {
     flexDirection: 'row',
@@ -1207,18 +1250,18 @@ const styles = StyleSheet.create({
   customCoordTitle: {
     fontFamily: fontFamily.semibold,
     fontSize: typography.labelMedium.fontSize,
-    color: c.ink,
+    color: botanical.ink,
   },
   customInput: {
     minHeight: touchTarget.min,
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderRadius: 12,
     paddingHorizontal: space[3],
     fontFamily: fontFamily.medium,
     fontSize: typography.labelMedium.fontSize,
-    color: c.ink,
+    color: botanical.ink,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     ...formInputBase,
   },
   customLatLngRow: {

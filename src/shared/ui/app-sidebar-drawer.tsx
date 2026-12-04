@@ -3,6 +3,7 @@ import {
   Modal,
   Platform,
   View,
+  Text,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +15,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
-  Sun,
+  Sunrise,
   ListTodo,
   Flag,
   CalendarDays,
@@ -25,10 +26,9 @@ import {
   ShieldCheck,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { todayColors as c } from '@/theme/today';
-import { layout, fontFamily, radius, space, touchTarget } from '@/theme/tokens';
+import { layout, space, touchTarget } from '@/theme/tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
-import { AppText } from './app-text';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 let externalOpenListener: (() => void) | null = null;
 
@@ -51,7 +51,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const drawerWidth = Math.min(308, Math.round(width * 0.82));
+  const drawerWidth = Math.min(316, Math.round(width * 0.84));
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const startHiddenOnNative = Platform.OS !== 'web';
@@ -142,23 +142,18 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
             styles.drawerPanel,
             {
               width: drawerWidth,
-              paddingTop: insets.top + layout.screenTop,
+              paddingTop: insets.top + 18,
               paddingLeft: layout.phoneGutter + insets.left,
-              paddingBottom: insets.bottom + space[4],
+              paddingBottom: Math.max(insets.bottom, 16) + 8,
               transform: [{ translateX: slideX }],
             },
           ]}
         >
-          {/* Editorial Header */}
+          {/* Header Botanical Pop */}
           <View style={styles.drawerHeader}>
-            <View style={styles.brandBlock}>
-              <AppText variant="labelSmall" style={styles.eyebrow}>
-                MYLIFE
-              </AppText>
-              <AppText accessibilityRole="header" variant="headlineSmall" style={styles.drawerTitle}>
-                Menu
-              </AppText>
-            </View>
+            <Text accessibilityRole="header" style={styles.drawerTitle}>
+              Menu
+            </Text>
 
             <Pressable
               onPress={onClose}
@@ -166,7 +161,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
               accessibilityLabel="Tutup menu"
               style={({ pressed }) => [styles.closeCircleBtn, pressed && styles.pressed]}
             >
-              <X size={18} color={c.ink} strokeWidth={2.3} />
+              <X size={20} color={botanical.citron} strokeWidth={2.6} />
             </Pressable>
           </View>
 
@@ -174,81 +169,75 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
           >
-            {/* Primary Navigation */}
-            <AppText variant="labelSmall" color={c.muted} style={styles.sectionLabel}>
-              FITUR UTAMA
-            </AppText>
+            {/* Fitur utama */}
+            <Text style={styles.sectionLabel}>Fitur utama</Text>
             <View style={styles.menuCardGroup}>
               <SidebarMenuItem
-                icon={Sun}
-                iconBg={c.goldSoft}
-                iconColor={c.goldInk}
-                title="Hari Ini"
+                icon={Sunrise}
+                iconBg={botanical.citron}
+                iconColor={botanical.petrol}
+                title="Hari ini"
                 onPress={() => navigateTo('/(tabs)')}
               />
               <View style={styles.divider} />
               <SidebarMenuItem
                 icon={ListTodo}
-                iconBg={c.lilac}
-                iconColor={c.lilacInk}
-                title="Semua Tugas"
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
+                title="Semua tugas"
                 onPress={() => navigateTo('/(tabs)/tasks')}
               />
               <View style={styles.divider} />
               <SidebarMenuItem
                 icon={Flag}
-                iconBg={c.peach}
-                iconColor={c.peachInk}
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
                 title="Target & Peta Jalan"
                 onPress={() => navigateTo('/targets')}
               />
               <View style={styles.divider} />
               <SidebarMenuItem
                 icon={CalendarDays}
-                iconBg={c.sky}
-                iconColor={c.skyInk}
-                title="Kalender & Jadwal Rutin"
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
+                title="Kalender & Jadwal"
                 onPress={() => navigateTo('/(tabs)/agenda')}
               />
             </View>
 
-            {/* Secondary Navigation */}
-            <AppText variant="labelSmall" color={c.muted} style={styles.sectionLabel}>
-              TINJAUAN & SISTEM
-            </AppText>
+            {/* Sistem */}
+            <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Sistem</Text>
             <View style={styles.menuCardGroup}>
               <SidebarMenuItem
                 icon={Sparkles}
-                iconBg={c.mint}
-                iconColor={c.mintInk}
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
                 title="Tinjauan"
                 onPress={() => navigateTo('/review')}
               />
               <View style={styles.divider} />
               <SidebarMenuItem
                 icon={Bell}
-                iconBg={c.goldSoft}
-                iconColor={c.goldInk}
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
                 title="Notifikasi"
                 onPress={() => navigateTo('/notifications')}
               />
               <View style={styles.divider} />
               <SidebarMenuItem
                 icon={Settings}
-                iconBg={c.paper}
-                iconColor={c.ink}
+                iconBg={botanical.tealSoft}
+                iconColor={botanical.petrol}
                 title="Pengaturan"
                 onPress={() => navigateTo('/settings')}
               />
             </View>
           </ScrollView>
 
-          {/* Quiet Footer Badge */}
-          <View style={styles.footerBadge}>
-            <ShieldCheck size={14} color={c.mintInk} />
-            <AppText variant="labelSmall" color={c.muted}>
-              100% Penyimpanan Lokal
-            </AppText>
+          {/* Footer Lokal */}
+          <View style={styles.footerRow}>
+            <ShieldCheck size={16} color={botanical.tealInk} strokeWidth={2.2} />
+            <Text style={styles.footerText}>100% penyimpanan lokal</Text>
           </View>
         </Animated.View>
       </View>
@@ -278,125 +267,135 @@ const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({
     style={({ pressed }) => [styles.menuItemRow, pressed && styles.menuItemPressed]}
   >
     <View style={[styles.menuIconBox, { backgroundColor: iconBg }]}>
-      <Icon size={17} color={iconColor} strokeWidth={2.2} />
+      <Icon size={18} color={iconColor} strokeWidth={2.2} />
     </View>
-    <AppText variant="titleSmall" style={styles.menuItemTitle} numberOfLines={1}>
+    <Text style={styles.menuItemTitle} numberOfLines={1}>
       {title}
-    </AppText>
-    <ChevronRight size={16} color={c.muted} strokeWidth={2} />
+    </Text>
+    <ChevronRight size={17} color={botanical.muted} strokeWidth={2.2} />
   </Pressable>
 );
 
 const styles = StyleSheet.create({
-  root: { flex: 1, flexDirection: 'row' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
+  root: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.scrim,
+  },
   drawerPanel: {
     height: '100%',
-    backgroundColor: c.paper,
-    borderTopRightRadius: 28,
-    borderBottomRightRadius: 28,
+    backgroundColor: botanical.ivory,
+    borderTopRightRadius: 32,
+    borderBottomRightRadius: 32,
     paddingRight: layout.phoneGutter,
-    gap: space[3],
-    shadowColor: c.ink,
-    shadowOffset: { width: 6, height: 0 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    elevation: 10,
+    gap: 14,
+    shadowColor: botanical.petrolDeep,
+    shadowOffset: { width: 8, height: 0 },
+    shadowOpacity: 0.16,
+    shadowRadius: 22,
+    elevation: 12,
   },
   drawerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[2],
-    paddingBottom: space[1],
-  },
-  brandBlock: {
-    flex: 1,
-    gap: 1,
-  },
-  eyebrow: {
-    color: c.muted,
-    letterSpacing: 1.2,
-    fontFamily: fontFamily.semibold,
+    gap: 12,
+    paddingBottom: 4,
   },
   drawerTitle: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 36,
+    lineHeight: 40,
+    color: botanical.ink,
+    letterSpacing: -0.8,
   },
   closeCircleBtn: {
-    width: touchTarget.min,
-    height: touchTarget.min,
-    borderRadius: 16,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: botanical.petrol,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scrollBody: {
-    gap: space[2],
+    gap: 8,
     paddingBottom: space[4],
   },
   sectionLabel: {
-    letterSpacing: 0.9,
-    fontFamily: fontFamily.semibold,
-    marginTop: space[1],
-    marginLeft: 4,
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.muted,
+    marginLeft: 2,
+    marginBottom: 2,
+  },
+  sectionLabelSpaced: {
+    marginTop: 14,
   },
   menuCardGroup: {
-    backgroundColor: c.card,
-    borderRadius: 20,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: c.line,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+    borderColor: botanical.ivoryLine,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   divider: {
     height: 1,
-    backgroundColor: c.line,
-    opacity: 0.55,
+    backgroundColor: botanical.ivoryLine,
+    opacity: 0.75,
     marginHorizontal: 10,
   },
   menuItemRow: {
     flexDirection: 'row',
-    minHeight: touchTarget.min,
+    minHeight: touchTarget.min + 4,
     alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 14,
+    gap: 13,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
+    borderRadius: 18,
   },
   menuItemPressed: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
   },
   menuIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 40,
+    height: 40,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuItemTitle: {
     flex: 1,
-    fontFamily: fontFamily.semibold,
-    color: c.ink,
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: botanical.ink,
   },
-  footerBadge: {
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: radius.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    gap: 7,
+    paddingVertical: 6,
   },
-  pressed: { opacity: 0.72 },
+  footerText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.tealInk,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
 });
