@@ -1,91 +1,287 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Bell, CalendarDays, ChevronRight, CheckCheck, Clock3 } from 'lucide-react-native';
+import {
+  AlarmClock,
+  Bell,
+  CalendarDays,
+  ChevronRight,
+  CheckCheck,
+  Clock3,
+  Flame,
+  Moon,
+} from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Screen, FormScreenHeader } from '@/shared/ui';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { useNotificationStore } from '@/shared/notifications/notification-store';
+import { useNotificationCenter } from '@/features/notifications/presentation/hooks/use-notification-center';
 import { backOrHome } from '@/shared/utils/back-or-home';
 
 export default function NotificationsScreen() {
   const { notices, markRead } = useNotificationStore();
+  const { urgentDeadlines, upcomingReminders, prayerReminder } = useNotificationCenter();
+
   const unread = notices.filter((item) => !item.read).length;
+  const overdueCount = urgentDeadlines.filter((item) => item.urgency === 'OVERDUE').length;
+  const totalReminderCount = upcomingReminders.length + (prayerReminder.enabled && prayerReminder.activeCount > 0 ? 1 : 0);
+  const isCompletelyEmpty =
+    notices.length === 0 &&
+    urgentDeadlines.length === 0 &&
+    upcomingReminders.length === 0 &&
+    !(prayerReminder.enabled && prayerReminder.activeCount > 0);
 
   return (
     <Screen scrollable style={styles.screenBg}>
-      <FormScreenHeader title="Notifikasi" onBack={backOrHome} rightAction={null} />
-
-      <View style={styles.heading}>
-        <Text style={styles.headingTitle}>
-          {unread ? `${unread} perlu dilihat` : 'Kabar untukmu'}
-        </Text>
-        {unread > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tandai semua dibaca"
-            onPress={() => markRead()}
-            style={({ pressed }) => [styles.markBtn, pressed && styles.pressed]}
-          >
-            <CheckCheck size={19} color={botanical.citron} strokeWidth={2.4} />
-          </Pressable>
-        ) : null}
-      </View>
+      <FormScreenHeader
+        title="Notifikasi"
+        onBack={backOrHome}
+        rightAction={
+          unread > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tandai semua dibaca"
+              onPress={() => markRead()}
+              style={({ pressed }) => [styles.markBtn, pressed && styles.pressed]}
+            >
+              <CheckCheck size={19} color={botanical.citron} strokeWidth={2.4} />
+            </Pressable>
+          ) : null
+        }
+      />
 
       <Text style={styles.introSub}>
-        Info pengingat berkumpul di sini. Ketuk untuk melihat detail dan menindaklanjutinya.
+        Pusat tenggat mendekat, alarm tugas, pengingat kalender, dan status izin pengingat.
       </Text>
 
-      {notices.length === 0 ? (
+      {/* Ringkasan Cepat 2 Kartu */}
+      <View style={styles.summaryRow}>
+        <View
+          style={[
+            styles.summaryTile,
+            overdueCount > 0 ? styles.summaryTileCoral : styles.summaryTileCitron,
+          ]}
+        >
+          <Text style={[styles.summaryCount, overdueCount > 0 && styles.summaryTextLight]}>
+            {urgentDeadlines.length}
+          </Text>
+          <Text
+            style={[styles.summaryLabel, overdueCount > 0 && styles.summaryTextLight]}
+            numberOfLines={1}
+          >
+            {overdueCount > 0 ? `${overdueCount} terlewat` : 'Tenggat dekat'}
+          </Text>
+        </View>
+
+        <View style={[styles.summaryTile, styles.summaryTileTeal]}>
+          <Text style={styles.summaryCount}>{totalReminderCount}</Text>
+          <Text style={styles.summaryLabel} numberOfLines={1}>
+            Pengingat aktif
+          </Text>
+        </View>
+      </View>
+
+      {/* 1. Peringatan Sistem / Izin (jika ada) */}
+      {notices.length > 0 ? (
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionTitle}>
+            {unread > 0 ? `Perlu diperiksa (${unread})` : 'Status sistem pengingat'}
+          </Text>
+          <View style={styles.listWrap}>
+            {notices.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}${item.read ? '' : ', belum dibaca'}`}
+                onPress={() => {
+                  markRead(item.id);
+                  router.push({ pathname: '/reminders', params: { kind: item.kind, notice: item.id } });
+                }}
+                style={({ pressed }) => [
+                  styles.card,
+                  !item.read && styles.cardUnread,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.leafIcon,
+                    { backgroundColor: item.kind === 'calendar' ? botanical.tealSoft : botanical.peach },
+                  ]}
+                >
+                  {item.kind === 'calendar' ? (
+                    <CalendarDays size={20} color={botanical.petrol} strokeWidth={2.2} />
+                  ) : (
+                    <Clock3 size={20} color={botanical.petrol} strokeWidth={2.2} />
+                  )}
+                </View>
+                <View style={styles.copy}>
+                  <Text style={styles.cardTitle}>{item.title}</Text>
+                  <Text style={styles.cardSub} numberOfLines={2}>
+                    {item.message}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* 2. Tenggat Terlewat & Mendekat */}
+      {urgentDeadlines.length > 0 ? (
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionTitle}>Tenggat terlewat & mendekat</Text>
+          <View style={styles.listWrap}>
+            {urgentDeadlines.map((item) => {
+              const isOverdue = item.urgency === 'OVERDUE';
+              const isToday = item.urgency === 'TODAY';
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title}, ${item.urgencyLabel}`}
+                  onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: item.taskId } })}
+                  style={({ pressed }) => [
+                    styles.card,
+                    isOverdue && styles.cardOverdue,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.leafIcon,
+                      {
+                        backgroundColor: isOverdue
+                          ? botanical.coral
+                          : isToday
+                            ? botanical.citron
+                            : botanical.tealSoft,
+                      },
+                    ]}
+                  >
+                    <Flame
+                      size={19}
+                      color={isOverdue ? botanical.ivory : botanical.petrol}
+                      strokeWidth={2.3}
+                    />
+                  </View>
+                  <View style={styles.copy}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <View style={styles.metaRow}>
+                      <Text
+                        style={[
+                          styles.urgencyMeta,
+                          isOverdue && styles.urgencyMetaOverdue,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {item.urgencyLabel}
+                      </Text>
+                      {item.targetName ? (
+                        <Text style={styles.cardSub} numberOfLines={1}>
+                          {` · ${item.targetName}`}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {/* 3. Alarm & Pengingat Mendatang */}
+      {upcomingReminders.length > 0 || (prayerReminder.enabled && prayerReminder.activeCount > 0) ? (
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionTitle}>Alarm & pengingat aktif</Text>
+          <View style={styles.listWrap}>
+            {upcomingReminders.map((item) => {
+              const isAlarm = item.kind === 'TASK_ALARM';
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title}, ${item.timeLabel}, ${item.subtitle}`}
+                  onPress={() => {
+                    if (item.taskId) {
+                      router.push({ pathname: '/tasks/[id]', params: { id: item.taskId } });
+                    } else if (item.agendaDate) {
+                      router.push({ pathname: '/(tabs)/agenda', params: { date: item.agendaDate } });
+                    }
+                  }}
+                  style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                >
+                  <View
+                    style={[
+                      styles.leafIcon,
+                      { backgroundColor: isAlarm ? botanical.citron : botanical.tealSoft },
+                    ]}
+                  >
+                    {isAlarm ? (
+                      <AlarmClock size={19} color={botanical.petrol} strokeWidth={2.3} />
+                    ) : (
+                      <CalendarDays size={19} color={botanical.petrol} strokeWidth={2.3} />
+                    )}
+                  </View>
+                  <View style={styles.copy}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.cardSub} numberOfLines={1}>
+                      {item.subtitle}
+                    </Text>
+                  </View>
+                  <View style={styles.timePill}>
+                    <Text style={styles.timePillText}>{item.timeLabel}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+
+            {prayerReminder.enabled && prayerReminder.activeCount > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pengingat waktu shalat aktif"
+                onPress={() => router.push({ pathname: '/settings', params: { section: 'prayer' } })}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+              >
+                <View style={[styles.leafIcon, { backgroundColor: botanical.peach }]}>
+                  <Moon size={19} color={botanical.petrol} strokeWidth={2.2} />
+                </View>
+                <View style={styles.copy}>
+                  <Text style={styles.cardTitle}>Pengingat waktu shalat aktif</Text>
+                  <Text style={styles.cardSub} numberOfLines={1}>
+                    {`${prayerReminder.activeCount} waktu shalat · ${
+                      prayerReminder.minutesBefore === 0
+                        ? 'tepat saat azan'
+                        : `${prayerReminder.minutesBefore} mnt sebelum azan`
+                    }`}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Empty State saat semua tenang */}
+      {isCompletelyEmpty ? (
         <View style={styles.emptyCard}>
           <View style={styles.emptyStamp}>
             <Bell size={28} color={botanical.petrol} strokeWidth={2.2} />
           </View>
-          <Text style={styles.emptyTitle}>Tidak ada peringatan</Text>
+          <Text style={styles.emptyTitle}>Semua aman & terkendali</Text>
           <Text style={styles.emptySub}>
-            Jika ada pengingat yang perlu diperiksa, kamu akan menemukannya di sini.
+            Belum ada tenggat mendesak, alarm aktif, atau peringatan pengingat saat ini.
           </Text>
         </View>
       ) : null}
-
-      <View style={styles.listWrap}>
-        {notices.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.title}${item.read ? '' : ', belum dibaca'}`}
-            onPress={() => {
-              markRead(item.id);
-              router.push({ pathname: '/reminders', params: { kind: item.kind, notice: item.id } });
-            }}
-            style={({ pressed }) => [
-              styles.card,
-              !item.read && styles.cardUnread,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View
-              style={[
-                styles.leafIcon,
-                { backgroundColor: item.kind === 'calendar' ? botanical.tealSoft : botanical.peach },
-              ]}
-            >
-              {item.kind === 'calendar' ? (
-                <CalendarDays size={20} color={botanical.petrol} strokeWidth={2.2} />
-              ) : (
-                <Clock3 size={20} color={botanical.petrol} strokeWidth={2.2} />
-              )}
-            </View>
-            <View style={styles.copy}>
-              <Text style={styles.cardTitle}>{item.title}</Text>
-              <Text style={styles.cardSub} numberOfLines={2}>
-                {item.message}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
-          </Pressable>
-        ))}
-      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -107,19 +303,6 @@ const styles = StyleSheet.create({
   screenBg: {
     backgroundColor: botanical.ivory,
   },
-  heading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[2],
-  },
-  headingTitle: {
-    fontFamily: botanicalFont.displayExtraBold,
-    fontSize: 22,
-    lineHeight: 26,
-    color: botanical.ink,
-    letterSpacing: -0.4,
-  },
   markBtn: {
     width: 42,
     height: 42,
@@ -133,6 +316,53 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: botanical.muted,
+    marginTop: -4,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  summaryTile: {
+    flex: 1,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 2,
+  },
+  summaryTileCitron: {
+    backgroundColor: botanical.citron,
+  },
+  summaryTileCoral: {
+    backgroundColor: botanical.coral,
+  },
+  summaryTileTeal: {
+    backgroundColor: botanical.tealSoft,
+  },
+  summaryCount: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 28,
+    lineHeight: 32,
+    color: botanical.petrol,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryLabel: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.petrol,
+  },
+  summaryTextLight: {
+    color: botanical.ivory,
+  },
+  sectionBlock: {
+    gap: 10,
+  },
+  sectionTitle: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 17,
+    lineHeight: 22,
+    color: botanical.ink,
+    letterSpacing: -0.2,
   },
   emptyCard: {
     alignItems: 'center',
@@ -186,6 +416,10 @@ const styles = StyleSheet.create({
     borderColor: botanical.teal,
     borderWidth: 1.5,
   },
+  cardOverdue: {
+    borderColor: botanical.coral,
+    borderWidth: 1.4,
+  },
   leafIcon: {
     width: 42,
     height: 42,
@@ -209,6 +443,7 @@ const styles = StyleSheet.create({
   copy: {
     flex: 1,
     gap: 3,
+    minWidth: 0,
   },
   cardTitle: {
     fontFamily: botanicalFont.extrabold,
@@ -222,6 +457,33 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: botanical.muted,
   },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  urgencyMeta: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 17,
+    color: botanical.petrol,
+  },
+  urgencyMetaOverdue: {
+    color: botanical.coral,
+  },
+  timePill: {
+    backgroundColor: botanical.petrol,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  timePillText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.citron,
+    fontVariant: ['tabular-nums'],
+  },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -231,6 +493,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 24,
     backgroundColor: botanical.tealSoft,
+    marginTop: space[1],
   },
   infoText: {
     flex: 1,
