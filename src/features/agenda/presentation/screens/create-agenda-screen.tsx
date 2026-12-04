@@ -11,8 +11,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import { todayColors as c } from '@/theme/today';
-import { radius, space, fontFamily } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   Screen,
   AppText,
@@ -35,10 +35,10 @@ const EVENT_TYPES: {
   bg: string;
   ink: string;
 }[] = [
-  { type: 'LEARNING', label: 'Belajar', bg: c.sky, ink: c.skyInk },
-  { type: 'PERSONAL', label: 'Pribadi', bg: c.peach, ink: c.peachInk },
-  { type: 'WORK', label: 'Kerja', bg: c.mint, ink: c.mintInk },
-  { type: 'MEETING', label: 'Rapat', bg: c.lilac, ink: c.lilacInk },
+  { type: 'LEARNING', label: 'Belajar', bg: botanical.tealSoft, ink: botanical.petrol },
+  { type: 'PERSONAL', label: 'Pribadi', bg: botanical.peach, ink: botanical.petrol },
+  { type: 'WORK', label: 'Kerja', bg: botanical.citron, ink: botanical.petrol },
+  { type: 'MEETING', label: 'Rapat', bg: botanical.petrol, ink: botanical.citron },
 ];
 
 const REMINDER_OPTIONS = [
@@ -173,15 +173,15 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 1: Judul & Catatan */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            DETAIL KEGIATAN
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Detail kegiatan
           </AppText>
           <TextInput
             accessibilityLabel="Judul agenda"
             value={title}
             onChangeText={setTitle}
             placeholder="Apa agenda yang dijadwalkan?"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             editable={!isSubmitting}
             multiline
             style={styles.heroInput}
@@ -192,7 +192,7 @@ export const CreateAgendaScreen: React.FC = () => {
             value={description}
             onChangeText={setDescription}
             placeholder="Tambahkan catatan atau tautan rapat (opsional)…"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             editable={!isSubmitting}
             multiline
             style={styles.notesInput}
@@ -201,8 +201,8 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 2: Kategori */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            KATEGORI
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Kategori
           </AppText>
           <View style={styles.categoryGrid}>
             {EVENT_TYPES.map((et) => {
@@ -215,13 +215,13 @@ export const CreateAgendaScreen: React.FC = () => {
                   accessibilityState={{ selected: active }}
                   style={[
                     styles.catPill,
-                    active && { backgroundColor: et.bg, borderColor: et.ink },
+                    active && { backgroundColor: et.bg, borderColor: botanical.petrol },
                   ]}
                 >
                   <AppText
                     variant="labelMedium"
-                    color={active ? et.ink : c.ink}
-                    style={active ? { fontFamily: fontFamily.semibold } : undefined}
+                    color={active ? et.ink : botanical.ink}
+                    style={{ fontFamily: active ? botanicalFont.extrabold : botanicalFont.bold }}
                   >
                     {et.label}
                   </AppText>
@@ -233,8 +233,8 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 3: Tanggal & Waktu */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            WAKTU & PENGINGAT
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Waktu & pengingat
           </AppText>
 
           <Pressable
@@ -244,20 +244,22 @@ export const CreateAgendaScreen: React.FC = () => {
             style={({ pressed }) => [styles.dateRowBtn, pressed && styles.pressed]}
           >
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="labelSmall" color={c.muted}>
+              <AppText variant="labelSmall" color={botanical.muted}>
                 Tanggal
               </AppText>
               <AppText variant="titleSmall" style={styles.pickerValue}>
                 {formatIndonesianDateShort(formDate)}
               </AppText>
             </View>
-            <AppText variant="labelMedium" color={c.muted} style={{ fontFamily: fontFamily.semibold }}>
-              Ubah
-            </AppText>
+            <View style={styles.inlineChangePill}>
+              <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.bold }}>
+                Ubah
+              </AppText>
+            </View>
           </Pressable>
 
           <View style={styles.switchRow}>
-            <AppText variant="bodyMedium" color={c.ink} style={{ fontFamily: fontFamily.medium }}>
+            <AppText variant="bodyMedium" color={botanical.ink} style={{ fontFamily: botanicalFont.bold }}>
               Sepanjang hari
             </AppText>
             <Switch value={isAllDay} onValueChange={setIsAllDay} />
@@ -272,7 +274,7 @@ export const CreateAgendaScreen: React.FC = () => {
                   accessibilityLabel="Jam mulai"
                   style={({ pressed }) => [styles.timeTile, pressed && styles.pressed]}
                 >
-                  <AppText variant="labelSmall" color={c.muted}>
+                  <AppText variant="labelSmall" color={botanical.muted}>
                     Jam mulai
                   </AppText>
                   <AppText variant="titleLarge" tabularNums style={styles.pickerValue}>
@@ -286,7 +288,7 @@ export const CreateAgendaScreen: React.FC = () => {
                   accessibilityLabel="Jam selesai"
                   style={({ pressed }) => [styles.timeTile, pressed && styles.pressed]}
                 >
-                  <AppText variant="labelSmall" color={c.muted}>
+                  <AppText variant="labelSmall" color={botanical.muted}>
                     Jam selesai
                   </AppText>
                   <AppText variant="titleLarge" tabularNums style={styles.pickerValue}>
@@ -296,7 +298,7 @@ export const CreateAgendaScreen: React.FC = () => {
               </View>
 
               <View style={styles.switchRow}>
-                <AppText variant="bodySmall" color={c.muted}>
+                <AppText variant="bodySmall" color={botanical.muted}>
                   Berlanjut lintas tengah malam
                 </AppText>
                 <Switch value={endsTomorrow} onValueChange={setEndsTomorrow} />
@@ -316,8 +318,8 @@ export const CreateAgendaScreen: React.FC = () => {
                     >
                       <AppText
                         variant="labelSmall"
-                        color={selected ? c.card : c.ink}
-                        style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                        color={selected ? botanical.citron : botanical.ink}
+                        style={{ fontFamily: selected ? botanicalFont.extrabold : botanicalFont.bold }}
                       >
                         {opt.label}
                       </AppText>
@@ -331,21 +333,21 @@ export const CreateAgendaScreen: React.FC = () => {
 
         {/* Card 4: Lokasi */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            LOKASI / TAUTAN (OPSIONAL)
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Lokasi / tautan (opsional)
           </AppText>
           <TextInput
             accessibilityLabel="Lokasi atau tautan"
             value={location}
             onChangeText={setLocation}
             placeholder="Masukkan lokasi atau tautan meeting"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             style={styles.locationInput}
           />
         </View>
 
         <View style={styles.ctaWrap}>
-          <Button title="Simpan agenda" loading={isSubmitting} onPress={handleSubmit} />
+          <Button title="Simpan agenda" variant="accent" loading={isSubmitting} onPress={handleSubmit} />
         </View>
       </KeyboardAvoidingView>
     </Screen>
@@ -353,37 +355,37 @@ export const CreateAgendaScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screenBg: { backgroundColor: c.paper },
+  screenBg: { backgroundColor: botanical.ivory },
   keyboardContainer: { flex: 1, gap: space[3] },
   card: {
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 20,
-    padding: 16,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 26,
+    padding: 18,
     gap: space[3],
   },
   eyebrow: {
-    letterSpacing: 0.8,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
   },
   heroInput: {
-    fontFamily: fontFamily.display,
-    fontSize: 20,
-    lineHeight: 26,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 21,
+    lineHeight: 27,
+    color: botanical.ink,
     minHeight: 34,
   },
   hairline: {
     height: 1,
-    backgroundColor: c.line,
-    opacity: 0.7,
+    backgroundColor: botanical.ivoryLine,
+    opacity: 0.8,
   },
   notesInput: {
-    fontFamily: fontFamily.regular,
+    fontFamily: botanicalFont.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: c.ink,
+    color: botanical.ink,
     minHeight: 46,
     textAlignVertical: 'top',
   },
@@ -395,31 +397,37 @@ const styles = StyleSheet.create({
   catPill: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+    borderRadius: 18,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1.2,
+    borderColor: botanical.ivoryLine,
   },
   dateRowBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[2],
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 54,
+    minHeight: 56,
+  },
+  inlineChangePill: {
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
   pickerValue: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    color: botanical.petrol,
   },
   switchRow: {
     flexDirection: 'row',
@@ -436,10 +444,10 @@ const styles = StyleSheet.create({
   },
   timeTile: {
     flex: 1,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.tealSoft,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.teal,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 2,
@@ -450,34 +458,34 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   reminderChip: {
-    minHeight: 36,
+    minHeight: 38,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reminderChipActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   locationInput: {
-    fontFamily: fontFamily.regular,
+    fontFamily: botanicalFont.medium,
     fontSize: 14,
-    color: c.ink,
-    backgroundColor: c.paper,
+    color: botanical.ink,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 46,
+    minHeight: 48,
   },
   ctaWrap: {
     paddingTop: space[1],
     paddingBottom: space[4],
   },
-  pressed: { opacity: 0.72 },
+  pressed: { opacity: 0.78 },
 });

@@ -7,7 +7,8 @@ import {
 } from 'react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
-import { radius, space, fontFamily } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
@@ -238,28 +239,21 @@ export const AddEditTaskModal: React.FC<AddEditTaskModalProps> = ({
 
 const styles = StyleSheet.create({
   errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.lg,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
     padding: space[3],
     marginBottom: space[3],
   },
   inputLabel: {
     marginBottom: space[2],
     marginTop: space[3],
-    color: colors.onSurface,
+    color: botanical.ink,
+    fontFamily: botanicalFont.bold,
     ...formLabelSpacing,
   },
   textInput: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.lg,
-    color: colors.onSurface,
-    paddingHorizontal: space[3],
-    minHeight: 56,
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
     ...formInputBase,
+    minHeight: 52,
   },
   textArea: {
     minHeight: 80,
@@ -278,15 +272,15 @@ const styles = StyleSheet.create({
     padding: space[2],
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.outline,
-    backgroundColor: colors.surfaceContainerLowest,
+    borderColor: botanical.ivoryLine,
+    backgroundColor: botanical.ivoryCard,
   },
   choiceChipSelected: {
-    backgroundColor: colors.primaryContainer,
-    borderColor: colors.primary,
+    backgroundColor: botanical.tealSoft,
+    borderColor: botanical.teal,
   },
   actionRow: {
     flexDirection: 'row',

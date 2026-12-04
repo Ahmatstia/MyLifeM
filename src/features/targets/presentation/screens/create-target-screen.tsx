@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { backOrHome } from '@/shared/utils/back-or-home';
-import { todayColors as c } from '@/theme/today';
-import { touchTarget, radius, space, fontFamily } from '@/theme/tokens';
+import { touchTarget, radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   Screen,
   AppText,
@@ -119,10 +119,10 @@ export const CreateTargetScreen: React.FC = () => {
 
         {errorMessage && <Banner variant="error" message={errorMessage} />}
 
-        {/* Card 1: Detail Utama (Bebas Ikon) */}
+        {/* Card 1: Detail Utama */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            DETAIL TARGET
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Detail target
           </AppText>
 
           <TextInput
@@ -133,7 +133,7 @@ export const CreateTargetScreen: React.FC = () => {
               if (errorMessage) setErrorMessage(null);
             }}
             placeholder="Apa tujuan besar yang ingin kamu wujudkan?"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             multiline
             style={styles.heroTitleInput}
             autoFocus
@@ -146,24 +146,24 @@ export const CreateTargetScreen: React.FC = () => {
             value={description}
             onChangeText={setDescription}
             placeholder="Tuliskan hasil konkret yang menandakan target ini tercapai (opsional)"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={botanical.muted}
             multiline
             style={styles.notesInput}
           />
         </View>
 
-        {/* Card 2: Kategori, Tenggat & Prioritas (Bebas Ikon) */}
+        {/* Card 2: Kategori, Tenggat & Prioritas */}
         <View style={styles.card}>
-          <AppText variant="labelSmall" color={c.muted} style={styles.eyebrow}>
-            PENGATURAN TARGET
+          <AppText variant="labelSmall" color={botanical.muted} style={styles.eyebrow}>
+            Pengaturan target
           </AppText>
 
           <View style={styles.fieldGroup}>
-            <AppText variant="labelMedium" color={c.muted}>
+            <AppText variant="labelMedium" color={botanical.muted} style={styles.fieldLabelText}>
               Kategori
             </AppText>
             {isLoadingCats ? (
-              <ActivityIndicator size="small" color={c.ink} style={{ alignSelf: 'flex-start' }} />
+              <ActivityIndicator size="small" color={botanical.petrol} style={{ alignSelf: 'flex-start' }} />
             ) : (
               <View style={styles.categoryTilesRow}>
                 {categories.map((cat) => (
@@ -179,7 +179,7 @@ export const CreateTargetScreen: React.FC = () => {
           </View>
 
           <View style={styles.fieldGroup}>
-            <AppText variant="labelMedium" color={c.muted}>
+            <AppText variant="labelMedium" color={botanical.muted} style={styles.fieldLabelText}>
               Tenggat (opsional)
             </AppText>
             <Pressable
@@ -194,8 +194,8 @@ export const CreateTargetScreen: React.FC = () => {
             >
               <AppText
                 variant="bodyMedium"
-                color={targetDate ? c.ink : c.muted}
-                style={targetDate ? { fontFamily: fontFamily.semibold } : undefined}
+                color={targetDate ? botanical.petrol : botanical.muted}
+                style={targetDate ? { fontFamily: botanicalFont.bold } : undefined}
               >
                 {targetDate ? formatIndonesianDateShort(targetDate) : 'Fleksibel (tanpa tenggat)'}
               </AppText>
@@ -203,7 +203,7 @@ export const CreateTargetScreen: React.FC = () => {
           </View>
 
           <View style={styles.fieldGroup}>
-            <AppText variant="labelMedium" color={c.muted}>
+            <AppText variant="labelMedium" color={botanical.muted} style={styles.fieldLabelText}>
               Prioritas
             </AppText>
             <View style={styles.priorityRow}>
@@ -219,8 +219,8 @@ export const CreateTargetScreen: React.FC = () => {
                   >
                     <AppText
                       variant="labelMedium"
-                      color={selected ? c.card : c.muted}
-                      style={selected ? { fontFamily: fontFamily.semibold } : undefined}
+                      color={selected ? botanical.citron : botanical.ink}
+                      style={{ fontFamily: selected ? botanicalFont.extrabold : botanicalFont.bold }}
                     >
                       {opt.label}
                     </AppText>
@@ -233,6 +233,7 @@ export const CreateTargetScreen: React.FC = () => {
 
         <Button
           title={isSubmitting ? 'Menyimpan…' : 'Simpan Target'}
+          variant="accent"
           onPress={handleSubmit}
           loading={isSubmitting}
           disabled={isSubmitting}
@@ -244,7 +245,7 @@ export const CreateTargetScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screenBg: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
   },
   keyboardContainer: {
     flex: 1,
@@ -254,34 +255,37 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   card: {
-    backgroundColor: c.card,
-    borderRadius: 24,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     padding: 18,
     gap: 14,
   },
   eyebrow: {
-    letterSpacing: 0.9,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+  },
+  fieldLabelText: {
+    fontFamily: botanicalFont.bold,
   },
   heroTitleInput: {
-    fontFamily: fontFamily.display,
-    fontSize: 20,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 21,
     lineHeight: 27,
-    color: c.ink,
+    color: botanical.ink,
     minHeight: 44,
     paddingVertical: 4,
   },
   hairline: {
     height: 1,
-    backgroundColor: c.line,
+    backgroundColor: botanical.ivoryLine,
   },
   notesInput: {
-    fontFamily: fontFamily.regular,
+    fontFamily: botanicalFont.medium,
     fontSize: 14,
     lineHeight: 21,
-    color: c.ink,
+    color: botanical.ink,
     minHeight: 68,
     textAlignVertical: 'top',
   },
@@ -294,17 +298,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pickerTile: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 16,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
     minHeight: touchTarget.min,
     justifyContent: 'center',
   },
   pickerTileFilled: {
-    borderColor: c.gold,
-    backgroundColor: c.goldSoft,
+    borderColor: botanical.teal,
+    backgroundColor: botanical.tealSoft,
   },
   priorityRow: {
     flexDirection: 'row',
@@ -315,13 +319,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.paper,
-    borderRadius: radius.xl,
+    backgroundColor: botanical.ivory,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
   },
   priorityPillSelected: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
 });

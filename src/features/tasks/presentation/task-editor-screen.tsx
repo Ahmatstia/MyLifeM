@@ -19,6 +19,7 @@ import { backOrHome } from '@/shared/utils/back-or-home';
 import { formatLocalDate, localTimeToIso, shiftDate } from '@/shared/utils/local-date';
 import { todayColors as c } from '@/theme/today';
 import { fontFamily, radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from './components/botanical-tokens';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -41,10 +42,10 @@ const PRIORITY_OPTIONS: {
   accent: string;
   bg: string;
 }[] = [
-  { value: 'LOW', label: 'Santai', accent: c.mintInk, bg: c.mint },
-  { value: 'MEDIUM', label: 'Utama', accent: c.skyInk, bg: c.sky },
-  { value: 'HIGH', label: 'Penting', accent: c.goldInk, bg: c.goldSoft },
-  { value: 'URGENT', label: 'Mendesak', accent: '#C25B3B', bg: c.peach },
+  { value: 'LOW', label: 'Santai', accent: botanical.petrol, bg: botanical.tealSoft },
+  { value: 'MEDIUM', label: 'Utama', accent: botanical.petrol, bg: botanical.citron },
+  { value: 'HIGH', label: 'Penting', accent: botanical.petrol, bg: botanical.peach },
+  { value: 'URGENT', label: 'Mendesak', accent: botanical.ivory, bg: botanical.coral },
 ];
 
 function parseHHMMToMinutes(timeStr: string): number {
@@ -853,6 +854,7 @@ export function TaskEditorScreen() {
       <View style={styles.footerCta}>
         <Button
           title={id ? 'Simpan perubahan' : isTodayMode ? 'Simpan ke Hari Ini' : 'Simpan tugas'}
+          variant="accent"
           loading={busy}
           disabled={loading}
           onPress={save}
@@ -864,14 +866,14 @@ export function TaskEditorScreen() {
 
 const styles = StyleSheet.create({
   screenBg: {
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
   },
   card: {
-    backgroundColor: c.card,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 20,
-    padding: 16,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 26,
+    padding: 18,
     gap: space[3],
   },
   cardEyebrowRow: {
@@ -881,33 +883,33 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   eyebrow: {
-    letterSpacing: 0.8,
-    fontFamily: fontFamily.semibold,
+    letterSpacing: 0.5,
+    fontFamily: botanicalFont.bold,
   },
   todayChip: {
-    backgroundColor: c.goldSoft,
+    backgroundColor: botanical.citron,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: radius.pill,
   },
   heroTitleInput: {
-    fontFamily: fontFamily.display,
-    fontSize: 20,
-    lineHeight: 26,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 21,
+    lineHeight: 27,
+    color: botanical.ink,
     paddingVertical: 2,
     minHeight: 34,
   },
   hairline: {
     height: 1,
-    backgroundColor: c.line,
-    opacity: 0.7,
+    backgroundColor: botanical.ivoryLine,
+    opacity: 0.8,
   },
   notesInput: {
-    fontFamily: fontFamily.regular,
+    fontFamily: botanicalFont.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: c.ink,
+    color: botanical.ink,
     minHeight: 46,
     textAlignVertical: 'top',
   },
@@ -921,22 +923,22 @@ const styles = StyleSheet.create({
   pickerTile: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 2,
-    minHeight: 56,
+    minHeight: 58,
     justifyContent: 'center',
   },
   pickerTileFilled: {
-    borderColor: c.ink,
-    backgroundColor: '#FFFDF7',
+    borderColor: botanical.teal,
+    backgroundColor: botanical.tealSoft,
   },
   pickerValue: {
-    fontFamily: fontFamily.display,
+    fontFamily: botanicalFont.displayExtraBold,
   },
   durationInputRow: {
     flexDirection: 'row',
@@ -946,10 +948,10 @@ const styles = StyleSheet.create({
   durationTileInput: {
     flex: 1,
     minWidth: 0,
-    fontFamily: fontFamily.display,
+    fontFamily: botanicalFont.displayExtraBold,
     fontSize: 17,
     lineHeight: 22,
-    color: c.ink,
+    color: botanical.petrol,
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
@@ -957,18 +959,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
-    minHeight: 46,
+    minHeight: 48,
   },
   durationStandaloneInput: {
     flex: 1,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
     fontSize: 15,
-    color: c.ink,
+    color: botanical.ink,
     paddingVertical: 8,
   },
   alarmToggleRow: {
@@ -990,13 +992,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 52,
+    minHeight: 54,
   },
   soundRowCopy: {
     flex: 1,
@@ -1004,8 +1006,8 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   softWarnStrip: {
-    backgroundColor: c.goldSoft,
-    borderRadius: 12,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -1013,8 +1015,8 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   choiceChipActive: {
-    backgroundColor: c.ink,
-    borderColor: c.ink,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   priorityGrid: {
     flexDirection: 'row',
@@ -1024,35 +1026,35 @@ const styles = StyleSheet.create({
   priorityPill: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: c.paper,
-    borderWidth: 1,
-    borderColor: c.line,
+    borderRadius: 18,
+    backgroundColor: botanical.ivory,
+    borderWidth: 1.2,
+    borderColor: botanical.ivoryLine,
   },
   targetScroll: {
     gap: 8,
     paddingVertical: 2,
   },
   targetChip: {
-    minHeight: 38,
+    minHeight: 40,
     maxWidth: 200,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     borderRadius: radius.pill,
-    backgroundColor: c.paper,
+    backgroundColor: botanical.ivory,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
   },
   footerCta: {
     paddingTop: space[1],
     paddingBottom: space[4],
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.78,
   },
 });

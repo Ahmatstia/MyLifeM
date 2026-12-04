@@ -4,9 +4,9 @@ import {
   TextInput,
   StyleSheet,
 } from 'react-native';
-import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
-import { radius, space, fontFamily } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
@@ -71,7 +71,7 @@ export const AddEditStageModal: React.FC<AddEditStageModalProps> = ({
           />
           <Button
             title={initialData ? 'Simpan Perubahan' : 'Buat Tahapan'}
-            variant="filled"
+            variant="accent"
             onPress={handleSubmit}
             loading={isSubmitting}
             style={styles.submitBtn}
@@ -97,7 +97,7 @@ export const AddEditStageModal: React.FC<AddEditStageModalProps> = ({
           if (errorMessage) setErrorMessage(null);
         }}
         placeholder="Masukkan nama tahap"
-        placeholderTextColor={colors.onSurfaceSubtle}
+        placeholderTextColor={botanical.muted}
         style={styles.textInput}
       />
 
@@ -108,7 +108,7 @@ export const AddEditStageModal: React.FC<AddEditStageModalProps> = ({
         value={description}
         onChangeText={setDescription}
         placeholder="Masukkan deskripsi tahap (opsional)"
-        placeholderTextColor={colors.onSurfaceSubtle}
+        placeholderTextColor={botanical.muted}
         multiline
         numberOfLines={3}
         style={[styles.textInput, styles.textArea]}
@@ -121,28 +121,21 @@ export const AddEditStageModal: React.FC<AddEditStageModalProps> = ({
 
 const styles = StyleSheet.create({
   errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.lg,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
     padding: space[3],
     marginBottom: space[3],
   },
   inputLabel: {
     marginBottom: space[2],
     marginTop: space[3],
-    color: colors.onSurface,
+    color: botanical.ink,
+    fontFamily: botanicalFont.bold,
     ...formLabelSpacing,
   },
   textInput: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.lg,
-    color: colors.onSurface,
-    paddingHorizontal: space[3],
-    minHeight: 56,
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
     ...formInputBase,
+    minHeight: 52,
   },
   textArea: {
     minHeight: 96,

@@ -1,9 +1,8 @@
 import React from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
-import { fontFamily, space, touchTarget } from '@/theme/tokens';
-import { todayColors as c } from '@/theme/today';
-import { AppText } from './app-text';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
+import { space, touchTarget } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 export interface FormScreenHeaderProps {
   title: string;
@@ -24,12 +23,12 @@ export const FormScreenHeader: React.FC<FormScreenHeaderProps> = ({
         accessibilityLabel="Kembali"
         style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
       >
-        <ArrowLeft size={19} color={c.ink} strokeWidth={2.4} />
+        <ChevronLeft size={21} color={botanical.ink} strokeWidth={2.4} />
       </Pressable>
 
-      <AppText accessibilityRole="header" variant="titleLarge" style={styles.headerTitle}>
+      <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1}>
         {title}
-      </AppText>
+      </Text>
 
       {rightAction}
     </View>
@@ -40,27 +39,30 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[3],
+    gap: 12,
     minHeight: touchTarget.min,
     paddingVertical: space[1],
   },
   backBtn: {
-    width: touchTarget.min,
-    height: touchTarget.min,
-    borderRadius: 16,
-    backgroundColor: c.card,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
   backBtnPressed: {
-    backgroundColor: c.completed,
+    backgroundColor: botanical.ivorySand,
     transform: [{ scale: 0.96 }],
   },
   headerTitle: {
-    fontFamily: fontFamily.display,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 26,
+    lineHeight: 30,
+    color: botanical.ink,
+    letterSpacing: -0.5,
     flex: 1,
     textAlign: 'left',
   },

@@ -3,12 +3,12 @@ import {
   Pressable,
   ActivityIndicator,
   View,
+  Text,
   type ViewStyle,
   StyleSheet,
 } from 'react-native';
-import { colors } from '@/theme/colors';
 import { radius, space, touchTarget } from '@/theme/tokens';
-import { AppText } from './app-text';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 export type ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger' | 'accent';
 export type ButtonSize = 'standard' | 'cta' | 'compact';
@@ -40,51 +40,57 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const isInteractive = !disabled && !loading;
 
-  // Determine button height
   const height =
     size === 'cta'
-      ? touchTarget.comfortable // 56
+      ? 54
       : size === 'compact'
-      ? touchTarget.compact // 48
-      : touchTarget.min; // 48
+        ? 44
+        : 50;
 
-  // Base styling per variant
   let backgroundColor: string = 'transparent';
-  let borderColor: string | undefined = undefined;
-  let textColor: keyof typeof colors = 'onPrimary';
-  let loaderColor: string = colors.onPrimary;
+  let borderColor: string | undefined;
+  let borderWidth = 0;
+  let borderBottomWidth = 0;
+  let borderBottomColor: string | undefined;
+  let textColor: string = botanical.ivory;
+  let loaderColor: string = botanical.ivory;
 
   switch (variant) {
     case 'accent':
-      backgroundColor = colors.highlight;
-      textColor = 'onHighlight';
-      loaderColor = colors.onHighlight;
+      backgroundColor = botanical.citron;
+      borderBottomWidth = 3;
+      borderBottomColor = botanical.citronEdge;
+      textColor = botanical.petrol;
+      loaderColor = botanical.petrol;
       break;
     case 'filled':
-      backgroundColor = colors.primary;
-      textColor = 'onPrimary';
-      loaderColor = colors.onPrimary;
+      backgroundColor = botanical.petrol;
+      borderBottomWidth = 3;
+      borderBottomColor = botanical.petrolDeep;
+      textColor = botanical.citron;
+      loaderColor = botanical.citron;
       break;
     case 'tonal':
-      backgroundColor = colors.primaryContainer;
-      textColor = 'onPrimaryContainer';
-      loaderColor = colors.primary;
+      backgroundColor = botanical.tealSoft;
+      textColor = botanical.petrol;
+      loaderColor = botanical.petrol;
       break;
     case 'outlined':
-      backgroundColor = 'transparent';
-      borderColor = colors.outline;
-      textColor = 'primary';
-      loaderColor = colors.primary;
+      backgroundColor = botanical.ivoryCard;
+      borderColor = botanical.petrol;
+      borderWidth = 1.6;
+      textColor = botanical.petrol;
+      loaderColor = botanical.petrol;
       break;
     case 'text':
       backgroundColor = 'transparent';
-      textColor = 'primary';
-      loaderColor = colors.primary;
+      textColor = botanical.petrol;
+      loaderColor = botanical.petrol;
       break;
     case 'danger':
-      backgroundColor = colors.error;
-      textColor = 'onError';
-      loaderColor = colors.onError;
+      backgroundColor = botanical.coral;
+      textColor = botanical.ivory;
+      loaderColor = botanical.ivory;
       break;
   }
 
@@ -93,14 +99,15 @@ export const Button: React.FC<ButtonProps> = ({
     minWidth: fullWidth ? '100%' : touchTarget.min,
     backgroundColor,
     borderRadius: radius.pill,
-    borderWidth: borderColor ? 1 : 0,
+    borderWidth,
     borderColor,
-    paddingHorizontal: size === 'compact' ? space[3] : space[5],
+    ...(borderBottomWidth > 0 ? { borderBottomWidth, borderBottomColor } : {}),
+    paddingHorizontal: size === 'compact' ? space[4] : space[5],
     paddingVertical: space[3],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: disabled ? 0.45 : 1,
+    opacity: disabled ? 0.48 : 1,
   };
 
   return (
@@ -121,16 +128,17 @@ export const Button: React.FC<ButtonProps> = ({
         <ActivityIndicator size="small" color={loaderColor} />
       ) : (
         <View style={styles.contentRow}>
-          {leftIcon && <View style={styles.iconMargin}>{leftIcon}</View>}
-          <AppText
-            variant={size === 'compact' ? 'labelMedium' : 'labelLarge'}
-            color={textColor}
-            align="center"
-            style={styles.label}
+          {leftIcon ? <View style={styles.iconMargin}>{leftIcon}</View> : null}
+          <Text
+            style={[
+              styles.label,
+              size === 'compact' ? styles.labelCompact : styles.labelStandard,
+              { color: textColor },
+            ]}
           >
             {title}
-          </AppText>
-          {rightIcon && <View style={styles.rightIconMargin}>{rightIcon}</View>}
+          </Text>
+          {rightIcon ? <View style={styles.rightIconMargin}>{rightIcon}</View> : null}
         </View>
       )}
     </Pressable>
@@ -146,6 +154,16 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    fontFamily: botanicalFont.extrabold,
+    textAlign: 'center',
+  },
+  labelStandard: {
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  labelCompact: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   iconMargin: {
     marginRight: space[2],
@@ -154,6 +172,6 @@ const styles = StyleSheet.create({
     marginLeft: space[2],
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.82,
   },
 });

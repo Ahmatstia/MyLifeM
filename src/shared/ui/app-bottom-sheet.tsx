@@ -16,8 +16,8 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { todayColors as c } from '@/theme/today';
-import { layout, screenGutter, fontFamily, radius, space, touchTarget } from '@/theme/tokens';
+import { layout, screenGutter, radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { AppText } from './app-text';
 
@@ -187,14 +187,14 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
                       <AppText
                         accessibilityRole="header"
                         variant="titleLarge"
-                        color={c.ink}
+                        color={botanical.ink}
                         style={styles.titleText}
                       >
                         {title}
                       </AppText>
                     )}
                     {subtitle && (
-                      <AppText variant="bodySmall" color={c.muted} numberOfLines={2}>
+                      <AppText variant="bodySmall" color={botanical.muted} numberOfLines={2}>
                         {subtitle}
                       </AppText>
                     )}
@@ -210,7 +210,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
                     accessibilityLabel="Tutup modal"
                     style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
                   >
-                    <X size={18} color={c.ink} strokeWidth={2.4} />
+                    <X size={18} color={botanical.citron} strokeWidth={2.6} />
                   </Pressable>
                 )}
               </View>
@@ -262,8 +262,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(38, 32, 24, 0.42)',
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(13, 47, 58, 0.44)',
   },
   keyboardAvoid: {
     width: '100%',
@@ -273,17 +277,17 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: layout.maxWidth,
     width: '100%',
-    backgroundColor: c.paper,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: botanical.ivory,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
     overflow: 'hidden',
-    shadowColor: c.ink,
+    shadowColor: botanical.petrolDeep,
     shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.14,
     shadowRadius: 18,
     elevation: 12,
   },
@@ -293,10 +297,10 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   handleBar: {
-    width: 40,
+    width: 42,
     height: 4,
     borderRadius: radius.pill,
-    backgroundColor: c.line,
+    backgroundColor: '#D6CCB6',
   },
   header: {
     flexDirection: 'row',
@@ -305,7 +309,7 @@ const styles = StyleSheet.create({
     paddingTop: space[1],
     paddingBottom: space[3],
     borderBottomWidth: 1,
-    borderBottomColor: c.line,
+    borderBottomColor: botanical.ivoryLine,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -317,8 +321,11 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 40,
     height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: c.goldSoft,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 6,
+    backgroundColor: botanical.citron,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -327,20 +334,19 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   titleText: {
-    fontFamily: fontFamily.display,
+    fontFamily: botanicalFont.displayExtraBold,
+    letterSpacing: -0.3,
   },
   closeBtn: {
-    width: touchTarget.min,
-    height: touchTarget.min,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.line,
+    borderRadius: 20,
+    backgroundColor: botanical.petrol,
   },
   closeBtnPressed: {
-    backgroundColor: c.completed,
+    opacity: 0.82,
     transform: [{ scale: 0.96 }],
   },
   scroll: {
@@ -359,7 +365,7 @@ const styles = StyleSheet.create({
   footer: {
     paddingTop: space[3],
     borderTopWidth: 1,
-    borderTopColor: c.line,
-    backgroundColor: c.paper,
+    borderTopColor: botanical.ivoryLine,
+    backgroundColor: botanical.ivory,
   },
 });

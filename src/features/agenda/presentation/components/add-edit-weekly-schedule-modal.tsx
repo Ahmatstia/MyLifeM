@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing } from '@/shared/ui/form-control-styles';
-import { touchTarget, radius, space, fontFamily } from '@/theme/tokens';
+import { touchTarget, radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
@@ -401,8 +402,6 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
           <Switch
             value={isActive}
             onValueChange={setIsActive}
-            trackColor={{ false: colors.surfaceContainerHighest, true: colors.primary }}
-            thumbColor={colors.onPrimary}
           />
         </View>
 
@@ -434,9 +433,9 @@ const styles = StyleSheet.create({
     gap: space[4],
   },
   errorBox: {
-    backgroundColor: colors.errorContainer,
+    backgroundColor: botanical.peachSoft,
     padding: space[3],
-    borderRadius: radius.md,
+    borderRadius: 18,
   },
   fieldGroup: {
     gap: space[2],
@@ -447,7 +446,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.bold,
+    color: botanical.muted,
     ...formLabelSpacing,
   },
   presetRow: {
@@ -458,54 +458,47 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.min,
     minWidth: touchTarget.min,
     justifyContent: 'center',
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
+    paddingHorizontal: space[3],
+    paddingVertical: 4,
     borderRadius: radius.full,
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: botanical.ivoryLine,
   },
   presetChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   daySelectorRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space[1],
+    gap: 6,
   },
   dayChip: {
     minWidth: touchTarget.min,
     minHeight: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.md,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: botanical.ivoryLine,
   },
   dayChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   dayTextSelected: {
-    fontFamily: fontFamily.bold,
+    fontFamily: botanicalFont.extrabold,
   },
   dayHint: {
     marginTop: space[1],
-    fontFamily: fontFamily.medium,
+    fontFamily: botanicalFont.medium,
   },
   input: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    paddingHorizontal: space[4],
+    ...formInputBase,
     minHeight: 48,
     fontSize: 15,
-    fontFamily: fontFamily.regular,
-    color: colors.onSurface,
-    ...formInputBase,
   },
   typeRow: {
     flexDirection: 'row',
@@ -513,15 +506,15 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   typeChip: {
-    minHeight: touchTarget.min,
+    minHeight: 42,
     minWidth: touchTarget.min,
     justifyContent: 'center',
     paddingHorizontal: space[3],
     paddingVertical: space[2],
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLow,
+    borderColor: botanical.ivoryLine,
+    backgroundColor: botanical.ivoryCard,
   },
   timeRow: {
     flexDirection: 'row',
@@ -539,7 +532,7 @@ const styles = StyleSheet.create({
   timeTextInput: {
     width: '100%',
     fontSize: 16,
-    fontFamily: fontFamily.semibold,
+    fontFamily: botanicalFont.extrabold,
     textAlign: 'center',
   },
   reminderRow: {
@@ -548,7 +541,7 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   reminderChip: {
-    minHeight: touchTarget.min,
+    minHeight: 42,
     minWidth: touchTarget.min,
     justifyContent: 'center',
     flexDirection: 'row',
@@ -556,22 +549,24 @@ const styles = StyleSheet.create({
     gap: space[1],
     paddingHorizontal: space[3],
     paddingVertical: space[2],
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLow,
+    borderColor: botanical.ivoryLine,
+    backgroundColor: botanical.ivoryCard,
   },
   reminderChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: botanical.petrol,
+    borderColor: botanical.petrol,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceContainerLow,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
     padding: space[4],
-    borderRadius: radius.lg,
+    borderRadius: 22,
     gap: space[3],
   },
   switchTextCol: {

@@ -1,33 +1,33 @@
-import { colors } from '@/theme/colors';
-import { touchTarget, typography, fontFamily, radius, space } from '@/theme/tokens';
+import { touchTarget, typography, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 export const formInputBase = Object.assign(Object.create(null), {
-  minHeight: touchTarget.min,
+  minHeight: 48,
   minWidth: 0,
-  paddingHorizontal: space[3],
-  paddingVertical: space[1],
-  borderRadius: radius.md,
-  borderWidth: 1,
-  borderColor: colors.outlineVariant,
-  backgroundColor: colors.surfaceContainerLowest,
-  color: colors.onSurface,
-  fontFamily: fontFamily.regular,
+  paddingHorizontal: 14,
+  paddingVertical: 10,
+  borderRadius: 18,
+  borderWidth: 1.2,
+  borderColor: botanical.ivoryLine,
+  backgroundColor: botanical.ivoryCard,
+  color: botanical.ink,
+  fontFamily: botanicalFont.medium,
   fontSize: typography.bodyMedium.fontSize,
 });
 
 export const formInputCompact = Object.assign(Object.create(null), {
   minHeight: touchTarget.min,
   minWidth: 0,
-  paddingHorizontal: space[2],
-  paddingVertical: space[1],
-  borderRadius: radius.md,
-  color: colors.onSurface,
-  fontFamily: fontFamily.regular,
+  paddingHorizontal: 12,
+  paddingVertical: 8,
+  borderRadius: 16,
+  color: botanical.ink,
+  fontFamily: botanicalFont.medium,
   fontSize: typography.bodyMedium.fontSize,
 });
 
 export const formTextArea = Object.assign(Object.create(null), {
-  minHeight: 88,
+  minHeight: 92,
   textAlignVertical: 'top' as const,
 });
 

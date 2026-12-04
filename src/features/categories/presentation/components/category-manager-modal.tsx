@@ -10,7 +10,8 @@ import {
 import { X, Pencil, Trash2, Check } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { formInputBase, formInputCompact } from '@/shared/ui/form-control-styles';
-import { radius, space, fontFamily } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { AppText } from '@/shared/ui/app-text';
 import { Button } from '@/shared/ui/button';
 import { AppBottomSheet } from '@/shared/ui/app-bottom-sheet';
@@ -244,8 +245,8 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
 
 const styles = StyleSheet.create({
   errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.lg,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
     padding: space[3],
     marginBottom: space[3],
   },
@@ -254,24 +255,17 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   textInput: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    borderRadius: radius.md,
-    color: colors.onSurface,
-    paddingHorizontal: space[4],
-    minHeight: 56,
-    paddingVertical: space[3],
-    fontSize: 14,
-    fontFamily: fontFamily.regular,
     ...formInputBase,
+    minHeight: 52,
+    paddingHorizontal: space[4],
   },
   addButton: {
     minWidth: 100,
   },
   listTitle: {
     marginBottom: space[3],
-    color: colors.onSurface,
+    color: botanical.ink,
+    fontFamily: botanicalFont.bold,
   },
   categoryList: {
     gap: space[2],
@@ -280,22 +274,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceContainerLowest,
+    backgroundColor: botanical.ivoryCard,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.xl,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 22,
     paddingVertical: space[3],
     paddingHorizontal: space[4],
   },
   categoryTextCol: {
     flex: 1,
     alignItems: 'flex-start',
-    gap: space[3],
+    gap: 6,
   },
   targetCountBadge: {
-    backgroundColor: colors.surfaceContainerHigh,
+    backgroundColor: botanical.tealSoft,
     paddingVertical: 3,
-    paddingHorizontal: space[2],
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
   },
   actionButtonsCol: {
@@ -313,20 +307,20 @@ const styles = StyleSheet.create({
   editRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.xl,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1.5,
+    borderColor: botanical.teal,
+    borderRadius: 20,
     paddingVertical: space[2],
     paddingHorizontal: space[3],
     gap: space[2],
   },
   editInput: {
     flex: 1,
-    color: colors.onSurface,
+    color: botanical.ink,
     fontSize: 14,
     minHeight: 48,
-    fontFamily: fontFamily.regular,
+    fontFamily: botanicalFont.medium,
     paddingHorizontal: space[2],
     ...formInputCompact,
   },
@@ -334,9 +328,9 @@ const styles = StyleSheet.create({
     padding: space[6],
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceContainerLowest,
-    borderRadius: radius.xl,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: botanical.ivoryLine,
   },
 });

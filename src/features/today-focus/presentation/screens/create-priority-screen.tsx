@@ -10,7 +10,8 @@ import {
 import { backOrHome } from '@/shared/utils/back-or-home';
 import { colors } from '@/theme/colors';
 import { formInputBase } from '@/shared/ui/form-control-styles';
-import { layout, radius, space, fontFamily, typography, touchTarget } from '@/theme/tokens';
+import { layout, space, typography, touchTarget } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   Screen,
   AppText,
@@ -126,7 +127,12 @@ export const CreatePriorityScreen: React.FC = () => {
                   accessibilityRole="button" accessibilityState={{ selected }}
                   accessibilityLabel={label} disabled={isSubmitting || isLoading || false}
                   style={({ pressed }) => [styles.durationKey, selected && styles.selectedKey, pressed && styles.keyPressed]}>
-                  <AppText variant="titleSmall" tabularNums color={selected ? 'onPrimary' : 'onSurface'}>
+                  <AppText
+                    variant="titleSmall"
+                    tabularNums
+                    color={selected ? botanical.citron : botanical.ink}
+                    style={{ fontFamily: selected ? botanicalFont.extrabold : botanicalFont.bold }}
+                  >
                     {minutes ?? 'Auto'}
                   </AppText>
                 </Pressable>
@@ -157,7 +163,7 @@ export const CreatePriorityScreen: React.FC = () => {
                           {t.estimatedMinutes} menit{t.quickCategory ? `, ${t.quickCategory}` : ''}
                         </AppText>
                       </View>
-                      <AppText variant="labelMedium" color={s.forest} style={{ fontFamily: fontFamily.semibold }}>
+                      <AppText variant="labelMedium" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
                         Pilih
                       </AppText>
                     </View>
@@ -184,12 +190,12 @@ export const CreatePriorityScreen: React.FC = () => {
 const styles = StyleSheet.create({
   titleFields: { gap: layout.fieldGap },
   screenBg: {
-    backgroundColor: s.cream,
+    backgroundColor: botanical.ivory,
   },
   keyboardContainer: { flex: 1, gap: layout.sectionGap },
   errorBox: {
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.md,
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 18,
     padding: space[3],
   },
   categoryTilesRow: {
@@ -197,9 +203,22 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[2],
   },
-  durationKeys: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
-  durationKey: { flexGrow: 1, minWidth: touchTarget.min, minHeight: touchTarget.min, paddingHorizontal: space[2], paddingVertical: space[1], alignItems: 'center', justifyContent: 'center', gap: space[1], backgroundColor: colors.folderLilac, borderRadius: radius.sm },
-  selectedKey: { backgroundColor: colors.primary },
+  durationKeys: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  durationKey: {
+    flexGrow: 1,
+    minWidth: touchTarget.min,
+    minHeight: 44,
+    paddingHorizontal: space[2],
+    paddingVertical: space[1],
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[1],
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    borderRadius: 16,
+  },
+  selectedKey: { backgroundColor: botanical.petrol, borderColor: botanical.petrol },
   keyPressed: { opacity: 0.82 },
   savedSection: {
     marginTop: space[2],
@@ -211,7 +230,9 @@ const styles = StyleSheet.create({
   savedTaskCard: {
     paddingVertical: space[3],
     paddingHorizontal: space[4],
-    borderRadius: radius.xl,
+    borderRadius: 22,
+    backgroundColor: botanical.ivoryCard,
+    borderColor: botanical.ivoryLine,
   },
   savedTaskRow: {
     flexDirection: 'row',
@@ -224,22 +245,14 @@ const styles = StyleSheet.create({
     gap: space[0.5],
   },
   taskOptionTitle: {
-    fontFamily: fontFamily.bold,
+    fontFamily: botanicalFont.bold,
     fontSize: typography.bodyMedium.fontSize,
-    color: s.ink,
+    color: botanical.ink,
   },
   taskOptionSub: {
-    fontFamily: fontFamily.medium,
+    fontFamily: botanicalFont.medium,
     fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
-  },
-  selectCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.lg,
-    backgroundColor: s.leafSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    color: botanical.muted,
   },
   ctaWrap: {
     marginTop: space[4],

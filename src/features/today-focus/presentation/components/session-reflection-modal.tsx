@@ -1,10 +1,10 @@
 import React, { useState, useRef } from 'react';
 import { View, TextInput, Pressable, StyleSheet } from 'react-native';
 import { Star } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
 import { formInputBase, formLabelSpacing, formTextArea } from '@/shared/ui/form-control-styles';
-import { radius, space, touchTarget } from '@/theme/tokens';
+import { space, touchTarget } from '@/theme/tokens';
 import { AppText, Button, AppBottomSheet, Banner } from '@/shared/ui';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 
 export interface SessionReflectionData { rating: number; obstacle?: string; nextAction?: string; }
 export interface SessionReflectionModalProps {
@@ -34,27 +34,27 @@ export const SessionReflectionModal: React.FC<SessionReflectionModalProps> = ({ 
   return (
     <AppBottomSheet visible={visible} onClose={() => { if (!lock.current) onClose(); }}
       title="Catat sesi fokus" subtitle={(durationMinutes === 0 ? 'Kurang dari 1 menit fokus' : durationMinutes + ' menit fokus') + (taskTitle ? ', ' + taskTitle : '')}
-      footer={<Button title="Simpan refleksi" loading={saving} onPress={handleSave} />}>
-      <View style={styles.intro}><AppText variant="bodyMedium" color="onSecondaryContainer">Sesi sudah tercatat. Refleksi ini opsional; kamu boleh menutup dialog tanpa kehilangan aktivitas.</AppText></View>
+      footer={<Button title="Simpan refleksi" variant="accent" loading={saving} onPress={handleSave} />}>
+      <View style={styles.intro}><AppText variant="bodyMedium" color={botanical.petrol}>Sesi sudah tercatat. Refleksi ini opsional; kamu boleh menutup dialog tanpa kehilangan aktivitas.</AppText></View>
       {error && <Banner variant="error" message={error} />}
       <AppText variant="titleSmall" style={styles.label}>Bagaimana kualitas fokusmu?</AppText>
       <View style={styles.stars}>{[1, 2, 3, 4, 5].map(star => <Pressable key={star}
         disabled={saving} onPress={() => setRating(star)} accessibilityRole="button" accessibilityLabel={star + ' dari 5 bintang'}
         accessibilityState={{ selected: rating === star }} style={styles.star}>
-        <Star size={28} color={star <= rating ? colors.onHighlight : colors.outline} fill={star <= rating ? colors.highlight : 'transparent'} />
+        <Star size={28} color={star <= rating ? botanical.petrol : '#C4BA9F'} fill={star <= rating ? botanical.citron : 'transparent'} />
       </Pressable>)}</View>
       <AppText variant="labelLarge" style={styles.label}>Hambatan atau distraksi (opsional)</AppText>
       <TextInput accessibilityLabel="Hambatan atau distraksi" editable={!saving} value={obstacle} onChangeText={setObstacle}
-        placeholder="Masukkan hambatan (opsional)" placeholderTextColor={colors.onSurfaceSubtle} style={styles.input} />
+        placeholder="Masukkan hambatan (opsional)" placeholderTextColor={botanical.muted} style={styles.input} />
       <AppText variant="labelLarge" style={styles.label}>Langkah berikutnya (opsional)</AppText>
       <TextInput accessibilityLabel="Langkah berikutnya" editable={!saving} value={nextAction} onChangeText={setNextAction}
-        placeholder="Masukkan langkah berikutnya (opsional)" placeholderTextColor={colors.onSurfaceSubtle} multiline style={[styles.input, styles.multiline]} />
+        placeholder="Masukkan langkah berikutnya (opsional)" placeholderTextColor={botanical.muted} multiline style={[styles.input, styles.multiline]} />
     </AppBottomSheet>
   );
 };
 const styles = StyleSheet.create({
-  intro: { backgroundColor: colors.secondaryContainer, padding: space[4], borderRadius: radius.lg, marginBottom: space[4] },
-  label: { marginBottom: space[2], marginTop: space[3], ...formLabelSpacing },
+  intro: { backgroundColor: botanical.tealSoft, padding: space[4], borderRadius: 20, marginBottom: space[4] },
+  label: { marginBottom: space[2], marginTop: space[3], color: botanical.ink, fontFamily: botanicalFont.bold, ...formLabelSpacing },
   stars: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: space[3] },
   star: { width: 48, minHeight: touchTarget.min, alignItems: 'center', justifyContent: 'center' },
   input: { ...formInputBase },
