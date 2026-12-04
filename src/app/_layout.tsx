@@ -141,6 +141,7 @@ export default function RootLayout() {
         <Stack.Screen name="task-manager" />
         <Stack.Screen name="task-manager/new" />
         <Stack.Screen name="review" />
+        <Stack.Screen name="notes" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="reminders" />
         <Stack.Screen name="settings" />

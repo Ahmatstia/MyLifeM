@@ -19,6 +19,7 @@ import {
   ListTodo,
   Flag,
   CalendarDays,
+  Lightbulb,
   Sparkles,
   Bell,
   Settings,
@@ -202,6 +203,14 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
                 iconColor={botanical.petrol}
                 title="Kalender & Jadwal"
                 onPress={() => navigateTo('/(tabs)/agenda')}
+              />
+              <View style={styles.divider} />
+              <SidebarMenuItem
+                icon={Lightbulb}
+                iconBg={botanical.peach}
+                iconColor={botanical.petrol}
+                title="Catatan Ide"
+                onPress={() => navigateTo('/notes')}
               />
             </View>
 

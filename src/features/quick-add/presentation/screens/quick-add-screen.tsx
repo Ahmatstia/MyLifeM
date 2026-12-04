@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Target,
   Calendar,
+  Lightbulb,
   ChevronRight,
   X,
   type LucideIcon,
@@ -46,6 +47,14 @@ const ITEMS: QuickAddItem[] = [
     pathname: '/agenda/new',
     icon: Calendar,
     color: botanical.tealSoft,
+  },
+  {
+    id: 'note',
+    label: 'Catatan Ide',
+    subtitle: 'Simpan ide cepat sebelum lupa.',
+    pathname: '/notes',
+    icon: Lightbulb,
+    color: botanical.ivorySand,
   },
 ];
 

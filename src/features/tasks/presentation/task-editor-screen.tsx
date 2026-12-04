@@ -92,10 +92,12 @@ function suggestInitialAlarm(
 }
 
 export function TaskEditorScreen() {
-  const { id, today, target } = useLocalSearchParams<{
+  const { id, today, target, prefillTitle, prefillNotes } = useLocalSearchParams<{
     id?: string;
     today?: string;
     target?: string;
+    prefillTitle?: string;
+    prefillNotes?: string;
   }>();
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale >= 1.5;
@@ -134,7 +136,8 @@ export function TaskEditorScreen() {
       };
     }
     return {
-      title: '',
+      title: typeof prefillTitle === 'string' ? prefillTitle : '',
+      description: typeof prefillNotes === 'string' ? prefillNotes : '',
       targetId: target ?? null,
       priority: 'MEDIUM',
       estimatedMinutes: isTodayMode ? 25 : null,
