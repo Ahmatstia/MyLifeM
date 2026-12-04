@@ -33,6 +33,8 @@ import {
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { useOpenAddFromParam } from '@/shared/hooks/use-open-add-from-param';
 import { useAgenda } from '@/features/agenda/presentation/hooks/use-agenda';
+import { HabitTrackerCard } from '@/features/habits/presentation/components/habit-tracker-card';
+import { useHabits } from '@/features/habits/presentation/hooks/use-habits';
 import { PrayerTimesWidget } from '@/features/prayer-times/presentation/components/prayer-times-widget';
 import { usePrayerTimes } from '@/features/prayer-times/presentation/hooks/use-prayer-times';
 import { shiftDate, formatLocalDate, isTimeOnly, localDayBounds, localTimeToIso } from '@/shared/utils/local-date';
@@ -124,6 +126,13 @@ export const TodayFocusScreen: React.FC = () => {
   } = useAgenda();
 
   const prayerSchedule = usePrayerTimes();
+  const {
+    habits,
+    addHabit,
+    editHabit,
+    removeHabit,
+    toggleHabit,
+  } = useHabits();
   const [planFilter, setPlanFilter] = useState<'ALL' | 'OPEN' | 'DONE'>('ALL');
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
@@ -1149,6 +1158,16 @@ export const TodayFocusScreen: React.FC = () => {
                 </View>
               )}
             </View>
+
+            {/* Kebiasaan Harian (Dot Tracker 7 Hari) */}
+            <HabitTrackerCard
+              habits={habits}
+              today={todayDate || formatLocalDate()}
+              onToggleHabit={toggleHabit}
+              onAddHabit={addHabit}
+              onEditHabit={editHabit}
+              onDeleteHabit={removeHabit}
+            />
 
             {/* Quiet Review Footer */}
             {(totalCombinedCount > 0 || completedMinutes > 0) && (

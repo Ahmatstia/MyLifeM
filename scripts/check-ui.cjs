@@ -48,6 +48,7 @@ const stubs = {
   'lucide-react-native': icons,
   '@/shared/hooks/use-open-add-from-param': { useOpenAddFromParam: noop },
   '@/features/today-focus/presentation/hooks/use-today-focus': { useTodayFocus: () => todayState },
+  '@/features/habits/presentation/hooks/use-habits': { useHabits: () => ({ habits: [{ id: 'h-1', title: 'Baca 15 menit', icon: 'book', tone: 'citron', completedDates: ['2026-10-25', '2026-10-26'], createdAt: '2026-10-20T08:00:00Z' }], isLoading: false, error: null, refresh: noop, addHabit: async () => true, editHabit: async () => true, removeHabit: async () => true, toggleHabit: noop }) },
   '@/features/today-focus/presentation/hooks/use-focus-timer': { useFocusTimer: () => ({ mode: 'POMODORO', formattedTime: '25:00', isRunning: false, activeTask: null, progressRatio: 0, changeMode: noop, startTimer: noop, pauseTimer: noop, resetTimer: noop, setActiveTask: noop }) },
   '@/features/targets/presentation/hooks/use-targets': { useTargets: () => ({ ...base, targets: [target], categories, selectedCategoryId: null, setSelectedCategoryId: noop }) },
   '@/features/targets/presentation/hooks/use-target-detail': { useTargetDetail: () => ({ ...base, target, stages: [stage] }) },
