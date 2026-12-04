@@ -3,12 +3,12 @@ import {
   ScrollView,
   Pressable,
   View,
+  Text,
   StyleSheet,
   type ViewStyle,
 } from 'react-native';
-import { fontFamily, touchTarget, space, typography, radius } from '@/theme/tokens';
-import { colors } from '@/theme/colors';
-import { AppText } from '@/shared/ui/app-text';
+import { radius } from '@/theme/tokens';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import type { CategoryWithCount } from '@/features/categories/domain/entities/category.entity';
 
 export interface CategoryFilterChipsProps {
@@ -39,19 +39,18 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
           accessibilityState={{ selected: isAllSelected }}
           style={({ pressed }) => [
             styles.chip,
-            pressed && styles.pressed,
             isAllSelected ? styles.chipSelected : styles.chipUnselected,
+            pressed && styles.pressed,
           ]}
         >
-          <AppText
-            variant="labelMedium"
+          <Text
             style={[
               styles.chipText,
               isAllSelected ? styles.chipTextSelected : styles.chipTextUnselected,
             ]}
           >
             Semua
-          </AppText>
+          </Text>
         </Pressable>
 
         {categories.map((cat) => {
@@ -65,19 +64,18 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
                 styles.chip,
-                pressed && styles.pressed,
                 isSelected ? styles.chipSelected : styles.chipUnselected,
+                pressed && styles.pressed,
               ]}
             >
-              <AppText
-                variant="labelMedium"
+              <Text
                 style={[
                   styles.chipText,
                   isSelected ? styles.chipTextSelected : styles.chipTextUnselected,
                 ]}
               >
                 {cat.name}
-              </AppText>
+              </Text>
             </Pressable>
           );
         })}
@@ -87,22 +85,42 @@ export const CategoryFilterChips: React.FC<CategoryFilterChipsProps> = ({
 };
 
 const styles = StyleSheet.create({
-  pressed: { backgroundColor: colors.surfaceContainer },
   container: {},
   scrollContent: {
-    gap: space[1],
+    gap: 8,
+    paddingVertical: 2,
   },
-  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: touchTarget.min, minHeight: touchTarget.min, paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.pill, },
-  chipSelected: { backgroundColor: colors.primary, },
+  chip: {
+    minHeight: 40,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipSelected: {
+    backgroundColor: botanical.petrol,
+    borderWidth: 1,
+    borderColor: botanical.petrol,
+  },
   chipUnselected: {
-    backgroundColor: colors.surfaceContainerLowest,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
   },
   chipText: {
-    fontSize: typography.labelLarge.fontSize,
-    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    lineHeight: 18,
   },
-  chipTextSelected: { color: colors.onPrimary, fontFamily: fontFamily.bold, },
+  chipTextSelected: {
+    fontFamily: botanicalFont.extrabold,
+    color: botanical.citron,
+  },
   chipTextUnselected: {
-    color: colors.onSurfaceVariant,
+    fontFamily: botanicalFont.bold,
+    color: botanical.ink,
+  },
+  pressed: {
+    opacity: 0.8,
   },
 });
