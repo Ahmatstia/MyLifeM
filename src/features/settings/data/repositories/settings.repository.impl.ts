@@ -5,10 +5,12 @@ import {
 } from '@/db/schema';
 import type { SettingsRepository } from '../../domain/repositories/settings.repository';
 import {
+  ALL_PRAYER_KEYS,
   UserSettingsEntity,
   DEFAULT_SETTINGS,
   DatabaseStats,
 } from '../../domain/entities/settings.entity';
+import type { PrayerKey } from '@/features/prayer-times/domain/entities/prayer-times.entity';
 import { parseBackup, serializeBackup } from '../backup-format';
 import { readBackupData, replaceBackupData, replaceIfUnchanged } from '../backup-store';
 import { INTEGRITY_DDL } from '@/db/integrity';
@@ -56,6 +58,28 @@ export class SettingsRepositoryImpl implements SettingsRepository {
       ? parsedLng
       : DEFAULT_SETTINGS.prayerLongitude;
 
+    const prayerReminderEnabled = settingsMap.has('prayer_reminder_enabled')
+      ? settingsMap.get('prayer_reminder_enabled') === 'true'
+      : DEFAULT_SETTINGS.prayerReminderEnabled;
+
+    const parsedPrayerMin = settingsMap.has('prayer_reminder_minutes_before')
+      ? parseInt(settingsMap.get('prayer_reminder_minutes_before')!, 10)
+      : NaN;
+    const prayerReminderMinutesBefore =
+      Number.isFinite(parsedPrayerMin) && parsedPrayerMin >= 0 && parsedPrayerMin <= 60
+        ? parsedPrayerMin
+        : DEFAULT_SETTINGS.prayerReminderMinutesBefore;
+
+    const rawPrayerKeys = settingsMap.get('prayer_reminder_keys');
+    const validKeySet = new Set<string>(ALL_PRAYER_KEYS);
+    let prayerReminderKeys: PrayerKey[] = [...DEFAULT_SETTINGS.prayerReminderKeys];
+    if (rawPrayerKeys !== undefined) {
+      prayerReminderKeys = rawPrayerKeys
+        .split(',')
+        .map((k) => k.trim())
+        .filter((k): k is PrayerKey => validKeySet.has(k));
+    }
+
     const defaultAlarmTrackId =
       settingsMap.get('default_alarm_track_id') || DEFAULT_SETTINGS.defaultAlarmTrackId;
     const defaultAlarmTrackName =
@@ -74,6 +98,9 @@ export class SettingsRepositoryImpl implements SettingsRepository {
       prayerCity,
       prayerLatitude,
       prayerLongitude,
+      prayerReminderEnabled,
+      prayerReminderMinutesBefore,
+      prayerReminderKeys,
       defaultAlarmTrackId,
       defaultAlarmTrackName,
       defaultAlarmTrackUri,
@@ -207,6 +234,62 @@ export class SettingsRepositoryImpl implements SettingsRepository {
               target: userSettings.key,
               set: {
                 value: partial.prayerLongitude.toString(),
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.prayerReminderEnabled !== undefined) {
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'prayer_reminder_enabled',
+              value: partial.prayerReminderEnabled ? 'true' : 'false',
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: partial.prayerReminderEnabled ? 'true' : 'false',
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.prayerReminderMinutesBefore !== undefined) {
+          const safeMinutes = Math.max(0, Math.min(60, Math.round(partial.prayerReminderMinutesBefore)));
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'prayer_reminder_minutes_before',
+              value: String(safeMinutes),
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: String(safeMinutes),
+                updatedAt: now,
+              },
+            }).run();
+        }
+
+        if (partial.prayerReminderKeys !== undefined) {
+          const validKeySet = new Set<string>(ALL_PRAYER_KEYS);
+          const serialized = partial.prayerReminderKeys
+            .filter((k) => validKeySet.has(k))
+            .join(',');
+          tx
+            .insert(userSettings)
+            .values({
+              key: 'prayer_reminder_keys',
+              value: serialized,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userSettings.key,
+              set: {
+                value: serialized,
                 updatedAt: now,
               },
             }).run();

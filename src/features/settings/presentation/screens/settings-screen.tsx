@@ -1,5 +1,5 @@
 import { backOrHome } from '@/shared/utils/back-or-home';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -42,15 +42,30 @@ import {
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { CategoryManagerModal } from '@/features/categories/presentation/components/category-manager-modal';
 import { AlarmSoundPickerSheet } from '@/features/tasks/presentation/components/alarm-sound-picker-sheet';
-import { DEFAULT_SETTINGS } from '../../domain/entities/settings.entity';
+import { ALL_PRAYER_KEYS, DEFAULT_SETTINGS } from '../../domain/entities/settings.entity';
 import {
   INDONESIA_PRAYER_CITIES,
+  type PrayerKey,
   type PrayerLocationPreset,
 } from '@/features/prayer-times/domain/entities/prayer-times.entity';
+import { subscribePrayerReminderStatus } from '@/features/prayer-times/data/services/prayer-notification.service';
 import { useSettings } from '../hooks/use-settings';
 
 const POMODORO_OPTIONS = [15, 25, 45, 60];
 const DEEP_FLOW_OPTIONS = [45, 50, 60, 90];
+const PRAYER_LEAD_OPTIONS = [
+  { minutes: 0, label: 'Tepat waktu' },
+  { minutes: 5, label: '5 mnt' },
+  { minutes: 10, label: '10 mnt' },
+  { minutes: 15, label: '15 mnt' },
+] as const;
+const PRAYER_TOGGLE_OPTIONS: { key: PrayerKey; label: string }[] = [
+  { key: 'fajr', label: 'Subuh' },
+  { key: 'dhuhr', label: 'Dzuhur' },
+  { key: 'asr', label: 'Ashar' },
+  { key: 'maghrib', label: 'Maghrib' },
+  { key: 'isha', label: 'Isya' },
+];
 
 interface BotanicalSwitchProps {
   value: boolean;
@@ -138,10 +153,26 @@ export const SettingsScreen: React.FC = () => {
   const [customLat, setCustomLat] = useState('');
   const [customLng, setCustomLng] = useState('');
   const [customLocError, setCustomLocError] = useState<string | null>(null);
+  const [prayerReminderWarning, setPrayerReminderWarning] = useState<string | null>(null);
+
+  useEffect(() => subscribePrayerReminderStatus(setPrayerReminderWarning), []);
 
   const activePrayerCity = settings.prayerCity || 'Jakarta (WIB)';
   const activePrayerLat = settings.prayerLatitude ?? -6.2088;
   const activePrayerLng = settings.prayerLongitude ?? 106.8456;
+  const prayerReminderEnabled = Boolean(settings.prayerReminderEnabled);
+  const prayerReminderMinutesBefore = settings.prayerReminderMinutesBefore ?? 0;
+  const prayerReminderKeys: PrayerKey[] = Array.isArray(settings.prayerReminderKeys)
+    ? settings.prayerReminderKeys
+    : ALL_PRAYER_KEYS;
+
+  const handleTogglePrayerKey = (key: PrayerKey) => {
+    const exists = prayerReminderKeys.includes(key);
+    const next = exists
+      ? prayerReminderKeys.filter((k) => k !== key)
+      : ALL_PRAYER_KEYS.filter((k) => k === key || prayerReminderKeys.includes(k));
+    void updateSetting({ prayerReminderKeys: next });
+  };
   const activeDefaultAlarmTrackId =
     settings.defaultAlarmTrackId || DEFAULT_SETTINGS.defaultAlarmTrackId;
   const activeDefaultAlarmTrackName =
@@ -247,6 +278,123 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.pillPeachText}>Ubah kota</Text>
           </View>
         </Pressable>
+
+        <View style={styles.divider} />
+
+        {/* Pengingat Waktu Shalat / Azan (Opsional) */}
+        <View style={styles.settingItemRow}>
+          <View style={[styles.leafIconBox, { backgroundColor: botanical.tealSoft }]}>
+            <Bell size={19} color={botanical.petrol} strokeWidth={2.2} />
+          </View>
+          <View style={styles.settingItemContent}>
+            <Text style={styles.settingItemTitle}>Pengingat waktu shalat</Text>
+            <Text style={styles.settingItemSub}>
+              {prayerReminderEnabled
+                ? `${prayerReminderKeys.length} waktu · ${
+                    prayerReminderMinutesBefore === 0
+                      ? 'tepat waktu azan'
+                      : `${prayerReminderMinutesBefore} mnt sebelumnya`
+                  }`
+                : 'Opsional · pengingat 5 waktu shalat lokal'}
+            </Text>
+          </View>
+          <BotanicalSwitch
+            accessibilityLabel="Pengingat waktu shalat"
+            disabled={isLoading || isSavingSettings}
+            value={prayerReminderEnabled}
+            onValueChange={(value) => {
+              void updateSetting({
+                prayerReminderEnabled: value,
+                ...(value && prayerReminderKeys.length === 0
+                  ? { prayerReminderKeys: [...ALL_PRAYER_KEYS] }
+                  : {}),
+              });
+            }}
+          />
+        </View>
+
+        {prayerReminderEnabled ? (
+          <View style={styles.prayerReminderPanel}>
+            <Text style={styles.prayerSubLabel}>Waktu pengingat</Text>
+            <View style={styles.chipsRow}>
+              {PRAYER_LEAD_OPTIONS.map((opt) => {
+                const selected = prayerReminderMinutesBefore === opt.minutes;
+                return (
+                  <Pressable
+                    key={opt.minutes}
+                    onPress={() => void updateSetting({ prayerReminderMinutesBefore: opt.minutes })}
+                    disabled={isLoading || isSavingSettings}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.prayerLeadChip,
+                      selected && styles.durationChipActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.prayerLeadText,
+                        selected && styles.prayerLeadTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={styles.prayerSubLabel}>Waktu shalat yang diingatkan</Text>
+            <View style={styles.prayerKeysRow}>
+              {PRAYER_TOGGLE_OPTIONS.map((opt) => {
+                const selected = prayerReminderKeys.includes(opt.key);
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => handleTogglePrayerKey(opt.key)}
+                    disabled={isLoading || isSavingSettings}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`Ingatkan waktu ${opt.label}`}
+                    style={({ pressed }) => [
+                      styles.prayerKeyPill,
+                      selected && styles.prayerKeyPillActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    {selected ? (
+                      <Check size={12} color={botanical.citron} strokeWidth={3} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.prayerKeyText,
+                        selected && styles.prayerKeyTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {prayerReminderWarning ? (
+              <View style={styles.prayerWarnNote}>
+                <Text style={styles.prayerWarnText}>{prayerReminderWarning}</Text>
+              </View>
+            ) : (
+              <View style={styles.prayerInfoNote}>
+                <Text style={styles.prayerInfoText}>
+                  {prayerReminderKeys.length === 0
+                    ? 'Pilih minimal satu waktu shalat agar pengingat aktif.'
+                    : `Pengingat disiapkan 3 hari ke depan (metode Kemenag RI · ${activePrayerCity}).`}
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : null}
       </View>
 
       {/* 2. Kategori */}
@@ -1002,6 +1150,91 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     color: botanical.petrol,
+  },
+
+  // Prayer Reminder Sub-Panel
+  prayerReminderPanel: {
+    paddingTop: 4,
+    paddingBottom: 10,
+    gap: 9,
+  },
+  prayerSubLabel: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.muted,
+    marginTop: 2,
+  },
+  prayerLeadChip: {
+    minHeight: 38,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: botanical.ivorySand,
+  },
+  prayerLeadText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.ink,
+  },
+  prayerLeadTextActive: {
+    fontFamily: botanicalFont.extrabold,
+    color: botanical.citron,
+  },
+  prayerKeysRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  prayerKeyPill: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.ivorySand,
+  },
+  prayerKeyPillActive: {
+    backgroundColor: botanical.petrol,
+  },
+  prayerKeyText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.ink,
+  },
+  prayerKeyTextActive: {
+    fontFamily: botanicalFont.extrabold,
+    color: botanical.ivory,
+  },
+  prayerInfoNote: {
+    backgroundColor: botanical.tealSoft,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  prayerInfoText: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 12,
+    lineHeight: 17,
+    color: botanical.tealInk,
+  },
+  prayerWarnNote: {
+    backgroundColor: botanical.peachSoft,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  prayerWarnText: {
+    fontFamily: botanicalFont.semibold,
+    fontSize: 12,
+    lineHeight: 17,
+    color: botanical.peachInk,
   },
 
   // Duration Chips

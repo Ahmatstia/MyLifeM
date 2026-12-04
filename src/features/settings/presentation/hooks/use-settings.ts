@@ -4,6 +4,11 @@ import { router } from 'expo-router';
 import { notifyDataRestored } from '@/db/data-revision';
 import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
 import {
+  PrayerNotificationService,
+  syncPrayerRemindersWithReader,
+  toPrayerReminderConfig,
+} from '@/features/prayer-times/data/services/prayer-notification.service';
+import {
   managedTaskRepository,
   resetAlarmRuntimeState,
 } from '@/features/task-manager/data/repositories/managed-task.repository';
@@ -82,6 +87,19 @@ export function useSettings() {
         settingsVersion.current++;
         setSettings(updated);
         setSettingsError(null);
+        const touchedPrayer =
+          partial.prayerReminderEnabled !== undefined ||
+          partial.prayerReminderMinutesBefore !== undefined ||
+          partial.prayerReminderKeys !== undefined ||
+          partial.prayerCity !== undefined ||
+          partial.prayerLatitude !== undefined ||
+          partial.prayerLongitude !== undefined;
+        if (touchedPrayer) {
+          void PrayerNotificationService.reconcilePrayerReminders(
+            toPrayerReminderConfig(updated),
+            partial.prayerReminderEnabled === true
+          );
+        }
         return true;
       } catch (err) {
         settingsVersion.current++;
@@ -141,7 +159,11 @@ export function useSettings() {
     notifyDataRestored();
     // Everything after commit is feedback/side effects; failure here must never claim a rolled-back restore.
     let remindersReady = false;
-    try { await managedTaskRepository.syncAlarms(); remindersReady = await syncCalendarReminders(); } catch { /* reported below */ }
+    try {
+      await managedTaskRepository.syncAlarms();
+      remindersReady = await syncCalendarReminders();
+      await syncPrayerRemindersWithReader(() => settingsRepository.getSettings(), false);
+    } catch { /* reported below */ }
     const message = 'Data berhasil dipulihkan. Cadangan data sebelumnya tersedia di Pengaturan. Berkas lagu kustom tidak ikut dicadangkan; pilih ulang jika tidak tersedia di perangkat ini.'
       + (remindersReady ? '' : ' Pengingat belum dapat diselaraskan; periksa izin dan jadwal agenda di perangkat.');
     if (Platform.OS === 'web') window.alert(message);
