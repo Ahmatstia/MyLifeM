@@ -33,4 +33,6 @@ export interface CreateAgendaInput {
   location?: string;
   reminderMinutes?: number | null;
   targetId?: string | null;
+  /** Jika true, agenda juga dibuatkan tugas terhubung di Manajemen Tugas (sinkron 2 arah lewat taskId). */
+  alsoCreateTask?: boolean;
 }

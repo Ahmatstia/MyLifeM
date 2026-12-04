@@ -2,7 +2,17 @@ import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { writeTaskStatus } from '@/shared/data/task-status';
 import { tasks, taskProfiles } from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { localDayBounds, localTimeToIso, parseInstant } from '@/shared/utils/local-date';
+import {
+  formatLocalDate,
+  isDateOnly,
+  localDayBounds,
+  localTimeToIso,
+  parseInstant,
+} from '@/shared/utils/local-date';
+import {
+  FOLLOW_DEFAULT_ALARM_TRACK_ID,
+  FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+} from '@/features/task-manager/domain/alarm-sound';
 import { allDayDates, occursOnDate, validateAgenda } from '../../domain/agenda-time';
 import { db } from '@/db/client';
 import { agendaEvents, type AgendaEvent } from '@/db/schema';
@@ -21,6 +31,98 @@ function generateId(): string {
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function deriveTaskFieldsFromAgenda(source: {
+  startTime: string;
+  endTime: string;
+  isAllDay: boolean;
+  eventType?: string | null;
+}) {
+  const dueDate =
+    source.isAllDay && isDateOnly(source.startTime)
+      ? source.startTime
+      : formatLocalDate(parseInstant(source.startTime));
+
+  let estimatedMinutes = 0;
+  let estimateKnown = 0;
+  if (!source.isAllDay) {
+    const rawMinutes = Math.round(
+      (parseInstant(source.endTime).getTime() - parseInstant(source.startTime).getTime()) / 60_000
+    );
+    if (Number.isFinite(rawMinutes) && rawMinutes >= 1) {
+      estimatedMinutes = Math.min(1440, rawMinutes);
+      estimateKnown = 1;
+    }
+  }
+
+  const categoryType =
+    source.eventType === 'LEARNING' || source.eventType === 'PERSONAL'
+      ? source.eventType
+      : 'WORK';
+
+  return { dueDate, estimatedMinutes, estimateKnown, categoryType };
+}
+
+function insertLinkedTask(
+  tx: Pick<typeof db, 'insert'>,
+  source: {
+    title: string;
+    description?: string | null;
+    targetId?: string | null;
+    startTime: string;
+    endTime: string;
+    isAllDay: boolean;
+    eventType?: string | null;
+    isCompleted: boolean;
+    now: string;
+  }
+): string {
+  const taskId = generateId();
+  const trimmedTitle = source.title.trim();
+  const { dueDate, estimatedMinutes, estimateKnown, categoryType } =
+    deriveTaskFieldsFromAgenda(source);
+
+  tx.insert(tasks)
+    .values({
+      id: taskId,
+      title: trimmedTitle,
+      name: trimmedTitle,
+      description: source.description?.trim() || null,
+      targetId: source.targetId || null,
+      priority: 'MEDIUM',
+      status: source.isCompleted ? 'COMPLETED' : 'TODO',
+      estimatedMinutes,
+      estimatedHours: estimatedMinutes / 60,
+      dueDate,
+      isCompleted: source.isCompleted ? 1 : 0,
+      completedAt: source.isCompleted ? source.now : null,
+      createdAt: source.now,
+      updatedAt: source.now,
+    })
+    .run();
+
+  tx.insert(taskProfiles)
+    .values({
+      id: taskId,
+      planningState: 'READY',
+      nextAction: null,
+      estimateKnown,
+      categoryType,
+      deadlineTime: null,
+      executionDate: null,
+      executionTime: null,
+      alertMode: 'NONE',
+      alarmTrackId: FOLLOW_DEFAULT_ALARM_TRACK_ID,
+      alarmTrackName: FOLLOW_DEFAULT_ALARM_TRACK_NAME,
+      alarmTrackUri: null,
+      snoozeMinutes: 5,
+      snoozedUntilIso: null,
+      lastAlarmFiredKey: null,
+    })
+    .run();
+
+  return taskId;
 }
 
 function mapToAgendaEntity(row: AgendaEvent): AgendaEventEntity {
@@ -102,27 +204,48 @@ export class AgendaRepositoryImpl implements AgendaRepository {
     input = validateAgenda(input);
     const id = generateId();
     const now = new Date().toISOString();
+    let newRow: AgendaEvent | null = null;
+    let createdTaskId: string | null = null;
 
-    const newRow = {
-      id,
-      targetId: input.targetId || null,
-      projectId: null,
-      taskId: null,
-      title: input.title.trim(),
-      description: input.description?.trim() || null,
-      startTime: input.startTime,
-      endTime: input.endTime,
-      isAllDay: input.isAllDay ? 1 : 0,
-      eventType: input.eventType || 'WORK',
-      location: input.location?.trim() || null,
-      reminderMinutes: input.reminderMinutes === undefined ? 10 : input.reminderMinutes,
-      isCompleted: 0,
-      createdAt: now,
-      updatedAt: now,
-    };
+    db.transaction((tx) => {
+      if (input.alsoCreateTask) {
+        createdTaskId = insertLinkedTask(tx, {
+          title: input.title,
+          description: input.description,
+          targetId: input.targetId || null,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          isAllDay: Boolean(input.isAllDay),
+          eventType: input.eventType || 'WORK',
+          isCompleted: false,
+          now,
+        });
+      }
 
-    await db.insert(agendaEvents).values(newRow);
-    return mapToAgendaEntity(newRow);
+      const row: AgendaEvent = {
+        id,
+        targetId: input.targetId || null,
+        projectId: null,
+        taskId: createdTaskId,
+        title: input.title.trim(),
+        description: input.description?.trim() || null,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        isAllDay: input.isAllDay ? 1 : 0,
+        eventType: input.eventType || 'WORK',
+        location: input.location?.trim() || null,
+        reminderMinutes: input.reminderMinutes === undefined ? 10 : input.reminderMinutes,
+        isCompleted: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      tx.insert(agendaEvents).values(row).run();
+      newRow = row;
+    });
+
+    if (createdTaskId) notifyTaskChanges();
+    return mapToAgendaEntity(newRow!);
   }
 
   async updateEvent(id: string, input: CreateAgendaInput): Promise<AgendaEventEntity> {
@@ -134,9 +257,41 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       const existing = tx.select().from(agendaEvents).where(eq(agendaEvents.id, id)).get();
       if (!existing) throw new Error('Agenda tidak ditemukan.');
 
+      let nextTaskId = existing.taskId;
+      const trimmedTitle = input.title.trim();
+      const trimmedDescription = input.description?.trim() || null;
+
+      if (!nextTaskId && input.alsoCreateTask) {
+        nextTaskId = insertLinkedTask(tx, {
+          title: trimmedTitle,
+          description: trimmedDescription,
+          targetId: existing.targetId,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          isAllDay: Boolean(input.isAllDay),
+          eventType: input.eventType || existing.eventType || 'WORK',
+          isCompleted: existing.isCompleted === 1,
+          now,
+        });
+      } else if (nextTaskId) {
+        const linkedTask = tx.select().from(tasks).where(eq(tasks.id, nextTaskId)).get();
+        if (linkedTask) {
+          tx.update(tasks)
+            .set({
+              title: trimmedTitle,
+              name: trimmedTitle,
+              description: trimmedDescription,
+              updatedAt: now,
+            })
+            .where(eq(tasks.id, nextTaskId))
+            .run();
+        }
+      }
+
       const patch = {
-        title: input.title.trim(),
-        description: input.description?.trim() || null,
+        taskId: nextTaskId,
+        title: trimmedTitle,
+        description: trimmedDescription,
         startTime: input.startTime,
         endTime: input.endTime,
         isAllDay: input.isAllDay ? 1 : 0,
@@ -156,6 +311,49 @@ export class AgendaRepositoryImpl implements AgendaRepository {
 
     if (!updatedRow) throw new Error('Agenda tidak ditemukan.');
     if ((updatedRow as AgendaEvent).taskId) notifyTaskChanges();
+    return mapToAgendaEntity(updatedRow);
+  }
+
+  async linkEventToTask(id: string): Promise<AgendaEventEntity> {
+    const now = new Date().toISOString();
+    let updatedRow: AgendaEvent | null = null;
+    let createdNewTask = false;
+
+    db.transaction((tx) => {
+      const existing = tx.select().from(agendaEvents).where(eq(agendaEvents.id, id)).get();
+      if (!existing) throw new Error('Agenda tidak ditemukan.');
+
+      if (existing.taskId) {
+        const linkedTask = tx.select().from(tasks).where(eq(tasks.id, existing.taskId)).get();
+        if (linkedTask) {
+          updatedRow = existing;
+          return;
+        }
+      }
+
+      const newTaskId = insertLinkedTask(tx, {
+        title: existing.title,
+        description: existing.description,
+        targetId: existing.targetId,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        isAllDay: existing.isAllDay === 1,
+        eventType: existing.eventType,
+        isCompleted: existing.isCompleted === 1,
+        now,
+      });
+
+      tx.update(agendaEvents)
+        .set({ taskId: newTaskId, updatedAt: now })
+        .where(eq(agendaEvents.id, id))
+        .run();
+
+      updatedRow = { ...existing, taskId: newTaskId, updatedAt: now };
+      createdNewTask = true;
+    });
+
+    if (!updatedRow) throw new Error('Agenda tidak ditemukan.');
+    if (createdNewTask) notifyTaskChanges();
     return mapToAgendaEntity(updatedRow);
   }
 

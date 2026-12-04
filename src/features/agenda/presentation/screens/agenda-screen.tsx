@@ -71,6 +71,7 @@ export const AgendaScreen: React.FC = () => {
     error: agendaError,
     refresh: refreshAgenda,
     addEvent,
+    linkEventToTask,
     toggleEvent,
     removeEvent,
     toggleWeeklyOccurrence,
@@ -148,6 +149,14 @@ export const AgendaScreen: React.FC = () => {
       { text: 'Batal', style: 'cancel' },
       { text: 'Hapus agenda', style: 'destructive', onPress: () => removeEvent(id) },
     ]);
+  };
+
+  const handleLinkEventToTask = async (ev: AgendaEventEntity) => {
+    if (!linkEventToTask) return;
+    const linkedId = await linkEventToTask(ev.id);
+    if (linkedId) {
+      router.push({ pathname: '/tasks/[id]', params: { id: linkedId } });
+    }
   };
 
   const handleOpenAddWeekly = (day: number, type?: WeeklyScheduleType) => {
@@ -269,6 +278,14 @@ export const AgendaScreen: React.FC = () => {
                   <View style={styles.conflictNoticePill}>
                     <Text style={styles.conflictNoticeText}>
                       Waktu bertumpuk dengan kegiatan lain pada jam ini.
+                    </Text>
+                  </View>
+                ) : null}
+
+                {selectedBlock.kind === 'EVENT' && selectedBlock.event?.taskId ? (
+                  <View style={styles.linkedTaskPill}>
+                    <Text style={styles.linkedTaskPillText}>
+                      Terhubung ke Manajemen Tugas · status selesai sinkron 2 arah
                     </Text>
                   </View>
                 ) : null}
@@ -399,7 +416,29 @@ export const AgendaScreen: React.FC = () => {
                             <ChevronRight size={16} color={botanical.muted} />
                           </Pressable>
                         </>
-                      ) : null}
+                      ) : (
+                        <>
+                          <View style={styles.menuDivider} />
+                          <Pressable
+                            onPress={() => {
+                              const ev = selectedBlock.event!;
+                              setSelectedBlock(null);
+                              void handleLinkEventToTask(ev);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Jadikan ${selectedBlock.event.title} sebagai tugas`}
+                            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                          >
+                            <View style={styles.menuCopy}>
+                              <Text style={styles.menuTitle}>Jadikan tugas</Text>
+                              <Text style={styles.menuSub}>
+                                Masukkan ke Manajemen Tugas & hubungkan sinkron 2 arah
+                              </Text>
+                            </View>
+                            <ChevronRight size={16} color={botanical.muted} />
+                          </Pressable>
+                        </>
+                      )}
 
                       <View style={styles.menuDivider} />
                       <Pressable
@@ -433,54 +472,100 @@ export const AgendaScreen: React.FC = () => {
             subtitle="Agenda sepanjang hari"
           >
             {selectedAllDayEvent ? (
-              <View style={styles.menuCard}>
-                <Pressable
-                  onPress={() => {
-                    const ev = selectedAllDayEvent;
-                    setSelectedAllDayEvent(null);
-                    toggleEvent(ev.id, ev.isCompleted);
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                >
-                  <View style={styles.menuCopy}>
-                    <Text style={styles.menuTitle}>
-                      {selectedAllDayEvent.isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
+              <View style={styles.sheetContent}>
+                {selectedAllDayEvent.taskId ? (
+                  <View style={styles.linkedTaskPill}>
+                    <Text style={styles.linkedTaskPillText}>
+                      Terhubung ke Manajemen Tugas · status selesai sinkron 2 arah
                     </Text>
                   </View>
-                  <ChevronRight size={16} color={botanical.muted} />
-                </Pressable>
-                <View style={styles.menuDivider} />
-                <Pressable
-                  onPress={() => {
-                    const ev = selectedAllDayEvent;
-                    setSelectedAllDayEvent(null);
-                    router.push({ pathname: '/agenda/new', params: { id: ev.id } });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ubah agenda ${selectedAllDayEvent.title}`}
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                >
-                  <View style={styles.menuCopy}>
-                    <Text style={styles.menuTitle}>Ubah agenda</Text>
-                    <Text style={styles.menuSub}>Edit judul, tanggal, kategori, atau lokasi</Text>
-                  </View>
-                  <ChevronRight size={16} color={botanical.muted} />
-                </Pressable>
-                <View style={styles.menuDivider} />
-                <Pressable
-                  onPress={() => {
-                    const ev = selectedAllDayEvent;
-                    setSelectedAllDayEvent(null);
-                    handleDeleteAgenda(ev.id, ev.title);
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                >
-                  <View style={styles.menuCopy}>
-                    <Text style={[styles.menuTitle, { color: botanical.coral }]}>Hapus agenda</Text>
-                  </View>
-                </Pressable>
+                ) : null}
+                <View style={styles.menuCard}>
+                  <Pressable
+                    onPress={() => {
+                      const ev = selectedAllDayEvent;
+                      setSelectedAllDayEvent(null);
+                      toggleEvent(ev.id, ev.isCompleted);
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View style={styles.menuCopy}>
+                      <Text style={styles.menuTitle}>
+                        {selectedAllDayEvent.isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color={botanical.muted} />
+                  </Pressable>
+                  <View style={styles.menuDivider} />
+                  <Pressable
+                    onPress={() => {
+                      const ev = selectedAllDayEvent;
+                      setSelectedAllDayEvent(null);
+                      router.push({ pathname: '/agenda/new', params: { id: ev.id } });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ubah agenda ${selectedAllDayEvent.title}`}
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View style={styles.menuCopy}>
+                      <Text style={styles.menuTitle}>Ubah agenda</Text>
+                      <Text style={styles.menuSub}>Edit judul, tanggal, kategori, atau lokasi</Text>
+                    </View>
+                    <ChevronRight size={16} color={botanical.muted} />
+                  </Pressable>
+                  <View style={styles.menuDivider} />
+                  {selectedAllDayEvent.taskId ? (
+                    <Pressable
+                      onPress={() => {
+                        const taskId = selectedAllDayEvent.taskId!;
+                        setSelectedAllDayEvent(null);
+                        router.push({ pathname: '/tasks/[id]', params: { id: taskId } });
+                      }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                    >
+                      <View style={styles.menuCopy}>
+                        <Text style={styles.menuTitle}>Buka rincian tugas</Text>
+                        <Text style={styles.menuSub}>Lihat langkah kecil, alarm, dan jadwal tugas</Text>
+                      </View>
+                      <ChevronRight size={16} color={botanical.muted} />
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        const ev = selectedAllDayEvent;
+                        setSelectedAllDayEvent(null);
+                        void handleLinkEventToTask(ev);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Jadikan ${selectedAllDayEvent.title} sebagai tugas`}
+                      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                    >
+                      <View style={styles.menuCopy}>
+                        <Text style={styles.menuTitle}>Jadikan tugas</Text>
+                        <Text style={styles.menuSub}>
+                          Masukkan ke Manajemen Tugas & hubungkan sinkron 2 arah
+                        </Text>
+                      </View>
+                      <ChevronRight size={16} color={botanical.muted} />
+                    </Pressable>
+                  )}
+                  <View style={styles.menuDivider} />
+                  <Pressable
+                    onPress={() => {
+                      const ev = selectedAllDayEvent;
+                      setSelectedAllDayEvent(null);
+                      handleDeleteAgenda(ev.id, ev.title);
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+                  >
+                    <View style={styles.menuCopy}>
+                      <Text style={[styles.menuTitle, { color: botanical.coral }]}>Hapus agenda</Text>
+                    </View>
+                  </Pressable>
+                </View>
               </View>
             ) : null}
           </AppBottomSheet>
@@ -865,6 +950,17 @@ const styles = StyleSheet.create({
     fontFamily: botanicalFont.bold,
     fontSize: 13,
     color: botanical.peachInk,
+  },
+  linkedTaskPill: {
+    backgroundColor: botanical.tealSoft,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  linkedTaskPillText: {
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    color: botanical.petrol,
   },
   detailMetaCard: {
     backgroundColor: botanical.ivoryCard,

@@ -90,6 +90,17 @@ export function useAgenda() {
     await loadEvents();
     return true;
   };
+  const linkEventToTask = async (id: string): Promise<string | null> => {
+    let linked: AgendaEventEntity;
+    try {
+      linked = await agendaRepository.linkEventToTask(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghubungkan agenda ke tugas.');
+      return null;
+    }
+    await loadEvents();
+    return linked.taskId;
+  };
   const toggleEvent = async (id: string, currentCompleted: boolean) => {
     try { await agendaRepository.toggleEventCompletion(id, !currentCompleted); }
     catch { setError('Status agenda belum tersimpan. Coba lagi.'); return; }
@@ -138,6 +149,7 @@ export function useAgenda() {
     syncReminders,
     addEvent,
     editEvent,
+    linkEventToTask,
     toggleEvent,
     removeEvent,
     toggleWeeklyOccurrence,

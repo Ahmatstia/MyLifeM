@@ -10,7 +10,8 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowRight, CheckSquare } from 'lucide-react-native';
 import { backOrHome } from '@/shared/utils/back-or-home';
 import { radius, space } from '@/theme/tokens';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -84,6 +85,8 @@ export const CreateAgendaScreen: React.FC = () => {
   const [endTimeStr, setEndTimeStr] = useState('10:00');
   const [location, setLocation] = useState('');
   const [reminderMinutes, setReminderMinutes] = useState<number | null>(10);
+  const [alsoCreateTask, setAlsoCreateTask] = useState(false);
+  const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null);
   const [isLoadingInitial, setIsLoadingInitial] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -114,6 +117,8 @@ export const CreateAgendaScreen: React.FC = () => {
         setIsAllDay(ev.isAllDay);
         setLocation(ev.location ?? '');
         setReminderMinutes(ev.isAllDay ? null : ev.reminderMinutes);
+        setLinkedTaskId(ev.taskId);
+        setAlsoCreateTask(Boolean(ev.taskId));
 
         if (ev.isAllDay) {
           setFormDate(isDateOnly(ev.startTime) ? ev.startTime : formatLocalDate(parseInstant(ev.startTime)));
@@ -173,6 +178,7 @@ export const CreateAgendaScreen: React.FC = () => {
         eventType,
         location: location.trim() || undefined,
         reminderMinutes: isAllDay ? null : reminderMinutes,
+        alsoCreateTask: linkedTaskId ? false : alsoCreateTask,
       };
 
       const success = editingId
@@ -427,6 +433,52 @@ export const CreateAgendaScreen: React.FC = () => {
           />
         </View>
 
+        {/* Card 5: Sinkron ke Manajemen Tugas */}
+        <View style={styles.card}>
+          {linkedTaskId ? (
+            <View style={styles.linkedTaskRow}>
+              <View style={styles.linkedIconBadge}>
+                <CheckSquare size={18} color={botanical.petrol} strokeWidth={2.3} />
+              </View>
+              <View style={styles.linkedCopy}>
+                <AppText variant="bodyMedium" color={botanical.ink} style={styles.switchTitle}>
+                  Terhubung ke Manajemen Tugas
+                </AppText>
+                <AppText variant="bodySmall" color={botanical.muted}>
+                  Judul dan status selesai tersinkron dua arah otomatis.
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: linkedTaskId } })}
+                accessibilityRole="button"
+                accessibilityLabel="Buka rincian tugas terhubung"
+                style={({ pressed }) => [styles.openTaskPill, pressed && styles.pressed]}
+              >
+                <AppText variant="labelSmall" color={botanical.petrol} style={styles.openTaskPillText}>
+                  Buka
+                </AppText>
+                <ArrowRight size={13} color={botanical.petrol} strokeWidth={2.5} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.switchRow}>
+              <View style={styles.linkedCopy}>
+                <AppText variant="bodyMedium" color={botanical.ink} style={styles.switchTitle}>
+                  Masukkan ke Manajemen Tugas
+                </AppText>
+                <AppText variant="bodySmall" color={botanical.muted}>
+                  Simpan juga sebagai tugas aktif agar bisa diberi checklist, alarm, atau Timer Fokus.
+                </AppText>
+              </View>
+              <Switch
+                value={alsoCreateTask}
+                onValueChange={setAlsoCreateTask}
+                disabled={isSubmitting}
+              />
+            </View>
+          )}
+        </View>
+
         <View style={styles.ctaWrap}>
           <Button
             title={isEditMode ? 'Simpan perubahan' : 'Simpan agenda'}
@@ -584,6 +636,38 @@ const styles = StyleSheet.create({
   ctaWrap: {
     paddingTop: space[1],
     paddingBottom: space[4],
+  },
+  switchTitle: {
+    fontFamily: botanicalFont.bold,
+  },
+  linkedTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  linkedIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: botanical.citron,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkedCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  openTaskPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: botanical.tealSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  openTaskPillText: {
+    fontFamily: botanicalFont.extrabold,
   },
   pressed: { opacity: 0.78 },
 });

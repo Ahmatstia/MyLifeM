@@ -9,6 +9,7 @@ export interface AgendaRepository {
   getReminderEvents(): Promise<AgendaEventEntity[]>;
   createEvent(input: CreateAgendaInput): Promise<AgendaEventEntity>;
   updateEvent(id: string, input: CreateAgendaInput): Promise<AgendaEventEntity>;
+  linkEventToTask(id: string): Promise<AgendaEventEntity>;
   toggleEventCompletion(id: string, isCompleted: boolean): Promise<void>;
   deleteEvent(id: string): Promise<void>;
 }
