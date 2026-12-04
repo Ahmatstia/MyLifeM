@@ -1,25 +1,22 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
-import { View, StyleSheet, Pressable, Alert } from 'react-native';
-import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus } from 'lucide-react-native';
-import { todayColors as c } from '@/theme/today';
-import { colors } from '@/theme/colors';
-import { fontFamily, space, radius, typography, touchTarget } from '@/theme/tokens';
-import { AppText, Button, AppBottomSheet, SproutCheck } from '@/shared/ui';
+import { View, StyleSheet, Pressable, Alert, Text } from 'react-native';
+import { Check, MoreHorizontal, Plus } from 'lucide-react-native';
+import { space, radius, touchTarget } from '@/theme/tokens';
+import { Button, AppBottomSheet } from '@/shared/ui';
+import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import {
   type StageWithTasks,
   type TaskItemEntity,
   type TaskStatus,
-  getStageStatusLabel,
 } from '../../domain/entities/stage.entity';
-
-const s = colors.sprout;
 
 export interface StageCardProps {
   stage: StageWithTasks;
   stepNumber?: number;
   isFirst: boolean;
   isLast: boolean;
+  showConnectorBelow?: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onEditStage: () => void;
@@ -30,11 +27,25 @@ export interface StageCardProps {
   onToggleTaskStatus: (taskId: string, currentStatus: TaskStatus) => void;
 }
 
+function getStageSummaryLabel(stage: StageWithTasks): string {
+  if (stage.totalTasks === 0) {
+    return '0 tugas, belum aktif';
+  }
+  if (stage.status === 'COMPLETED') {
+    return `${stage.completedTasks}/${stage.totalTasks} tugas, selesai`;
+  }
+  if (stage.status === 'IN_PROGRESS') {
+    return `${stage.completedTasks}/${stage.totalTasks} tugas, berjalan`;
+  }
+  return `${stage.totalTasks} tugas, belum aktif`;
+}
+
 export const StageCard: React.FC<StageCardProps> = ({
   stage,
   stepNumber,
   isFirst,
   isLast,
+  showConnectorBelow = true,
   onMoveUp,
   onMoveDown,
   onEditStage,
@@ -48,6 +59,7 @@ export const StageCard: React.FC<StageCardProps> = ({
   const [stageMenu, setStageMenu] = useState(false);
   const [taskMenu, setTaskMenu] = useState<TaskItemEntity | null>(null);
   const complete = stage.status === 'COMPLETED';
+  const summaryLabel = getStageSummaryLabel(stage);
 
   const formatTaskEstimate = (hours: number) => {
     if (!hours || hours <= 0) return 'Tanpa estimasi';
@@ -56,128 +68,141 @@ export const StageCard: React.FC<StageCardProps> = ({
   };
 
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => setExpanded(!expanded)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          accessibilityLabel={stage.name + ', ' + getStageStatusLabel(stage.status)}
-          style={styles.heading}
-        >
-          <View style={[styles.step, complete && styles.completedStep]}>
+    <View style={styles.timelineRow}>
+      {/* Rel Timeline Kiri: Lencana Nomor + Garis Putus Vertikal */}
+      <View style={styles.railCol}>
+        <View style={[styles.stepBadgeLip, complete && styles.stepBadgeLipDone]}>
+          <View style={[styles.stepBadgeFace, complete && styles.stepBadgeFaceDone]}>
             {complete ? (
-              <Check size={17} color={colors.surfaceContainerLowest} strokeWidth={3} />
+              <Check size={16} color={botanical.citron} strokeWidth={3} />
             ) : (
-              <AppText style={styles.stepNumText} tabularNums>
-                {stepNumber || '•'}
-              </AppText>
+              <Text style={styles.stepNumText}>{stepNumber ?? '•'}</Text>
             )}
           </View>
-          <View style={styles.headingText}>
-            <AppText style={styles.stageTitle}>{stage.name}</AppText>
-            <AppText style={styles.stageSubtitle}>
-              {getStageStatusLabel(stage.status)}, {stage.completedTasks}/{stage.totalTasks} tugas
-            </AppText>
-          </View>
-          {expanded ? (
-            <ChevronUp size={18} color={s.forest} />
-          ) : (
-            <ChevronDown size={18} color={s.forest} />
-          )}
-        </Pressable>
-
-        <Pressable
-          onPress={() => setStageMenu(true)}
-          accessibilityRole="button"
-          accessibilityLabel={'Opsi tahapan ' + stage.name}
-          style={styles.menuButton}
-        >
-          <MoreHorizontal size={20} color={s.inkMuted} />
-        </Pressable>
+        </View>
+        {showConnectorBelow ? <View style={styles.dashedConnector} /> : null}
       </View>
 
-      {expanded && (
-        <View style={styles.content}>
-          {stage.description && (
-            <AppText style={styles.description}>{stage.description}</AppText>
-          )}
-
-          {stage.tasks.map((task) => {
-            const done = task.status === 'COMPLETED';
-            const cancelled = task.status === 'CANCELLED';
-
-            return (
-              <View key={task.id} style={styles.taskRow}>
-                <SproutCheck
-                  checked={done}
-                  onPress={() => onToggleTaskStatus(task.id, task.status)}
-                  accessibilityLabel={
-                    (done || cancelled ? 'Buka kembali ' : 'Selesaikan ') + task.name
-                  }
-                  size={26}
-                />
-
-                <Pressable
-                  onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: task.id } })}
-                  accessibilityRole="button"
-                  accessibilityLabel={'Buka rincian tugas ' + task.name}
-                  style={styles.taskText}
-                >
-                  <AppText style={[styles.taskName, (done || cancelled) && styles.strike]}>
-                    {task.name}
-                  </AppText>
-                  {task.description && (
-                    <AppText style={styles.taskDesc} numberOfLines={2}>
-                      {task.description}
-                    </AppText>
-                  )}
-                  <AppText style={styles.taskMeta}>
-                    {formatTaskEstimate(task.estimatedHours)} ·{' '}
-                    {cancelled
-                      ? 'Dibatalkan'
-                      : done
-                        ? 'Selesai'
-                        : task.status === 'IN_PROGRESS'
-                          ? 'Sedang dikerjakan'
-                          : task.priority === 'URGENT'
-                            ? 'Mendesak'
-                            : task.priority === 'HIGH'
-                              ? 'Prioritas tinggi'
-                              : task.priority === 'LOW'
-                                ? 'Prioritas rendah'
-                                : 'Belum dimulai'}
-                  </AppText>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setTaskMenu(task)}
-                  accessibilityRole="button"
-                  accessibilityLabel={'Opsi tugas ' + task.name}
-                  style={styles.menuButton}
-                >
-                  <MoreHorizontal size={18} color={s.inkMuted} />
-                </Pressable>
-              </View>
-            );
-          })}
-
-          {stage.tasks.length === 0 && (
-            <AppText style={styles.description}>
-              Tambahkan langkah kecil untuk memulai tahap ini.
-            </AppText>
-          )}
+      {/* Kartu Tahapan Kanan */}
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => setExpanded((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel={`${stage.name}, ${summaryLabel}`}
+            style={styles.heading}
+          >
+            <Text style={styles.stageTitle} numberOfLines={2}>
+              {stage.name}
+            </Text>
+            <Text style={styles.stageSubtitle}>{summaryLabel}</Text>
+          </Pressable>
 
           <Pressable
-            onPress={onAddTask}
+            onPress={() => setStageMenu(true)}
             accessibilityRole="button"
-            style={styles.addTaskPill}
+            accessibilityLabel={`Opsi tahapan ${stage.name}`}
+            hitSlop={6}
+            style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}
           >
-            <Plus size={15} color={s.forest} strokeWidth={2.6} />
-            <AppText style={styles.addTaskText}>Tambah tugas</AppText>
+            <MoreHorizontal size={18} color={botanical.ink} strokeWidth={2.2} />
           </Pressable>
         </View>
-      )}
+
+        {expanded ? (
+          <View style={styles.content}>
+            {stage.description ? (
+              <Text style={styles.description}>{stage.description}</Text>
+            ) : null}
+
+            {stage.tasks.length > 0 ? (
+              <View style={styles.taskList}>
+                {stage.tasks.map((task) => {
+                  const done = task.status === 'COMPLETED';
+                  const cancelled = task.status === 'CANCELLED';
+
+                  return (
+                    <View
+                      key={task.id}
+                      style={[styles.taskRow, (done || cancelled) && styles.taskRowDim]}
+                    >
+                      <Pressable
+                        onPress={() => onToggleTaskStatus(task.id, task.status)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: done }}
+                        accessibilityLabel={
+                          (done || cancelled ? 'Buka kembali ' : 'Selesaikan ') + task.name
+                        }
+                        hitSlop={8}
+                        style={({ pressed }) => [
+                          styles.taskCheckbox,
+                          done && styles.taskCheckboxDone,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {done ? <Check size={13} color={botanical.petrol} strokeWidth={3} /> : null}
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() =>
+                          router.push({ pathname: '/tasks/[id]', params: { id: task.id } })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Buka rincian tugas ${task.name}`}
+                        style={styles.taskText}
+                      >
+                        <Text
+                          style={[styles.taskName, (done || cancelled) && styles.strike]}
+                          numberOfLines={2}
+                        >
+                          {task.name}
+                        </Text>
+                        <Text style={styles.taskMeta} numberOfLines={1}>
+                          {formatTaskEstimate(task.estimatedHours)} ·{' '}
+                          {cancelled
+                            ? 'Dibatalkan'
+                            : done
+                              ? 'Selesai'
+                              : task.status === 'IN_PROGRESS'
+                                ? 'Sedang dikerjakan'
+                                : task.priority === 'URGENT'
+                                  ? 'Mendesak'
+                                  : task.priority === 'HIGH'
+                                    ? 'Prioritas tinggi'
+                                    : task.priority === 'LOW'
+                                      ? 'Prioritas rendah'
+                                      : 'Belum dimulai'}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => setTaskMenu(task)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Opsi tugas ${task.name}`}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.taskMoreBtn, pressed && styles.pressed]}
+                      >
+                        <MoreHorizontal size={16} color={botanical.muted} />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            <Pressable
+              onPress={onAddTask}
+              accessibilityRole="button"
+              accessibilityLabel={`Tambah tugas ke ${stage.name}`}
+              style={({ pressed }) => [styles.addTaskPill, pressed && styles.pressed]}
+            >
+              <Plus size={15} color={botanical.petrol} strokeWidth={2.5} />
+              <Text style={styles.addTaskText}>Tambah tugas</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
 
       <AppBottomSheet
         visible={stageMenu}
@@ -262,7 +287,11 @@ export const StageCard: React.FC<StageCardProps> = ({
                   '\nPrioritas harian ikut dihapus. Sesi fokus dan agenda tetap disimpan dengan tautan yang dilepas.',
                 [
                   { text: 'Batal', style: 'cancel' },
-                  { text: 'Hapus tugas', style: 'destructive', onPress: () => onDeleteTask(task) },
+                  {
+                    text: 'Hapus tugas',
+                    style: 'destructive',
+                    onPress: () => onDeleteTask(task),
+                  },
                 ]
               );
             }}
@@ -274,130 +303,188 @@ export const StageCard: React.FC<StageCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+  },
+  railCol: {
+    width: 38,
+    alignItems: 'center',
+  },
+  stepBadgeLip: {
+    width: 38,
+    paddingBottom: 3,
+    borderTopLeftRadius: 19,
+    borderTopRightRadius: 19,
+    borderBottomRightRadius: 19,
+    borderBottomLeftRadius: 8,
+    backgroundColor: botanical.citronEdge,
+    marginTop: 6,
+  },
+  stepBadgeLipDone: {
+    backgroundColor: botanical.petrolDeep,
+  },
+  stepBadgeFace: {
+    width: 38,
+    height: 36,
+    borderTopLeftRadius: 19,
+    borderTopRightRadius: 19,
+    borderBottomRightRadius: 19,
+    borderBottomLeftRadius: 7,
+    backgroundColor: botanical.citron,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBadgeFaceDone: {
+    backgroundColor: botanical.petrol,
+  },
+  stepNumText: {
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 16,
+    lineHeight: 20,
+    color: botanical.petrol,
+    fontVariant: ['tabular-nums'],
+  },
+  dashedConnector: {
+    flex: 1,
+    width: 2,
+    borderLeftWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#C4BA9F',
+    marginVertical: 4,
+    minHeight: 24,
+  },
   card: {
-    marginBottom: space[2],
-    backgroundColor: c.card,
-    borderRadius: 22,
+    flex: 1,
+    marginBottom: 14,
+    backgroundColor: botanical.ivoryCard,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: c.line,
-    padding: 14,
-    shadowColor: c.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: botanical.ivoryLine,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[1],
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   heading: {
     flex: 1,
-    minHeight: touchTarget.min,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-  },
-  headingText: {
-    flex: 1,
     gap: 2,
   },
-  step: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.goldSoft,
-  },
-  completedStep: {
-    backgroundColor: c.mintInk,
-  },
-  stepNumText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.bodyMedium.fontSize,
-    color: c.goldInk,
-  },
   stageTitle: {
-    fontFamily: fontFamily.display,
-    fontSize: typography.titleMedium.fontSize,
-    color: c.ink,
+    fontFamily: botanicalFont.displayExtraBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: botanical.ink,
+    letterSpacing: -0.2,
   },
   stageSubtitle: {
-    fontFamily: fontFamily.medium,
-    fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.muted,
   },
   menuButton: {
-    width: touchTarget.min,
-    minHeight: touchTarget.min,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: botanical.ivorySand,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
-    marginTop: space[3],
-    borderTopWidth: 1,
-    borderTopColor: c.line,
-    paddingTop: space[3],
-    gap: space[2],
+    marginTop: 12,
+    gap: 10,
   },
   description: {
-    fontFamily: fontFamily.regular,
-    fontSize: typography.labelMedium.fontSize,
-    color: c.muted,
-    marginBottom: space[1],
+    fontFamily: botanicalFont.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.muted,
+  },
+  taskList: {
+    gap: 8,
   },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[3],
-    backgroundColor: c.paper,
+    gap: 10,
+    backgroundColor: botanical.ivory,
     borderRadius: 16,
-    paddingHorizontal: space[3],
-    paddingVertical: space[3],
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: botanical.ivoryLine,
+  },
+  taskRowDim: {
+    opacity: 0.7,
+  },
+  taskCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.8,
+    borderColor: botanical.petrol,
+    backgroundColor: botanical.ivoryCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskCheckboxDone: {
+    backgroundColor: botanical.citron,
+    borderColor: botanical.petrol,
   },
   taskText: {
     flex: 1,
-    gap: space[0.5],
+    gap: 1,
   },
   taskName: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.bodyMedium.fontSize,
-    color: s.ink,
-  },
-  taskDesc: {
-    fontFamily: fontFamily.regular,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    fontFamily: botanicalFont.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: botanical.ink,
   },
   taskMeta: {
-    fontFamily: fontFamily.medium,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.inkMuted,
+    fontFamily: botanicalFont.medium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: botanical.muted,
   },
   strike: {
     textDecorationLine: 'line-through',
-    color: s.inkMuted,
+    color: botanical.muted,
+  },
+  taskMoreBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addTaskPill: {
-    minHeight: touchTarget.min,
+    minHeight: touchTarget.min - 6,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space[1],
-    backgroundColor: s.leafSoft,
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
+    gap: 6,
+    backgroundColor: botanical.ivoryCard,
+    borderWidth: 1.5,
+    borderColor: botanical.teal,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.pill,
-    marginTop: space[1],
   },
   addTaskText: {
-    fontFamily: fontFamily.bold,
-    fontSize: typography.labelMedium.fontSize,
-    color: s.forest,
+    fontFamily: botanicalFont.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: botanical.petrol,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   actions: {
     gap: space[3],

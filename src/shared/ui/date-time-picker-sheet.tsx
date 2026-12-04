@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Platform, View, StyleSheet } from 'react-native';
-import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { AppBottomSheet } from './app-bottom-sheet';
 import { Button } from './button';
 import { todayColors as c } from '@/theme/today';
@@ -92,18 +91,16 @@ export const VisualDatePickerSheet: React.FC<VisualDatePickerSheetProps> = ({
 
   // Android: langsung tampilkan modal kalender native bawaan OS
   if (Platform.OS === 'android' && NativeDateTimePicker) {
-    const handleAndroidChange = (event: DateTimePickerEvent, selected?: Date) => {
-      onClose();
-      if (event.type === 'set' && selected) {
-        onSelect(toYYYYMMDD(selected));
-      }
-    };
     return (
       <NativeDateTimePicker
         value={draftDate}
         mode="date"
         display="default"
-        onChange={handleAndroidChange}
+        onValueChange={(_event, selected) => {
+          onClose();
+          onSelect(toYYYYMMDD(selected));
+        }}
+        onDismiss={onClose}
       />
     );
   }
@@ -118,8 +115,8 @@ export const VisualDatePickerSheet: React.FC<VisualDatePickerSheetProps> = ({
             mode="date"
             display="spinner"
             themeVariant="light"
-            onChange={(_event, selected) => {
-              if (selected) setDraftDate(selected);
+            onValueChange={(_event, selected) => {
+              setDraftDate(selected);
             }}
           />
           <Button
@@ -207,19 +204,17 @@ export const VisualTimePickerSheet: React.FC<VisualTimePickerSheetProps> = ({
 
   // Android: langsung tampilkan modal jam native (clock dial) bawaan OS
   if (Platform.OS === 'android' && NativeDateTimePicker) {
-    const handleAndroidChange = (event: DateTimePickerEvent, selected?: Date) => {
-      onClose();
-      if (event.type === 'set' && selected) {
-        onSelect(toHHMM(selected));
-      }
-    };
     return (
       <NativeDateTimePicker
         value={draftTime}
         mode="time"
         is24Hour
         display="default"
-        onChange={handleAndroidChange}
+        onValueChange={(_event, selected) => {
+          onClose();
+          onSelect(toHHMM(selected));
+        }}
+        onDismiss={onClose}
       />
     );
   }
@@ -235,8 +230,8 @@ export const VisualTimePickerSheet: React.FC<VisualTimePickerSheetProps> = ({
             is24Hour
             display="spinner"
             themeVariant="light"
-            onChange={(_event, selected) => {
-              if (selected) setDraftTime(selected);
+            onValueChange={(_event, selected) => {
+              setDraftTime(selected);
             }}
           />
           <Button

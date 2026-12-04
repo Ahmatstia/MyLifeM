@@ -12,7 +12,7 @@ import {
 } from '@/shared/ui/app-sidebar-drawer';
 
 export const unstable_settings = {
-  initialRouteName: 'index',
+  anchor: 'index',
 };
 
 export default function TabLayout() {
@@ -31,6 +31,7 @@ export default function TabLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: botanical.ivory }}>
       <Tabs
+        backBehavior="initialRoute"
         safeAreaInsets={{ bottom: 0 }}
         screenOptions={{
           headerShown: false,

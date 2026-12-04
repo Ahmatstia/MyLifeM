@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
 import { Check, RefreshCw } from 'lucide-react-native';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { layout, radius, screenGutter } from '@/theme/tokens';
@@ -43,12 +42,6 @@ export interface UnifiedCalendarBlock {
 interface PositionedBlock extends UnifiedCalendarBlock {
   col: number;
   totalCols: number;
-}
-
-interface ConflictZone {
-  key: string;
-  startMin: number;
-  endMin: number;
 }
 
 export interface DailyTimeGridProps {
@@ -98,10 +91,7 @@ function pickTone(
   return commitmentIndex % 2 === 0 ? 'petrol' : 'teal';
 }
 
-function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
-  positioned: PositionedBlock[];
-  conflictZones: ConflictZone[];
-} {
+function layoutBlocks(blocks: UnifiedCalendarBlock[]): PositionedBlock[] {
   const visualEnd = (b: UnifiedCalendarBlock) =>
     Math.max(b.endMin, b.startMin + MIN_VISUAL_MINUTES);
 
@@ -131,7 +121,6 @@ function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
   if (currentGroup.length > 0) groups.push(currentGroup);
 
   const positioned: PositionedBlock[] = [];
-  const conflictZones: ConflictZone[] = [];
 
   for (const group of groups) {
     const colEnds: number[] = [];
@@ -153,33 +142,9 @@ function layoutBlocks(blocks: UnifiedCalendarBlock[]): {
     for (const { block, col } of assigned) {
       positioned.push({ ...block, col, totalCols });
     }
-
-    if (totalCols > 1) {
-      // Zona arsir konflik hanya untuk bentrok waktu nyata (bukan blok pendek berurutan)
-      let overlapStart = Infinity;
-      let overlapEnd = -Infinity;
-      for (let i = 0; i < group.length; i++) {
-        for (let j = i + 1; j < group.length; j++) {
-          if (!group[i].hasConflict || !group[j].hasConflict) continue;
-          const s = Math.max(group[i].startMin, group[j].startMin);
-          const e = Math.min(group[i].endMin, group[j].endMin);
-          if (s < e) {
-            overlapStart = Math.min(overlapStart, s);
-            overlapEnd = Math.max(overlapEnd, e);
-          }
-        }
-      }
-      if (overlapStart < overlapEnd) {
-        conflictZones.push({
-          key: `conflict-${overlapStart}-${overlapEnd}`,
-          startMin: overlapStart,
-          endMin: overlapEnd,
-        });
-      }
-    }
   }
 
-  return { positioned, conflictZones };
+  return positioned;
 }
 
 export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
@@ -277,7 +242,7 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
     });
   }
 
-  const { positioned, conflictZones } = layoutBlocks(rawBlocks);
+  const positioned = layoutBlocks(rawBlocks);
 
   // Tentukan rentang jam grid secara dinamis mengikuti kegiatan hari ini
   let minHour = 8;
@@ -354,50 +319,21 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
               if (w > 0 && Math.abs(w - canvasWidth) > 2) setCanvasWidth(w);
             }}
           >
-            {/* Zona Arsir Diagonal untuk Waktu Bertumpuk */}
-            {conflictZones.map((zone) => {
-              const top = minToY(zone.startMin);
-              const height = Math.max(44, ((zone.endMin - zone.startMin) / 60) * HOUR_HEIGHT);
-              return (
-                <View
-                  key={zone.key}
-                  pointerEvents="none"
-                  style={[styles.conflictZone, { top, height }]}
-                >
-                  <Svg style={StyleSheet.absoluteFill} viewBox="0 0 300 100" preserveAspectRatio="none">
-                    {Array.from({ length: 24 }, (_, idx) => {
-                      const x = idx * 18 - 80;
-                      return (
-                        <Line
-                          key={idx}
-                          x1={x}
-                          y1={100}
-                          x2={x + 80}
-                          y2={0}
-                          stroke={botanical.peachStripe}
-                          strokeWidth={7}
-                          opacity={0.55}
-                        />
-                      );
-                    })}
-                  </Svg>
-                </View>
-              );
-            })}
-
             {/* Blok Acara Proporsional */}
             {positioned.map((block) => {
               const top = minToY(block.startMin);
               const rawHeight = ((block.endMin - block.startMin) / 60) * HOUR_HEIGHT;
               const height = Math.max(MIN_BLOCK_HEIGHT, rawHeight - 2);
               const isCompact = height < COMPACT_HEIGHT_THRESHOLD;
+              const isNarrow = block.totalCols > 1;
               const totalGap = (block.totalCols - 1) * COL_GAP;
-              const colWidth = Math.max(88, (effectiveWidth - totalGap) / block.totalCols);
+              const colWidth = Math.max(0, (effectiveWidth - totalGap) / block.totalCols);
               const left = block.col * (colWidth + COL_GAP);
 
               const isLightText = block.tone === 'petrol' || block.tone === 'teal';
               const isPeach = block.tone === 'peach';
               const isCancelled = block.tone === 'cancelled';
+              const showConflictBorder = isPeach && block.hasConflict;
 
               const blockBg =
                 block.tone === 'petrol'
@@ -456,7 +392,7 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
                       height,
                       backgroundColor: blockBg,
                     },
-                    isPeach && block.hasConflict && styles.blockConflictBorder,
+                    showConflictBorder && styles.blockConflictBorder,
                     isCancelled && styles.blockCancelled,
                     block.isCompleted && styles.blockCompleted,
                   ]}
@@ -467,6 +403,11 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
                     accessibilityLabel={a11yParts.join(', ')}
                     style={({ pressed }) => [
                       isCompact ? styles.blockInnerCompact : styles.blockInner,
+                      isNarrow && styles.blockInnerNarrow,
+                      {
+                        backgroundColor: blockBg,
+                        borderRadius: showConflictBorder ? 18 : 20,
+                      },
                       pressed && styles.pressed,
                     ]}
                   >
@@ -683,22 +624,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: TIME_COL_WIDTH,
     right: 0,
-  },
-  conflictZone: {
-    position: 'absolute',
-    left: -6,
-    right: -4,
-    borderRadius: 20,
-    backgroundColor: 'rgba(249, 221, 209, 0.55)',
-    overflow: 'hidden',
+    zIndex: 2,
   },
   blockShell: {
     position: 'absolute',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderBottomRightRadius: 22,
-    borderBottomLeftRadius: 10,
+    borderRadius: 20,
     overflow: 'hidden',
+    zIndex: 2,
   },
   blockConflictBorder: {
     borderWidth: 2,
@@ -727,6 +659,10 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 13,
     paddingVertical: 6,
+  },
+  blockInnerNarrow: {
+    paddingHorizontal: 10,
+    gap: 6,
   },
   compactCopy: {
     flex: 1,
