@@ -242,37 +242,38 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
     isCompleted: boolean
   ): Promise<void> {
     const now = new Date().toISOString();
-    const existing = await db
-      .select()
-      .from(weeklyScheduleLogs)
-      .where(
-        and(
-          eq(weeklyScheduleLogs.scheduleId, scheduleId),
-          eq(weeklyScheduleLogs.date, dateStr)
+    db.transaction((tx) => {
+      const existing = tx
+        .select()
+        .from(weeklyScheduleLogs)
+        .where(
+          and(
+            eq(weeklyScheduleLogs.scheduleId, scheduleId),
+            eq(weeklyScheduleLogs.date, dateStr)
+          )
         )
-      )
-      .limit(1);
+        .get();
 
-    if (existing.length > 0) {
-      await db
-        .update(weeklyScheduleLogs)
-        .set({
+      tx.insert(weeklyScheduleLogs)
+        .values({
+          id: existing?.id ?? generateId(),
+          scheduleId,
+          date: dateStr,
           isCompleted: isCompleted ? 1 : 0,
-          isCancelled: isCompleted ? 0 : existing[0].isCancelled,
+          isCancelled: isCompleted ? 0 : (existing?.isCancelled ?? 0),
           completedAt: isCompleted ? now : null,
+          createdAt: existing?.createdAt ?? now,
         })
-        .where(eq(weeklyScheduleLogs.id, existing[0].id));
-    } else {
-      await db.insert(weeklyScheduleLogs).values({
-        id: generateId(),
-        scheduleId,
-        date: dateStr,
-        isCompleted: isCompleted ? 1 : 0,
-        isCancelled: 0,
-        completedAt: isCompleted ? now : null,
-        createdAt: now,
-      });
-    }
+        .onConflictDoUpdate({
+          target: [weeklyScheduleLogs.scheduleId, weeklyScheduleLogs.date],
+          set: {
+            isCompleted: isCompleted ? 1 : 0,
+            isCancelled: isCompleted ? 0 : (existing?.isCancelled ?? 0),
+            completedAt: isCompleted ? now : null,
+          },
+        })
+        .run();
+    });
   }
 
   async setOccurrenceCancellation(
@@ -281,37 +282,38 @@ export class WeeklyScheduleRepositoryImpl implements WeeklyScheduleRepository {
     isCancelled: boolean
   ): Promise<void> {
     const now = new Date().toISOString();
-    const existing = await db
-      .select()
-      .from(weeklyScheduleLogs)
-      .where(
-        and(
-          eq(weeklyScheduleLogs.scheduleId, scheduleId),
-          eq(weeklyScheduleLogs.date, dateStr)
+    db.transaction((tx) => {
+      const existing = tx
+        .select()
+        .from(weeklyScheduleLogs)
+        .where(
+          and(
+            eq(weeklyScheduleLogs.scheduleId, scheduleId),
+            eq(weeklyScheduleLogs.date, dateStr)
+          )
         )
-      )
-      .limit(1);
+        .get();
 
-    if (existing.length > 0) {
-      await db
-        .update(weeklyScheduleLogs)
-        .set({
+      tx.insert(weeklyScheduleLogs)
+        .values({
+          id: existing?.id ?? generateId(),
+          scheduleId,
+          date: dateStr,
+          isCompleted: isCancelled ? 0 : (existing?.isCompleted ?? 0),
           isCancelled: isCancelled ? 1 : 0,
-          isCompleted: isCancelled ? 0 : existing[0].isCompleted,
-          completedAt: isCancelled ? null : existing[0].completedAt,
+          completedAt: isCancelled ? null : (existing?.completedAt ?? null),
+          createdAt: existing?.createdAt ?? now,
         })
-        .where(eq(weeklyScheduleLogs.id, existing[0].id));
-    } else {
-      await db.insert(weeklyScheduleLogs).values({
-        id: generateId(),
-        scheduleId,
-        date: dateStr,
-        isCompleted: 0,
-        isCancelled: isCancelled ? 1 : 0,
-        completedAt: null,
-        createdAt: now,
-      });
-    }
+        .onConflictDoUpdate({
+          target: [weeklyScheduleLogs.scheduleId, weeklyScheduleLogs.date],
+          set: {
+            isCancelled: isCancelled ? 1 : 0,
+            isCompleted: isCancelled ? 0 : (existing?.isCompleted ?? 0),
+            completedAt: isCancelled ? null : (existing?.completedAt ?? null),
+          },
+        })
+        .run();
+    });
   }
 }
 

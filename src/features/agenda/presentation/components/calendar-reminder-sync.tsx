@@ -5,8 +5,7 @@ import { useDeviceCalendar } from '@/shared/hooks/use-device-calendar';
 import { subscribeTaskAlarmStatus } from '@/features/task-manager/data/services/task-alarm-notification.service';
 import { useNotificationStore } from '@/shared/notifications/notification-store';
 import { syncCalendarReminders, subscribeCalendarReminderStatus } from '../../data/services/calendar-reminder.service';
-import { syncPrayerRemindersWithReader } from '@/features/prayer-times/data/services/prayer-notification.service';
-import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
+import { subscribeCalendarResync } from '@/shared/data/reminder-sync-bus';
 
 /** Mounted once after database readiness; renew the window on launch, resume and calendar changes. */
 export function CalendarReminderSync() {
@@ -25,9 +24,7 @@ export function CalendarReminderSync() {
     } : null, 'task-reminders'));
     return () => { calendarStatus(); taskStatus(); };
   }, []);
-  useEffect(() => {
-    void syncCalendarReminders();
-    void syncPrayerRemindersWithReader(() => settingsRepository.getSettings(), false);
-  }, [calendar.key]);
+  useEffect(() => { void syncCalendarReminders(); }, [calendar.key]);
+  useEffect(() => subscribeCalendarResync(() => { void syncCalendarReminders(); }), []);
   return null;
 }

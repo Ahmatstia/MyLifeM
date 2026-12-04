@@ -1,16 +1,13 @@
 import { notifyTaskChanges } from '@/shared/data/task-changes';
 import { summarizeTasks } from '@/shared/domain/task-status';
 import { removeOrphanQuickTaskDetails } from '@/shared/data/quick-task-details';
-import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
-import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
 import {
-  clearRingingAlarmIfMatches,
-  clearSilencedOccurrence,
-  managedTaskRepository,
-} from '@/features/task-manager/data/repositories/managed-task.repository';
+  requestClearRingingAlarm,
+  requestClearSilencedAlarm,
+} from '@/shared/data/reminder-sync-bus';
 import { eq, and, desc, inArray, or } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { categories, lifePillars, targets, stages, tasks, agendaEvents, type LifePillar } from '@/db/schema';
+import { categories, lifePillars, targets, stages, tasks, type LifePillar } from '@/db/schema';
 import {
   type TargetEntity,
   type LifePillarEntity,
@@ -239,21 +236,14 @@ export class TargetRepositoryImpl implements TargetRepository {
         const stageTasks = tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.stageId, s.id)).all();
         for (const t of stageTasks) taskIdSet.add(t.id);
       }
-      for (const taskId of taskIdSet) {
-        const blocks = tx.select({ id: agendaEvents.id }).from(agendaEvents).where(eq(agendaEvents.taskId, taskId)).all();
-        for (const b of blocks) categoryAssignmentStore.removeAgendaCategory(b.id, tx);
-        tx.delete(agendaEvents).where(eq(agendaEvents.taskId, taskId)).run();
-      }
       tx.delete(targets).where(eq(targets.id, id)).run();
       removeOrphanQuickTaskDetails(tx);
     });
     for (const taskId of taskIdSet) {
-      clearRingingAlarmIfMatches(taskId);
-      clearSilencedOccurrence(taskId);
+      requestClearRingingAlarm(taskId);
+      requestClearSilencedAlarm(taskId);
     }
     notifyTaskChanges();
-    await managedTaskRepository.syncAlarms();
-    await syncCalendarReminders();
   }
 }
 

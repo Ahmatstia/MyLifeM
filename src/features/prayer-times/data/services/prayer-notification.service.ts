@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { formatLocalDate } from '@/shared/utils/local-date';
 import { getTodayPrayerTimes } from './prayer-times.service';
 import type { PrayerKey } from '../../domain/entities/prayer-times.entity';
@@ -98,15 +97,26 @@ export function buildUpcomingPrayerReminders(
   return planned.sort((a, b) => a.triggerDate.getTime() - b.triggerDate.getTime());
 }
 
+function getPlatformOs(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const rn: { Platform?: { OS?: string } } = require('react-native');
+    return rn.Platform?.OS ?? 'web';
+  } catch {
+    return 'web';
+  }
+}
+
 let notificationsModule: typeof import('expo-notifications') | null = null;
 let isLoaded = false;
 
 function getNotifications() {
   if (isLoaded) return notificationsModule;
   isLoaded = true;
-  if (Platform.OS === 'web') return null;
+  const os = getPlatformOs();
+  if (os === 'web') return null;
   try {
-    if (Platform.OS === 'android') {
+    if (os === 'android') {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const expoMod: { requireOptionalNativeModule?: (name: string) => unknown } = require('expo');
       if (expoMod.requireOptionalNativeModule && !expoMod.requireOptionalNativeModule('ExpoNotificationScheduler')) {
@@ -153,7 +163,7 @@ export class PrayerNotificationService {
     const notifications = getNotifications();
     if (!notifications) return false;
     try {
-      if (Platform.OS === 'android') {
+      if (getPlatformOs() === 'android') {
         await notifications.setNotificationChannelAsync(PRAYER_NOTIFICATION_CHANNEL_ID, {
           name: 'Pengingat waktu shalat (Azan)',
           importance: notifications.AndroidImportance.HIGH,
@@ -190,7 +200,7 @@ export class PrayerNotificationService {
             return { ok: true, scheduledCount: 0, warning: null };
           }
           const msg =
-            Platform.OS === 'web'
+            getPlatformOs() === 'web'
               ? 'Pengaturan tersimpan. Notifikasi pengingat shalat hanya tersedia di perangkat Android/iOS.'
               : 'Pengaturan tersimpan. Modul notifikasi lokal belum tersedia pada build ini.';
           publishStatusWarning(msg);
@@ -220,21 +230,26 @@ export class PrayerNotificationService {
 
           let scheduledCount = 0;
           for (const item of planned) {
-            await notifications.scheduleNotificationAsync({
-              identifier: item.identifier,
-              content: {
-                title: item.title,
-                body: item.body,
-                sound: 'default',
-                data: { kind: 'prayer', prayerKey: item.key },
-              },
-              trigger: {
-                type: notifications.SchedulableTriggerInputTypes.DATE,
-                date: item.triggerDate,
-                channelId: PRAYER_NOTIFICATION_CHANNEL_ID,
-              },
-            });
-            scheduledCount++;
+            if (item.triggerDate.getTime() <= Date.now()) continue;
+            try {
+              await notifications.scheduleNotificationAsync({
+                identifier: item.identifier,
+                content: {
+                  title: item.title,
+                  body: item.body,
+                  sound: 'default',
+                  data: { kind: 'prayer', prayerKey: item.key },
+                },
+                trigger: {
+                  type: notifications.SchedulableTriggerInputTypes.DATE,
+                  date: item.triggerDate,
+                  channelId: PRAYER_NOTIFICATION_CHANNEL_ID,
+                },
+              });
+              scheduledCount++;
+            } catch {
+              // Lewati item tunggal yang gagal agar jadwal waktu shalat lain tetap terpasang
+            }
           }
 
           publishStatusWarning(null);

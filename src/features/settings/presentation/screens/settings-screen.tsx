@@ -383,6 +383,14 @@ export const SettingsScreen: React.FC = () => {
             {prayerReminderWarning ? (
               <View style={styles.prayerWarnNote}>
                 <Text style={styles.prayerWarnText}>{prayerReminderWarning}</Text>
+                <Pressable
+                  onPress={() => void updateSetting({ prayerReminderEnabled: true })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Coba jadwalkan ulang pengingat shalat"
+                  style={({ pressed }) => [styles.prayerRetryBtn, pressed && styles.pressedRow]}
+                >
+                  <Text style={styles.prayerRetryText}>Coba lagi</Text>
+                </Pressable>
               </View>
             ) : (
               <View style={styles.prayerInfoNote}>
@@ -412,7 +420,7 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.settingItemContent}>
             <Text style={styles.settingItemTitle}>Kelola kategori</Text>
             <Text style={styles.settingItemSub}>
-              Satu daftar kategori untuk Target, Kalender, Rutin, Tugas Cepat, dan Catatan Ide.
+              Satu daftar kategori untuk Target, Kalender, Rutin, dan Catatan Ide.
             </Text>
           </View>
           <ChevronRight size={18} color={botanical.muted} strokeWidth={2.2} />
@@ -933,9 +941,9 @@ export const SettingsScreen: React.FC = () => {
             <AppText variant="bodyMedium">
               {pendingBackup.summary.total} catatan: {pendingBackup.summary.targets} target,{' '}
               {pendingBackup.summary.tasks} tugas, {pendingBackup.summary.categories} kategori,{' '}
-              {pendingBackup.summary.stages} tahapan, {pendingBackup.summary.sessions} sesi fokus,
-              dan {pendingBackup.summary.agenda} agenda. Pilar, prioritas harian, dan preferensi
-              ikut dipulihkan.
+              {pendingBackup.summary.stages} tahapan, {pendingBackup.summary.sessions} sesi fokus,{' '}
+              {pendingBackup.summary.agenda} agenda, dan {pendingBackup.summary.weeklySchedules}{' '}
+              jadwal rutin. Kebiasaan, catatan ide, prioritas harian, dan preferensi ikut dipulihkan.
             </AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
               Jika cadangan memuat proyek versi lama, datanya dipulihkan sebagai Target. Jumlah
@@ -1235,6 +1243,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: botanical.peachInk,
+  },
+  prayerRetryBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: botanical.petrol,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
+  prayerRetryText: {
+    fontFamily: botanicalFont.extrabold,
+    fontSize: 12,
+    color: botanical.citron,
   },
 
   // Duration Chips

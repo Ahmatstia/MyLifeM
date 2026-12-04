@@ -54,6 +54,7 @@ export function ReviewScreen() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
 
   const loadedDay = useRef<string | null>(null);
   const currentDay = useRef(day);
@@ -172,11 +173,7 @@ export function ReviewScreen() {
             <AppText variant="labelSmall" color={botanical.tealInk} style={{ fontFamily: botanicalFont.extrabold }}>
               · Hari ini
             </AppText>
-          ) : (
-            <AppText variant="bodySmall" color={botanical.muted} tabularNums>
-              ({day})
-            </AppText>
-          )}
+          ) : null}
         </Pressable>
 
         <Pressable
@@ -246,17 +243,37 @@ export function ReviewScreen() {
                 Selesai 7 hari terakhir
               </AppText>
               <View style={styles.completedList}>
-                {data.completed.slice(0, 6).map((t) => (
-                  <View key={t.id} style={styles.completedRow}>
+                {(showAllCompleted ? data.completed : data.completed.slice(0, 6)).map((t) => (
+                  <Pressable
+                    key={t.id}
+                    onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: t.id } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Buka tugas selesai ${t.title}`}
+                    style={({ pressed }) => [styles.completedRow, pressed && styles.pressed]}
+                  >
                     <View style={styles.miniCheck}>
                       <Check size={11} color={botanical.petrol} strokeWidth={3} />
                     </View>
                     <AppText variant="bodySmall" color={botanical.ink} style={{ flex: 1, fontFamily: botanicalFont.semibold }} numberOfLines={1}>
                       {t.title}
                     </AppText>
-                  </View>
+                    <ChevronRight size={15} color={botanical.muted} />
+                  </Pressable>
                 ))}
               </View>
+              {data.completed.length > 6 ? (
+                <Pressable
+                  onPress={() => setShowAllCompleted((v) => !v)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.expandBtn, pressed && styles.pressed]}
+                >
+                  <AppText variant="labelSmall" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
+                    {showAllCompleted
+                      ? 'Tampilkan lebih sedikit'
+                      : `Lihat semua (${data.completed.length})`}
+                  </AppText>
+                </Pressable>
+              ) : null}
             </View>
           )}
         </>
@@ -291,15 +308,16 @@ export function ReviewScreen() {
                 <View style={styles.triageChipsRow}>
                   <Pressable
                     disabled={busy}
-                    onPress={() =>
-                      void act(() => taskService.moveDay(item.id, day, shiftDate(day, 1)))
-                    }
+                    onPress={() => {
+                      const targetDay = day < today ? today : shiftDate(day, 1);
+                      void act(() => taskService.moveDay(item.id, day, targetDay));
+                    }}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.triagePrimaryChip, pressed && styles.pressed]}
                   >
                     <ArrowRight size={12} color={botanical.citron} strokeWidth={2.5} />
                     <AppText variant="labelSmall" color={botanical.citron} style={{ fontFamily: botanicalFont.extrabold }}>
-                      Lanjut besok
+                      {day < today ? 'Pindah ke hari ini' : 'Lanjut besok'}
                     </AppText>
                   </Pressable>
 
@@ -543,6 +561,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingVertical: 2,
+  },
+  expandBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: botanical.tealSoft,
+    marginTop: 2,
   },
   miniCheck: {
     width: 22,

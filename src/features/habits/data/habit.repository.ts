@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { userSettings } from '@/db/schema';
+import { isDateOnly } from '@/shared/utils/local-date';
 import {
   HABITS_STORAGE_KEY,
   MAX_HABITS,
@@ -17,7 +18,7 @@ function generateId(): string {
   return `habit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function readHabitsFromTx(connection: Pick<typeof db, 'select'>): HabitEntity[] {
+function readHabitsFromTx(connection: Pick<typeof db, 'select'>, strict = false): HabitEntity[] {
   const row = connection
     .select()
     .from(userSettings)
@@ -26,7 +27,12 @@ function readHabitsFromTx(connection: Pick<typeof db, 'select'>): HabitEntity[] 
   if (!row || !row.value) return [];
   try {
     return parseHabitsJson(row.value);
-  } catch {
+  } catch (err) {
+    if (strict) {
+      throw new Error(
+        err instanceof Error ? err.message : 'Data kebiasaan rusak. Perubahan dibatalkan agar data tidak hilang.'
+      );
+    }
     return [];
   }
 }
@@ -64,7 +70,7 @@ export const habitRepository = {
     const nowIso = new Date().toISOString();
 
     return db.transaction((tx) => {
-      const current = readHabitsFromTx(tx);
+      const current = readHabitsFromTx(tx, true);
       if (current.length >= MAX_HABITS) {
         throw new Error(`Maksimal ${MAX_HABITS} kebiasaan harian agar tetap fokus dan ringan.`);
       }
@@ -90,7 +96,7 @@ export const habitRepository = {
     const nowIso = new Date().toISOString();
 
     return db.transaction((tx) => {
-      const current = readHabitsFromTx(tx);
+      const current = readHabitsFromTx(tx, true);
       const next = current.map((h) =>
         h.id === id ? { ...h, title, icon: input.icon, tone: input.tone } : h
       );
@@ -102,7 +108,7 @@ export const habitRepository = {
   async deleteHabit(id: string): Promise<HabitEntity[]> {
     const nowIso = new Date().toISOString();
     return db.transaction((tx) => {
-      const current = readHabitsFromTx(tx);
+      const current = readHabitsFromTx(tx, true);
       const next = current.filter((h) => h.id !== id);
       writeHabitsToTx(tx, next, nowIso);
       return next;
@@ -110,9 +116,12 @@ export const habitRepository = {
   },
 
   async toggleCompletion(id: string, date: string): Promise<HabitEntity[]> {
+    if (!isDateOnly(date)) {
+      throw new Error('Format tanggal kebiasaan tidak valid (TTTT-BB-HH).');
+    }
     const nowIso = new Date().toISOString();
     return db.transaction((tx) => {
-      const current = readHabitsFromTx(tx);
+      const current = readHabitsFromTx(tx, true);
       const next = current.map((h) => (h.id === id ? toggleHabitDate(h, date) : h));
       writeHabitsToTx(tx, next, nowIso);
       return next;

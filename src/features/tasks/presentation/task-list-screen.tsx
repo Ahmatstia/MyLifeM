@@ -15,6 +15,7 @@ import {
   CalendarClock,
   Check,
   Layers,
+  Plus,
   Search,
   X,
 } from 'lucide-react-native';
@@ -159,7 +160,9 @@ export function TaskListScreen() {
     void act(async () => {
       await taskService.create({ title });
       setTitle('');
-      if (filter === 'DONE' || filter === 'CANCELLED') setFilter('INBOX');
+      if (filter === 'DONE' || filter === 'CANCELLED' || filter === 'SCHEDULED' || filter === 'SOMEDAY') {
+        setFilter('INBOX');
+      }
     });
   };
 
@@ -232,31 +235,42 @@ export function TaskListScreen() {
 
   return (
     <Screen scrollable insideTabs style={styles.screenBg}>
-      {/* 1. Header Bersih: "Tugas" + Tombol Bulat Pencarian */}
+      {/* 1. Header Bersih: "Tugas" + Tombol Pencarian & Tambah */}
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>
           Tugas
         </Text>
 
-        <Pressable
-          onPress={() => {
-            if (searchOpen) setSearch('');
-            setSearchOpen(!searchOpen);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={searchOpen ? 'Tutup pencarian' : 'Cari tugas'}
-          style={({ pressed }) => [
-            styles.searchToggleBtn,
-            searchOpen && styles.searchToggleBtnActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          {searchOpen ? (
-            <X size={20} color={botanical.ivory} strokeWidth={2.3} />
-          ) : (
-            <Search size={20} color={botanical.ink} strokeWidth={2.2} />
-          )}
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => {
+              if (searchOpen) setSearch('');
+              setSearchOpen(!searchOpen);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={searchOpen ? 'Tutup pencarian' : 'Cari tugas'}
+            style={({ pressed }) => [
+              styles.searchToggleBtn,
+              searchOpen && styles.searchToggleBtnActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            {searchOpen ? (
+              <X size={20} color={botanical.ivory} strokeWidth={2.3} />
+            ) : (
+              <Search size={20} color={botanical.ink} strokeWidth={2.2} />
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/tasks/new')}
+            accessibilityRole="button"
+            accessibilityLabel="Buat tugas baru"
+            style={({ pressed }) => [styles.addTaskBtn, pressed && styles.pressed]}
+          >
+            <Plus size={20} color={botanical.ivory} strokeWidth={2.5} />
+          </Pressable>
+        </View>
       </View>
 
       {/* Collapsible Search Bar */}
@@ -623,6 +637,19 @@ const styles = StyleSheet.create({
   searchToggleBtnActive: {
     backgroundColor: botanical.petrol,
     borderColor: botanical.petrol,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  addTaskBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: botanical.petrol,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchBar: {
     flexDirection: 'row',

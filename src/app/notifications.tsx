@@ -20,12 +20,13 @@ import { backOrHome } from '@/shared/utils/back-or-home';
 
 export default function NotificationsScreen() {
   const { notices, markRead } = useNotificationStore();
-  const { urgentDeadlines, upcomingReminders, prayerReminder } = useNotificationCenter();
+  const { urgentDeadlines, upcomingReminders, prayerReminder, isLoading } = useNotificationCenter();
 
   const unread = notices.filter((item) => !item.read).length;
   const overdueCount = urgentDeadlines.filter((item) => item.urgency === 'OVERDUE').length;
   const totalReminderCount = upcomingReminders.length + (prayerReminder.enabled && prayerReminder.activeCount > 0 ? 1 : 0);
   const isCompletelyEmpty =
+    !isLoading &&
     notices.length === 0 &&
     urgentDeadlines.length === 0 &&
     upcomingReminders.length === 0 &&
@@ -69,7 +70,11 @@ export default function NotificationsScreen() {
             style={[styles.summaryLabel, overdueCount > 0 && styles.summaryTextLight]}
             numberOfLines={1}
           >
-            {overdueCount > 0 ? `${overdueCount} terlewat` : 'Tenggat dekat'}
+            {overdueCount > 0
+              ? overdueCount === urgentDeadlines.length
+                ? 'Tenggat terlewat'
+                : `Tenggat (${overdueCount} terlewat)`
+              : 'Tenggat dekat'}
           </Text>
         </View>
 
@@ -247,7 +252,7 @@ export default function NotificationsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Pengingat waktu shalat aktif"
-                onPress={() => router.push({ pathname: '/settings', params: { section: 'prayer' } })}
+                onPress={() => router.push('/settings')}
                 style={({ pressed }) => [styles.card, pressed && styles.pressed]}
               >
                 <View style={[styles.leafIcon, { backgroundColor: botanical.peach }]}>

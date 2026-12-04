@@ -248,6 +248,48 @@ export function parseBackup(json: string): BackupDocument {
       const lng = Number(row.value);
       if (!Number.isFinite(lng) || lng < -180 || lng > 180) return invalid('koordinat bujur jadwal shalat tidak valid.');
     }
+    if (row.key === 'prayer_reminder_enabled' && row.value !== 'true' && row.value !== 'false') {
+      return invalid('status pengingat waktu shalat harus true/false.');
+    }
+    if (row.key === 'prayer_reminder_minutes_before') {
+      if (!/^\d+$/.test(String(row.value)) || Number(row.value) < 0 || Number(row.value) > 60) {
+        return invalid('jeda pengingat shalat harus 0–60 menit.');
+      }
+    }
+    if (row.key === 'prayer_reminder_keys') {
+      try {
+        const parsedKeys = JSON.parse(row.value);
+        const validPrayerKeys = new Set(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+        if (!Array.isArray(parsedKeys) || parsedKeys.some((k) => typeof k !== 'string' || !validPrayerKeys.has(k))) {
+          return invalid('daftar waktu shalat pengingat tidak valid.');
+        }
+      } catch {
+        return invalid('daftar waktu shalat pengingat bukan JSON valid.');
+      }
+    }
+    if (row.key === 'custom_alarm_tracks_v1') {
+      try {
+        const tracks = JSON.parse(row.value);
+        if (
+          !Array.isArray(tracks) ||
+          tracks.some(
+            (t) =>
+              !t ||
+              typeof t !== 'object' ||
+              typeof t.id !== 'string' ||
+              !t.id.trim() ||
+              typeof t.name !== 'string' ||
+              !t.name.trim() ||
+              typeof t.uri !== 'string' ||
+              !t.uri.trim()
+          )
+        ) {
+          return invalid('daftar suara alarm kustom tidak valid.');
+        }
+      } catch {
+        return invalid('daftar suara alarm kustom bukan JSON valid.');
+      }
+    }
   }
   for (const row of typed.weeklySchedules) {
     try { validateWeeklySchedule(row); }

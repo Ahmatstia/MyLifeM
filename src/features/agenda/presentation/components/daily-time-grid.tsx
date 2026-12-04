@@ -250,13 +250,15 @@ export const DailyTimeGrid: React.FC<DailyTimeGridProps> = ({
   let maxHour = 12;
   if (positioned.length > 0) {
     const earliest = Math.min(...positioned.map((b) => b.startMin));
-    const latest = Math.max(...positioned.map((b) => b.endMin));
+    const latest = Math.max(
+      ...positioned.map((b) => Math.max(b.endMin, b.startMin + MIN_VISUAL_MINUTES))
+    );
     minHour = Math.max(0, Math.floor(earliest / 60));
     maxHour = Math.min(24, Math.max(minHour + 4, Math.ceil(latest / 60)));
   }
 
   const hours = Array.from({ length: maxHour - minHour + 1 }, (_, i) => minHour + i);
-  const gridHeight = (maxHour - minHour) * HOUR_HEIGHT + 24;
+  const gridHeight = (maxHour - minHour) * HOUR_HEIGHT + 44;
 
   const minToY = (min: number) => ((min - minHour * 60) / 60) * HOUR_HEIGHT + 8;
 

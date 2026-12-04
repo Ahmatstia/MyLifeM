@@ -9,7 +9,9 @@ import {
   shiftDate,
 } from '@/shared/utils/local-date';
 import { taskService, type UnifiedTask } from '@/features/tasks/data/task.service';
+import { isTaskOverdue } from '@/features/tasks/domain/deadline';
 import { agendaRepository } from '@/features/agenda/data/repositories/agenda.repository.impl';
+import { weeklyScheduleRepository } from '@/features/agenda/data/repositories/weekly-schedule.repository.impl';
 import { settingsRepository } from '@/features/settings/data/repositories/settings.repository.impl';
 
 export type DeadlineUrgency = 'OVERDUE' | 'TODAY' | 'TOMORROW';
@@ -64,7 +66,8 @@ function diffDays(fromDate: string, toDate: string): number {
 function buildUrgentDeadlines(
   allTasks: UnifiedTask[],
   today: string,
-  tomorrow: string
+  tomorrow: string,
+  now: Date
 ): UrgentDeadlineItem[] {
   const items: UrgentDeadlineItem[] = [];
 
@@ -75,15 +78,21 @@ function buildUrgentDeadlines(
 
     let urgency: DeadlineUrgency;
     let urgencyLabel: string;
-    const clockSuffix = t.profile?.deadlineTime ? ` · ${t.profile.deadlineTime}` : '';
+    const deadlineTime = t.profile?.deadlineTime ?? null;
+    const clockSuffix = deadlineTime ? ` · ${deadlineTime}` : '';
+    const overdueNow = isTaskOverdue(t.dueDate, deadlineTime, t.status, now);
 
-    if (t.dueDate < today) {
+    if (overdueNow) {
       urgency = 'OVERDUE';
-      const lateDays = diffDays(t.dueDate, today);
-      urgencyLabel =
-        lateDays <= 1
-          ? `Terlewat kemarin${clockSuffix}`
-          : `Terlewat ${lateDays} hari${clockSuffix}`;
+      if (t.dueDate === today) {
+        urgencyLabel = deadlineTime ? `Terlewat hari ini · ${deadlineTime}` : 'Terlewat hari ini';
+      } else {
+        const lateDays = diffDays(t.dueDate, today);
+        urgencyLabel =
+          lateDays <= 1
+            ? `Terlewat kemarin${clockSuffix}`
+            : `Terlewat ${lateDays} hari${clockSuffix}`;
+      }
     } else if (t.dueDate === today) {
       urgency = 'TODAY';
       urgencyLabel = `Tenggat hari ini${clockSuffix}`;
@@ -98,7 +107,7 @@ function buildUrgentDeadlines(
       title: t.title,
       targetName: t.targetName ?? null,
       dueDate: t.dueDate,
-      deadlineTime: t.profile?.deadlineTime ?? null,
+      deadlineTime,
       urgency,
       urgencyLabel,
     });
@@ -106,6 +115,7 @@ function buildUrgentDeadlines(
 
   return items.sort(
     (a, b) =>
+      Number(b.urgency === 'OVERDUE') - Number(a.urgency === 'OVERDUE') ||
       a.dueDate.localeCompare(b.dueDate) ||
       (a.deadlineTime ?? '23:59').localeCompare(b.deadlineTime ?? '23:59')
   );
@@ -127,16 +137,18 @@ export function useNotificationCenter() {
   const load = useCallback(async () => {
     try {
       const tomorrow = shiftDate(today, 1);
-      const nowMs = Date.now();
+      const nowDate = new Date();
+      const nowMs = nowDate.getTime();
       const horizonMs = nowMs + 7 * 86_400_000;
 
-      const [allTasks, reminderEvents, settings] = await Promise.all([
+      const [allTasks, reminderEvents, weeklyReminderEvents, settings] = await Promise.all([
         taskService.list(),
         agendaRepository.getReminderEvents(),
+        weeklyScheduleRepository.getReminderEvents(nowDate),
         settingsRepository.getSettings(),
       ]);
 
-      setUrgentDeadlines(buildUrgentDeadlines(allTasks, today, tomorrow));
+      setUrgentDeadlines(buildUrgentDeadlines(allTasks, today, tomorrow, nowDate));
 
       const reminders: UpcomingReminderItem[] = [];
 
@@ -148,13 +160,17 @@ export function useNotificationCenter() {
 
         let triggerMs = NaN;
         let isSnoozed = false;
+        let occurrenceKey = '';
         if (p.snoozedUntilIso) {
           triggerMs = Date.parse(p.snoozedUntilIso);
           isSnoozed = Number.isFinite(triggerMs);
+          occurrenceKey = `snooze:${p.snoozedUntilIso}`;
         } else if (p.executionDate && p.executionTime) {
           triggerMs = Date.parse(localTimeToIso(p.executionDate, p.executionTime));
+          occurrenceKey = `${p.executionDate}T${p.executionTime}`;
         }
 
+        if (occurrenceKey && p.lastAlarmFiredKey === occurrenceKey) continue;
         if (!Number.isFinite(triggerMs) || triggerMs < nowMs - 60_000 || triggerMs > horizonMs) {
           continue;
         }
@@ -174,8 +190,8 @@ export function useNotificationCenter() {
         });
       }
 
-      // 2. Pengingat Agenda Kalender Mendatang
-      for (const ev of reminderEvents) {
+      // 2. Pengingat Agenda Kalender & Jadwal Rutin Mingguan Mendatang
+      for (const ev of [...reminderEvents, ...weeklyReminderEvents]) {
         if (ev.isCompleted || ev.isAllDay || ev.reminderMinutes === null) continue;
         let startDate: Date;
         try {

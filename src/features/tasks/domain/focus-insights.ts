@@ -145,18 +145,18 @@ export function buildWeeklyFocusInsights(
     const dur = Math.max(0, Math.round(s.durationMinutes || 0));
     const parsed = new Date(s.startedAt);
     const validDate = !Number.isNaN(parsed.getTime());
-    const localDay = validDate ? formatLocalDate(parsed) : endDay;
+    if (!validDate) continue;
+    const localDay = formatLocalDate(parsed);
     const bucket = dayMap.get(localDay);
-    if (bucket) {
-      bucket.minutes += dur;
-      bucket.sessionCount += 1;
-    }
+    if (!bucket) continue;
 
+    bucket.minutes += dur;
+    bucket.sessionCount += 1;
     totalMinutes += dur;
 
-    if (validDate) {
+    if (dur > 0) {
       const slot = getTimeSlot(parsed.getHours());
-      slotMinutes[slot] += Math.max(1, dur);
+      slotMinutes[slot] += dur;
     }
 
     const modeKey = s.mode || 'POMODORO';
@@ -191,7 +191,7 @@ export function buildWeeklyFocusInsights(
 
   const days = dayOrder.map((d) => dayMap.get(d)!);
   const maxMinutes = Math.max(0, ...days.map((d) => d.minutes));
-  const activeDaysCount = days.filter((d) => d.sessionCount > 0).length;
+  const activeDaysCount = days.filter((d) => d.minutes > 0).length;
 
   let bestDay: DailyFocusBar | null = null;
   for (const d of days) {

@@ -10,7 +10,7 @@ import {
 
 type DbHandle = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
 
-function readAssignments(conn: DbHandle = db): CategoryAssignments {
+function readAssignments(conn: DbHandle = db, strict = false): CategoryAssignments {
   const row = conn
     .select()
     .from(userSettings)
@@ -21,7 +21,12 @@ function readAssignments(conn: DbHandle = db): CategoryAssignments {
   }
   try {
     return parseCategoryAssignmentsJson(row.value);
-  } catch {
+  } catch (err) {
+    if (strict) {
+      throw new Error(
+        err instanceof Error ? err.message : 'Pemetaan kategori rusak. Perubahan dibatalkan agar data tidak hilang.'
+      );
+    }
     return { ...EMPTY_CATEGORY_ASSIGNMENTS, agenda: {}, weekly: {} };
   }
 }
@@ -54,7 +59,7 @@ export const categoryAssignmentStore = {
   },
 
   setAgendaCategory(eventId: string, categoryId: string | null, conn: DbHandle = db): void {
-    const current = readAssignments(conn);
+    const current = readAssignments(conn, true);
     if (categoryId && categoryId.trim()) {
       current.agenda[eventId] = categoryId.trim();
     } else {
@@ -72,7 +77,7 @@ export const categoryAssignmentStore = {
   },
 
   setWeeklyCategory(scheduleId: string, categoryId: string | null, conn: DbHandle = db): void {
-    const current = readAssignments(conn);
+    const current = readAssignments(conn, true);
     if (categoryId && categoryId.trim()) {
       current.weekly[scheduleId] = categoryId.trim();
     } else {
@@ -83,7 +88,7 @@ export const categoryAssignmentStore = {
 
   setWeeklyCategoriesBatch(entries: { scheduleId: string; categoryId: string | null }[], conn: DbHandle = db): void {
     if (entries.length === 0) return;
-    const current = readAssignments(conn);
+    const current = readAssignments(conn, true);
     let dirty = false;
     for (const { scheduleId, categoryId } of entries) {
       if (categoryId && categoryId.trim()) {

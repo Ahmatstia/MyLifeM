@@ -380,6 +380,7 @@ async function checkStartup() {
     '@/features/settings/data/services/backup-file.service': {},
     '@/features/task-manager/presentation/components/alarm-ringing-modal': { AlarmRingingModal: Alarm },
     '@/features/task-manager/presentation/components/managed-alarm-sync': { ManagedAlarmSync: () => null },
+    '@/features/prayer-times/presentation/components/prayer-reminder-sync': { PrayerReminderSync: () => null },
     '@/features/agenda/presentation/components/calendar-reminder-sync': { CalendarReminderSync: CalendarSync },
   })('src/app/_layout.tsx');
   const render = () => { stateIndex = 0; effectIndex = 0; return RootLayout(); };

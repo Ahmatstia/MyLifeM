@@ -24,4 +24,6 @@ export interface UpdateCategoryInput {
 
 export interface CategoryWithCount extends CategoryEntity {
   targetCount: number;
+  /** Total pemakaian lintas Target, Agenda, Jadwal Rutin, dan Catatan Ide. */
+  usageCount?: number;
 }

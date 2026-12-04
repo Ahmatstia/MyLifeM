@@ -1,15 +1,43 @@
 import { subscribeTaskChanges } from '@/shared/data/task-changes';
+import {
+  subscribeAlarmResync,
+  subscribeClearRingingAlarm,
+  subscribeClearSilencedAlarm,
+} from '@/shared/data/reminder-sync-bus';
 import { useEffect } from 'react';
 import { router } from 'expo-router';
 import { useDeviceCalendar } from '@/shared/hooks/use-device-calendar';
-import { managedTaskRepository } from '../../data/repositories/managed-task.repository';
+import {
+  clearRingingAlarmIfMatches,
+  clearSilencedOccurrence,
+  managedTaskRepository,
+} from '../../data/repositories/managed-task.repository';
 import { TaskAlarmNotificationService } from '../../data/services/task-alarm-notification.service';
 import { syncCalendarReminders } from '@/features/agenda/data/services/calendar-reminder.service';
 
 /** The root mounts this only after the database is ready, including after a restore. */
 export function ManagedAlarmSync() {
   const calendar = useDeviceCalendar();
-  useEffect(() => subscribeTaskChanges(() => { void managedTaskRepository.syncAlarms().then(() => syncCalendarReminders()); }), []);
+  useEffect(() => {
+    const offTask = subscribeTaskChanges(() => {
+      void managedTaskRepository.syncAlarms().then(() => syncCalendarReminders());
+    });
+    const offAlarm = subscribeAlarmResync(() => {
+      void managedTaskRepository.syncAlarms().then(() => syncCalendarReminders());
+    });
+    const offRinging = subscribeClearRingingAlarm((taskId) => {
+      clearRingingAlarmIfMatches(taskId);
+    });
+    const offSilenced = subscribeClearSilencedAlarm((taskId) => {
+      clearSilencedOccurrence(taskId);
+    });
+    return () => {
+      offTask();
+      offAlarm();
+      offRinging();
+      offSilenced();
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     void managedTaskRepository.syncAlarms().then(async () => {

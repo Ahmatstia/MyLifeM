@@ -47,9 +47,7 @@ export const CreatePriorityScreen: React.FC = () => {
       : QUICK_CATEGORIES;
 
   const [quickTitle, setQuickTitle] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<QuickTaskCategory>(
-    categoryOptions[0]?.id ?? 'Belajar'
-  );
+  const [selectedCategory, setSelectedCategory] = useState<QuickTaskCategory>('Belajar');
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const userPickedCategory = useRef(false);
   const submitting = useRef(false);
@@ -61,7 +59,7 @@ export const CreatePriorityScreen: React.FC = () => {
     if (!userPickedCategory.current && categoryOptions.length > 0) {
       const exists = categoryOptions.some((c) => c.id === selectedCategory);
       if (!exists) {
-        setSelectedCategory(categoryOptions[0].id);
+        setSelectedCategory(categoryOptions[0].id as QuickTaskCategory);
       }
     }
   }, [categoryOptions, selectedCategory]);
@@ -101,7 +99,7 @@ export const CreatePriorityScreen: React.FC = () => {
             const found = categories.find((c) => c.id === catId);
             if (found) {
               userPickedCategory.current = true;
-              setSelectedCategory(found.name);
+              setSelectedCategory(found.name as QuickTaskCategory);
             }
             setCategoryModalOpen(false);
           }}
@@ -162,7 +160,7 @@ export const CreatePriorityScreen: React.FC = () => {
                 onPress={() => {
                   if (!submitting.current) {
                     userPickedCategory.current = true;
-                    setSelectedCategory(cat.id);
+                    setSelectedCategory(cat.id as QuickTaskCategory);
                   }
                 }}
               />

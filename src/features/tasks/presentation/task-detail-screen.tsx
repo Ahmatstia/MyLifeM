@@ -887,7 +887,7 @@ export function TaskDetailScreen() {
               <View style={styles.dockRow}>
                 <Pressable
                   disabled={busy}
-                  onPress={() => router.navigate({ pathname: '/(tabs)', params: { focusTask: id } })}
+                  onPress={() => router.push({ pathname: '/focus', params: { taskId: id, taskTitle: task.title } })}
                   accessibilityRole="button"
                   accessibilityLabel={`Buka sesi fokus ${focusTimer.formattedTime}`}
                   style={({ pressed }) => [styles.dockPrimaryBtn, pressed && styles.dockPressed]}

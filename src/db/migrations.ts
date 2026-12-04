@@ -54,6 +54,12 @@ async function initialize(): Promise<void> {
     if (!hasWeeklySchedules) {
       connection.execSync(WEEKLY_SCHEDULES_DDL);
     }
+    const hasTaskProfiles = connection.getFirstSync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_profiles'"
+    );
+    if (hasTaskProfiles) {
+      connection.execSync("UPDATE task_profiles SET category_type = 'COLLEGE' WHERE category_type = 'LEARNING';");
+    }
     if (connection.getAllSync('PRAGMA foreign_key_check').length) throw new Error('Relasi database tidak utuh. Database tidak diubah.');
     // Reading every expected column detects an incomplete/tampered schema before mounting CRUD.
     readBackupData(connection);

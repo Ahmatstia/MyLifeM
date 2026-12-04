@@ -6,6 +6,7 @@ import { initDatabase } from '@/db/client';
 import { useDataRevision } from '@/db/data-revision';
 import { AlarmRingingModal } from '@/features/task-manager/presentation/components/alarm-ringing-modal';
 import { CalendarReminderSync } from '@/features/agenda/presentation/components/calendar-reminder-sync';
+import { PrayerReminderSync } from '@/features/prayer-times/presentation/components/prayer-reminder-sync';
 import { ManagedAlarmSync } from '@/features/task-manager/presentation/components/managed-alarm-sync';
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { botanical } from '@/features/tasks/presentation/components/botanical-tokens';
@@ -156,6 +157,7 @@ export default function RootLayout() {
       </Stack>
       <AlarmRingingModal key={'alarm-' + dataRevision} />
       <CalendarReminderSync key={'reminders-' + dataRevision} />
+      <PrayerReminderSync key={'prayer-reminders-' + dataRevision} />
       <ManagedAlarmSync key={'managed-reminders-' + dataRevision} />
     </ThemeProvider>
   );

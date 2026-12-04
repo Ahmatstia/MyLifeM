@@ -18,7 +18,7 @@ function generateId(): string {
   return `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function readNotesFromTx(connection: Pick<typeof db, 'select'>): IdeaNoteEntity[] {
+function readNotesFromTx(connection: Pick<typeof db, 'select'>, strict = false): IdeaNoteEntity[] {
   const row = connection
     .select()
     .from(userSettings)
@@ -27,7 +27,12 @@ function readNotesFromTx(connection: Pick<typeof db, 'select'>): IdeaNoteEntity[
   if (!row || !row.value) return [];
   try {
     return parseIdeaNotesJson(row.value);
-  } catch {
+  } catch (err) {
+    if (strict) {
+      throw new Error(
+        err instanceof Error ? err.message : 'Data catatan ide rusak. Perubahan dibatalkan agar data tidak hilang.'
+      );
+    }
     return [];
   }
 }
@@ -68,7 +73,7 @@ export const noteRepository = {
     const nowIso = new Date().toISOString();
 
     return db.transaction((tx) => {
-      const current = readNotesFromTx(tx);
+      const current = readNotesFromTx(tx, true);
       if (current.length >= MAX_NOTES) {
         throw new Error(`Maksimal ${MAX_NOTES} catatan ide. Hapus catatan lama yang tidak terpakai.`);
       }
@@ -99,7 +104,7 @@ export const noteRepository = {
     const nowIso = new Date().toISOString();
 
     return db.transaction((tx) => {
-      const current = readNotesFromTx(tx);
+      const current = readNotesFromTx(tx, true);
       const next = current.map((n) =>
         n.id === id
           ? {
@@ -124,7 +129,7 @@ export const noteRepository = {
   async togglePin(id: string): Promise<IdeaNoteEntity[]> {
     const nowIso = new Date().toISOString();
     return db.transaction((tx) => {
-      const current = readNotesFromTx(tx);
+      const current = readNotesFromTx(tx, true);
       const next = current.map((n) =>
         n.id === id ? { ...n, isPinned: !n.isPinned, updatedAt: nowIso } : n
       );
@@ -136,7 +141,7 @@ export const noteRepository = {
   async deleteNote(id: string): Promise<IdeaNoteEntity[]> {
     const nowIso = new Date().toISOString();
     return db.transaction((tx) => {
-      const current = readNotesFromTx(tx);
+      const current = readNotesFromTx(tx, true);
       const next = current.filter((n) => n.id !== id);
       writeNotesToTx(tx, next, nowIso);
       return sortIdeaNotes(next);

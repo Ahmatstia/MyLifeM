@@ -211,8 +211,10 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                 >
                   <AppText variant="titleMedium">{cat.name}</AppText>
                   <View style={styles.targetCountBadge}>
-                    <AppText variant="labelSmall" color="onSurfaceVariant">
-                      {cat.targetCount} target
+                    <AppText variant="labelSmall" color={botanical.muted}>
+                      {cat.usageCount && cat.usageCount > cat.targetCount
+                        ? `${cat.targetCount} target · ${cat.usageCount} total dipakai`
+                        : `${cat.targetCount} target`}
                     </AppText>
                   </View>
                 </Pressable>

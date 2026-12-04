@@ -109,10 +109,16 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
   }, [visible, initialData, defaultDayOfWeek, initialScheduleType]);
 
   useEffect(() => {
-    if (visible && !initialData && selectedCategoryId === null && categories.length > 0) {
+    if (
+      visible &&
+      !initialData &&
+      initialScheduleType !== 'ROUTINE' &&
+      selectedCategoryId === null &&
+      categories.length > 0
+    ) {
       setSelectedCategoryId(categories[0].id);
     }
-  }, [visible, initialData, selectedCategoryId, categories]);
+  }, [visible, initialData, initialScheduleType, selectedCategoryId, categories]);
 
   const validateTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim());
 
@@ -490,8 +496,20 @@ export const AddEditWeeklyScheduleModal: React.FC<AddEditWeeklyScheduleModalProp
         onClose={() => setTimePickerKind(null)}
         onSelect={(next) => {
           if (!next) return;
-          if (timePickerKind === 'START') setStartTime(next);
-          else setEndTime(next);
+          if (timePickerKind === 'START') {
+            setStartTime(next);
+            if (next >= endTime) {
+              const [h, m] = next.split(':').map(Number);
+              if (Number.isFinite(h) && Number.isFinite(m)) {
+                const endTotal = Math.min(23 * 60 + 59, h * 60 + m + 60);
+                const eh = Math.floor(endTotal / 60);
+                const em = endTotal % 60;
+                setEndTime(`${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`);
+              }
+            }
+          } else {
+            setEndTime(next);
+          }
         }}
       />
     </AppBottomSheet>

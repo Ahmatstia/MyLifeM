@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { categories, targets } from '@/db/schema';
+import { categories, targets, userSettings } from '@/db/schema';
+import { NOTES_STORAGE_KEY, parseIdeaNotesJson } from '@/features/notes/domain/note.entity';
 import { normalizeCategoryName } from '../../domain/entities/category.entity';
 import { categoryAssignmentStore } from '../category-assignment-store';
 import { notifyCategoryChanges } from '../category-changes';
@@ -22,11 +23,30 @@ export class CategoryRepositoryImpl implements CategoryRepository {
   async getAll(): Promise<CategoryWithCount[]> {
     const allCategories = await db.select().from(categories);
     const allTargets = await db.select({ categoryId: targets.categoryId }).from(targets);
+    const assignments = categoryAssignmentStore.readAll();
 
-    const countsMap = new Map<string, number>();
+    const targetCounts = new Map<string, number>();
+    const totalCounts = new Map<string, number>();
+    const bumpTotal = (catId: string | null | undefined) => {
+      if (!catId) return;
+      totalCounts.set(catId, (totalCounts.get(catId) || 0) + 1);
+    };
+
     for (const t of allTargets) {
       if (t.categoryId) {
-        countsMap.set(t.categoryId, (countsMap.get(t.categoryId) || 0) + 1);
+        targetCounts.set(t.categoryId, (targetCounts.get(t.categoryId) || 0) + 1);
+        bumpTotal(t.categoryId);
+      }
+    }
+    for (const catId of Object.values(assignments.agenda)) bumpTotal(catId);
+    for (const catId of Object.values(assignments.weekly)) bumpTotal(catId);
+
+    const notesRow = db.select().from(userSettings).where(eq(userSettings.key, NOTES_STORAGE_KEY)).get();
+    if (notesRow?.value) {
+      try {
+        for (const note of parseIdeaNotesJson(notesRow.value)) bumpTotal(note.categoryId);
+      } catch {
+        // Abaikan jika JSON catatan tidak valid
       }
     }
 
@@ -36,7 +56,8 @@ export class CategoryRepositoryImpl implements CategoryRepository {
         name: c.name,
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
-        targetCount: countsMap.get(c.id) || 0,
+        targetCount: targetCounts.get(c.id) || 0,
+        usageCount: totalCounts.get(c.id) || 0,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'id'));
   }
@@ -84,34 +105,66 @@ export class CategoryRepositoryImpl implements CategoryRepository {
 
     const now = new Date().toISOString();
     const updated = db.transaction(tx => {
+      const existing = tx.select().from(categories).where(eq(categories.id, id)).get();
+      if (!existing) throw new Error('Kategori tidak ditemukan.');
       if (hasDuplicateName(tx, cleanName, id)) throw new Error(`Kategori "${cleanName}" sudah digunakan.`);
       tx.update(categories).set({ name: cleanName, updatedAt: now }).where(eq(categories.id, id)).run();
-      return { id, name: cleanName, createdAt: now, updatedAt: now };
+      return { id, name: cleanName, createdAt: existing.createdAt, updatedAt: now };
     });
     notifyCategoryChanges();
     return updated;
   }
 
   async delete(id: string): Promise<{ success: boolean; message?: string }> {
-    // Check if category is used by any target
-    const usedTargets = await db
-      .select({ id: targets.id, title: targets.title })
-      .from(targets)
-      .where(eq(targets.categoryId, id));
+    const result = db.transaction((tx): { success: boolean; message?: string } => {
+      const usedTargets = tx
+        .select({ id: targets.id, title: targets.title })
+        .from(targets)
+        .where(eq(targets.categoryId, id))
+        .all();
 
-    if (usedTargets.length > 0) {
-      return {
-        success: false,
-        message: `Kategori tidak dapat dihapus karena sedang digunakan oleh ${usedTargets.length} target (${usedTargets.map((t) => t.title).slice(0, 2).join(', ')}${usedTargets.length > 2 ? '...' : ''}).`,
-      };
-    }
+      if (usedTargets.length > 0) {
+        return {
+          success: false,
+          message: `Kategori tidak dapat dihapus karena sedang digunakan oleh ${usedTargets.length} target (${usedTargets.map((t) => t.title).slice(0, 2).join(', ')}${usedTargets.length > 2 ? '...' : ''}).`,
+        };
+      }
 
-    db.transaction((tx) => {
       tx.delete(categories).where(eq(categories.id, id)).run();
       categoryAssignmentStore.clearCategoryId(id, tx);
+
+      // Bersihkan referensi categoryId yatim pada Catatan Ide agar backup tetap bersih
+      const notesRow = tx.select().from(userSettings).where(eq(userSettings.key, NOTES_STORAGE_KEY)).get();
+      if (notesRow?.value) {
+        try {
+          const parsedNotes = parseIdeaNotesJson(notesRow.value);
+          let dirty = false;
+          const cleaned = parsedNotes.map((note) => {
+            if (note.categoryId === id) {
+              dirty = true;
+              return { ...note, categoryId: null };
+            }
+            return note;
+          });
+          if (dirty) {
+            const now = new Date().toISOString();
+            tx.update(userSettings)
+              .set({ value: JSON.stringify(cleaned), updatedAt: now })
+              .where(eq(userSettings.key, NOTES_STORAGE_KEY))
+              .run();
+          }
+        } catch {
+          // Abaikan jika JSON catatan tidak dapat diparsing
+        }
+      }
+
+      return { success: true };
     });
-    notifyCategoryChanges();
-    return { success: true };
+
+    if (result.success) {
+      notifyCategoryChanges();
+    }
+    return result;
   }
 }
 

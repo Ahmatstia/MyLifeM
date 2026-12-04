@@ -877,7 +877,7 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
               <AppText variant="labelMedium" color={botanical.muted}>
                 Kategori
               </AppText>
-              <View style={styles.priorityRow}>
+              <View style={styles.categoryWrapRow}>
                 {categories.map((cat) => {
                   const active = editCategoryId === cat.id;
                   const tone = getCategoryTone(cat.name);
@@ -888,7 +888,7 @@ export const TargetDetailScreen: React.FC<TargetDetailScreenProps> = ({ targetId
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
                       style={[
-                        styles.priorityChip,
+                        styles.categoryEditChip,
                         active && { backgroundColor: tone.bg, borderColor: tone.border },
                       ]}
                     >
@@ -1581,6 +1581,21 @@ const styles = StyleSheet.create({
   priorityRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  categoryWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  categoryEditChip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: botanical.ivoryLine,
+    backgroundColor: botanical.ivoryCard,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   priorityChip: {
     flex: 1,

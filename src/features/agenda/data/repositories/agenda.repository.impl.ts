@@ -13,7 +13,7 @@ import {
   FOLLOW_DEFAULT_ALARM_TRACK_ID,
   FOLLOW_DEFAULT_ALARM_TRACK_NAME,
 } from '@/features/task-manager/domain/alarm-sound';
-import { clearRingingAlarmIfMatches } from '@/features/task-manager/data/repositories/managed-task.repository';
+import { requestClearRingingAlarm } from '@/shared/data/reminder-sync-bus';
 import { categoryAssignmentStore } from '@/features/categories/data/category-assignment-store';
 import { allDayDates, occursOnDate, validateAgenda } from '../../domain/agenda-time';
 import { db } from '@/db/client';
@@ -146,7 +146,7 @@ function mapToAgendaEntity(
     projectId: row.projectId,
     taskId: row.taskId,
     title: linked?.title ?? row.title,
-    description: row.description ?? linked?.description ?? null,
+    description: row.description,
     startTime: row.isAllDay ? allDayDates(row.startTime, row.endTime).start : parseInstant(row.startTime).toISOString(),
     endTime: row.isAllDay ? allDayDates(row.startTime, row.endTime).end : parseInstant(row.endTime).toISOString(),
     isAllDay: row.isAllDay === 1,
@@ -302,7 +302,6 @@ export class AgendaRepositoryImpl implements AgendaRepository {
             .set({
               title: trimmedTitle,
               name: trimmedTitle,
-              description: trimmedDescription,
               updatedAt: now,
             })
             .where(eq(tasks.id, nextTaskId))
@@ -396,7 +395,7 @@ export class AgendaRepositoryImpl implements AgendaRepository {
       else tx.update(agendaEvents).set({isCompleted:Number(isCompleted),updatedAt:new Date().toISOString()}).where(eq(agendaEvents.id,id)).run();
     });
     if (isCompleted && linkedTaskId) {
-      clearRingingAlarmIfMatches(linkedTaskId);
+      requestClearRingingAlarm(linkedTaskId);
     }
   }
 

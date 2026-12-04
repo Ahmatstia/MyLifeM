@@ -381,7 +381,7 @@ export const TodayFocusScreen: React.FC = () => {
         onOpen: () =>
           ev.taskId
             ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
-            : router.push('/(tabs)/agenda'),
+            : router.push({ pathname: '/(tabs)/agenda', params: { date: todayDate } }),
         onFocus: () =>
           router.push({ pathname: '/focus', params: { taskTitle: ev.title } }),
       });
@@ -409,7 +409,7 @@ export const TodayFocusScreen: React.FC = () => {
         onOpen: () =>
           ev.taskId
             ? router.push({ pathname: '/tasks/[id]', params: { id: ev.taskId } })
-            : router.push('/(tabs)/agenda'),
+            : router.push({ pathname: '/(tabs)/agenda', params: { date: todayDate } }),
         onFocus: () =>
           router.push({ pathname: '/focus', params: { taskTitle: ev.title } }),
       });
@@ -432,7 +432,7 @@ export const TodayFocusScreen: React.FC = () => {
       isOngoing,
       isCompleted: occ.isCompleted,
       onToggle: () => toggleWeeklyOccurrence(occ.schedule.id, occ.isCompleted),
-      onOpen: () => router.push('/(tabs)/agenda'),
+      onOpen: () => router.push({ pathname: '/(tabs)/agenda', params: { date: todayDate } }),
       onFocus: () =>
         router.push({ pathname: '/focus', params: { taskTitle: occ.schedule.title } }),
     });

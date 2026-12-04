@@ -77,7 +77,10 @@ export const AgendaScreen: React.FC = () => {
   } = useAgenda();
 
   useEffect(() => {
-    if (typeof routeDate === 'string' && isDateOnly(routeDate)) setSelectedDate(routeDate);
+    if (typeof routeDate === 'string' && isDateOnly(routeDate)) {
+      setSelectedDate(routeDate);
+      setViewMode('DAILY');
+    }
   }, [routeDate, setSelectedDate]);
 
   const {
@@ -562,23 +565,23 @@ export const AgendaScreen: React.FC = () => {
     >
       {/* 1. Baris Atas: Bulan + Pill "Hari ini" + Panah < > */}
       <View style={styles.topUtilityRow}>
-        <Pressable
-          onPress={() => {
-            if (viewMode === 'DAILY') setMonthExpanded((v) => !v);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            viewMode === 'DAILY'
-              ? monthExpanded
-                ? 'Tampilkan satu minggu'
-                : 'Tampilkan satu bulan'
-              : formattedMonthTitle
-          }
-          hitSlop={6}
-          style={({ pressed }) => [styles.monthBtn, pressed && viewMode === 'DAILY' && styles.pressed]}
-        >
-          <Text style={styles.monthLabel}>{formattedMonthTitle}</Text>
-        </Pressable>
+        {viewMode === 'DAILY' ? (
+          <Pressable
+            onPress={() => setMonthExpanded((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              monthExpanded ? 'Tampilkan satu minggu' : 'Tampilkan satu bulan'
+            }
+            hitSlop={6}
+            style={({ pressed }) => [styles.monthBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.monthLabel}>{formattedMonthTitle}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.monthBtn}>
+            <Text style={styles.monthLabel}>Jadwal rutin</Text>
+          </View>
+        )}
 
         <View style={styles.topControls}>
           <Pressable
