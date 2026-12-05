@@ -1,9 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
-  Animated,
   View,
   ScrollView,
-  Platform,
   StyleSheet,
   useWindowDimensions,
   type ViewStyle,
@@ -12,8 +10,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { botanical } from '@/features/tasks/presentation/components/botanical-tokens';
 import { layout, screenGutter, space, touchTarget } from '@/theme/tokens';
-import { getCachedReducedMotion } from '@/shared/hooks/use-reduced-motion';
-import { motion } from './motion';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -25,22 +21,12 @@ export interface ScreenProps {
   contentContainerStyle?: ViewStyle;
 }
 
-/**
- * Konten layar "mendarat" lembut saat pertama kali dibuka (sedikit naik + memudar
- * masuk) sehingga perpindahan layar tidak terasa seperti potongan kasar.
- * Dinonaktifkan di web dan saat "kurangi gerakan" aktif.
- */
-function shouldAnimateEntrance(): boolean {
-  return Platform.OS !== 'web' && getCachedReducedMotion() === false;
-}
-
 export const Screen: React.FC<ScreenProps> = ({
   children, overlay, floatingAction, insideTabs = false, scrollable = true,
   style, contentContainerStyle,
 }) => {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const [entrance] = useState(() => new Animated.Value(shouldAnimateEntrance() ? 0 : 1));
   const gutter = screenGutter(width - insets.left - insets.right);
   const tabBarClearance = 70 + Math.max(0, fontScale - 1) * 20;
   const bottom = insideTabs ? tabBarClearance + insets.bottom + space[3] : insets.bottom;
@@ -53,28 +39,10 @@ export const Screen: React.FC<ScreenProps> = ({
     },
   ];
 
-  useEffect(() => {
-    const anim = Animated.timing(entrance, {
-      toValue: 1,
-      duration: motion.duration.slow,
-      easing: motion.easing.enter,
-      useNativeDriver: Platform.OS !== 'web',
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [entrance]);
-
-  const entranceStyle = {
-    opacity: entrance.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
-    transform: [
-      { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
-    ],
-  };
-
   return (
     <View style={[styles.root, style, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <StatusBar style="dark" />
-      <Animated.View style={[styles.column, entranceStyle]}>
+      <View style={styles.column}>
         {scrollable ? (
           <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -85,7 +53,7 @@ export const Screen: React.FC<ScreenProps> = ({
         {floatingAction && (
           <View style={[styles.floating, { right: gutter, bottom: bottom + space[4] }]}>{floatingAction}</View>
         )}
-      </Animated.View>
+      </View>
       {overlay}
     </View>
   );

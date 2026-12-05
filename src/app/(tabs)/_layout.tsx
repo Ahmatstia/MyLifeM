@@ -10,8 +10,6 @@ import {
   AppSidebarDrawer,
   registerSidebarOpener,
 } from '@/shared/ui/app-sidebar-drawer';
-import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
-import { motion } from '@/shared/ui/motion';
 import { hapticSelection } from '@/shared/utils/haptics';
 
 export const unstable_settings = {
@@ -25,7 +23,6 @@ export default function TabLayout() {
   const barWidth = Math.min(width - insets.left - insets.right - space[8], layout.maxWidth);
   const sideInset = Math.max(space[4], Math.round((width - barWidth) / 2));
   const [isSidebarVisible, setIsSidebarVisible] = useState(false);
-  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     registerSidebarOpener(() => setIsSidebarVisible(true));
@@ -43,11 +40,7 @@ export default function TabLayout() {
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: botanical.ivory },
-          animation: reducedMotion ? 'none' : 'shift',
-          transitionSpec: {
-            animation: 'timing',
-            config: { duration: motion.duration.base, easing: motion.easing.enter },
-          },
+          animation: 'none',
           tabBarHideOnKeyboard: true,
           tabBarButton: (props) => <BottomNavButton {...props} />,
           tabBarStyle: {
