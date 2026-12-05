@@ -415,7 +415,12 @@ export function TaskListScreen() {
       </View>
 
       {/* 3. Baris 3 Pil Filter Sekunder: Kotak masuk 0 | Nanti | Dibatalkan 1 */}
-      <View style={styles.secondaryPillsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.secondaryPillsScroll}
+        contentContainerStyle={styles.secondaryPillsRow}
+      >
         {secondaryBuckets.map((bucket) => {
           const active = filter === bucket.key;
           const showBadge = bucket.alwaysShowCount || bucket.count > 0;
@@ -452,7 +457,7 @@ export function TaskListScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* 3b. Baris Filter Master Kategori (jika tersedia) */}
       {categories.length > 0 ? (
@@ -920,14 +925,18 @@ const styles = StyleSheet.create({
   },
 
   /* ── 3 SECONDARY FILTER PILLS ──────────────────────────────── */
+  secondaryPillsScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   secondaryPillsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
   secondaryPill: {
     flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'center',
     gap: 8,
     minHeight: 42,

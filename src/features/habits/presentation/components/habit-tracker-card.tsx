@@ -1,17 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, TextInput, Alert, StyleSheet } from 'react-native';
-import {
-  BookOpen,
-  Check,
-  Droplet,
-  Dumbbell,
-  Flame,
-  Heart,
-  Moon,
-  Plus,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Check, Plus } from 'lucide-react-native';
 import { AppBottomSheet, Banner, Button } from '@/shared/ui';
 import { animateLayout } from '@/shared/ui/motion';
 import { hapticSelection, hapticSuccess } from '@/shared/utils/haptics';
@@ -24,8 +13,6 @@ import {
   getLast7Days,
   type CreateHabitInput,
   type HabitEntity,
-  type HabitIconKey,
-  type HabitTone,
 } from '../../domain/habit.entity';
 
 export interface HabitTrackerCardProps {
@@ -36,36 +23,6 @@ export interface HabitTrackerCardProps {
   onAddHabit: (input: CreateHabitInput) => Promise<boolean>;
   onEditHabit: (id: string, input: CreateHabitInput) => Promise<boolean>;
   onDeleteHabit: (id: string) => Promise<boolean>;
-}
-
-const ICON_MAP: Record<HabitIconKey, LucideIcon> = {
-  sparkles: Sparkles,
-  book: BookOpen,
-  heart: Heart,
-  droplet: Droplet,
-  dumbbell: Dumbbell,
-  moon: Moon,
-};
-
-const ICON_OPTIONS: { key: HabitIconKey; label: string }[] = [
-  { key: 'book', label: 'Baca' },
-  { key: 'moon', label: 'Ibadah' },
-  { key: 'dumbbell', label: 'Gerak' },
-  { key: 'droplet', label: 'Air' },
-  { key: 'heart', label: 'Diri' },
-  { key: 'sparkles', label: 'Umum' },
-];
-
-const TONE_OPTIONS: { key: HabitTone; label: string; bg: string }[] = [
-  { key: 'citron', label: 'Citron', bg: botanical.citron },
-  { key: 'teal', label: 'Mint', bg: botanical.tealSoft },
-  { key: 'peach', label: 'Peach', bg: botanical.peach },
-];
-
-function getToneBg(tone: HabitTone): string {
-  if (tone === 'teal') return botanical.tealSoft;
-  if (tone === 'peach') return botanical.peach;
-  return botanical.citron;
 }
 
 export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
@@ -84,8 +41,6 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitEntity | null>(null);
   const [title, setTitle] = useState('');
-  const [icon, setIcon] = useState<HabitIconKey>('book');
-  const [tone, setTone] = useState<HabitTone>('citron');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -94,8 +49,6 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     hapticSelection();
     setEditingHabit(null);
     setTitle('');
-    setIcon('book');
-    setTone('citron');
     setFormError('');
     setSaveFailed(false);
     setSheetOpen(true);
@@ -105,8 +58,6 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     hapticSelection();
     setEditingHabit(habit);
     setTitle(habit.title);
-    setIcon(habit.icon);
-    setTone(habit.tone);
     setFormError('');
     setSaveFailed(false);
     setSheetOpen(true);
@@ -121,7 +72,11 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
     setBusy(true);
     setFormError('');
     setSaveFailed(false);
-    const payload: CreateHabitInput = { title: title.trim(), icon, tone };
+    const payload: CreateHabitInput = {
+      title: title.trim(),
+      icon: editingHabit?.icon ?? 'sparkles',
+      tone: editingHabit?.tone ?? 'citron',
+    };
     const ok = editingHabit
       ? await onEditHabit(editingHabit.id, payload)
       : await onAddHabit(payload);
@@ -220,7 +175,6 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
       ) : (
         <View style={styles.listCard}>
           {habits.map((habit, index) => {
-            const Icon = ICON_MAP[habit.icon] ?? Sparkles;
             const checkedToday = habit.completedDates.includes(today);
             const streak = calculateHabitStreak(habit.completedDates, today);
             const dateSet = new Set(habit.completedDates);
@@ -230,7 +184,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                 {index > 0 ? <View style={styles.divider} /> : null}
 
                 <View style={styles.habitBlock}>
-                  {/* Baris Atas: Ikon Daun + Nama + Streak + Checkbox Hari Ini */}
+                  {/* Nama, progres, dan centang hari ini */}
                   <View style={styles.habitTopRow}>
                     <Pressable
                       onPress={() => openEdit(habit)}
@@ -238,10 +192,6 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                       accessibilityLabel={`Ubah kebiasaan ${habit.title}`}
                       style={({ pressed }) => [styles.habitInfoBtn, pressed && styles.pressed]}
                     >
-                      <View style={[styles.leafBadge, { backgroundColor: getToneBg(habit.tone) }]}>
-                        <Icon size={17} color={botanical.petrol} strokeWidth={2.3} />
-                      </View>
-
                       <View style={styles.habitCopy}>
                         <Text
                           style={[styles.habitTitle, checkedToday && styles.habitTitleDone]}
@@ -251,10 +201,7 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                         </Text>
                         <View style={styles.streakRow}>
                           {streak > 0 ? (
-                            <>
-                              <Flame size={11} color={botanical.tealInk} strokeWidth={2.5} />
-                              <Text style={styles.streakText}>{`${streak} hari beruntun`}</Text>
-                            </>
+                            <Text style={styles.streakText}>{`${streak} hari beruntun`}</Text>
                           ) : (
                             <Text style={styles.streakMuted}>Ketuk kotak untuk centang hari ini</Text>
                           )}
@@ -369,80 +316,11 @@ export const HabitTrackerCard: React.FC<HabitTrackerCardProps> = ({
                 if (formError) setFormError('');
                 if (saveFailed) setSaveFailed(false);
               }}
-              placeholder="Contoh: Baca 15 menit, Tilawah, Minum air"
+              placeholder="Masukkan nama kebiasaan"
               placeholderTextColor={botanical.muted}
               editable={!busy}
               style={formInputBase}
             />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Ikon</Text>
-            <View style={styles.iconGrid}>
-              {ICON_OPTIONS.map((opt) => {
-                const IconComp = ICON_MAP[opt.key];
-                const selected = icon === opt.key;
-                return (
-                  <Pressable
-                    key={opt.key}
-                    onPress={() => {
-                      hapticSelection();
-                      setIcon(opt.key);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={({ pressed }) => [
-                      styles.iconChoice,
-                      selected && styles.iconChoiceSelected,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <IconComp
-                      size={17}
-                      color={selected ? botanical.citron : botanical.petrol}
-                      strokeWidth={2.3}
-                    />
-                    <Text
-                      style={[
-                        styles.iconChoiceLabel,
-                        selected && styles.iconChoiceLabelSelected,
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Warna aksen</Text>
-            <View style={styles.toneRow}>
-              {TONE_OPTIONS.map((opt) => {
-                const selected = tone === opt.key;
-                return (
-                  <Pressable
-                    key={opt.key}
-                    onPress={() => {
-                      hapticSelection();
-                      setTone(opt.key);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={({ pressed }) => [
-                      styles.tonePill,
-                      { backgroundColor: opt.bg },
-                      selected && styles.tonePillSelected,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {selected ? <Check size={13} color={botanical.petrol} strokeWidth={3} /> : null}
-                    <Text style={styles.tonePillText}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
           </View>
         </View>
       </AppBottomSheet>
@@ -575,16 +453,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 11,
   },
-  leafBadge: {
-    width: 38,
-    height: 38,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-    borderBottomRightRadius: 15,
-    borderBottomLeftRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   habitCopy: {
     flex: 1,
     minWidth: 0,
@@ -698,62 +566,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: botanical.muted,
-  },
-  iconGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  iconChoice: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 16,
-    backgroundColor: botanical.ivoryCard,
-    borderWidth: 1,
-    borderColor: botanical.ivoryLine,
-    paddingHorizontal: 10,
-  },
-  iconChoiceSelected: {
-    backgroundColor: botanical.petrol,
-    borderColor: botanical.petrol,
-  },
-  iconChoiceLabel: {
-    fontFamily: botanicalFont.bold,
-    fontSize: 12,
-    lineHeight: 16,
-    color: botanical.ink,
-  },
-  iconChoiceLabelSelected: {
-    color: botanical.citron,
-  },
-  toneRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  tonePill: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderWidth: 1.6,
-    borderColor: 'transparent',
-  },
-  tonePillSelected: {
-    borderColor: botanical.petrol,
-  },
-  tonePillText: {
-    fontFamily: botanicalFont.extrabold,
-    fontSize: 13,
-    lineHeight: 18,
-    color: botanical.petrol,
   },
   sheetFooter: {
     flexDirection: 'row',
