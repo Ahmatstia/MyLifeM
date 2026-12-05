@@ -58,7 +58,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   headerRight,
   children,
   footer,
-  maxHeight = '88%',
+  maxHeight = '100%',
   scrollable = true,
   contentContainerStyle,
   style,
@@ -220,7 +220,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardAvoid}
+          style={[styles.keyboardAvoid, { paddingTop: insets.top + space[2] }]}
           pointerEvents="box-none"
         >
           <Animated.View
@@ -290,6 +290,8 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
             {scrollable ? (
               <ScrollView
                 style={styles.scroll}
+                bounces={false}
+                overScrollMode="never"
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={[
@@ -340,6 +342,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(13, 47, 58, 0.44)',
   },
   keyboardAvoid: {
+    flex: 1,
     width: '100%',
     justifyContent: 'flex-end',
   },
@@ -415,6 +418,7 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   scroll: {
+    flexGrow: 0,
     flexShrink: 1,
   },
   scrollContent: {

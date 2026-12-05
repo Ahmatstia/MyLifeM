@@ -220,7 +220,12 @@ export const QuickAddScreen: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView style={styles.actionScroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.actionScroll}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+        >
           <View style={styles.listGap}>
             {ITEMS.map((item) => (
               <Pressable
@@ -261,7 +266,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(13, 47, 58, 0.44)',
   },
   sheet: {
-    maxHeight: '90%',
+    maxHeight: '100%',
     backgroundColor: botanical.ivory,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
@@ -283,6 +288,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#D6CCB6',
   },
   actionScroll: {
+    flexGrow: 0,
     flexShrink: 1,
   },
   listGap: {

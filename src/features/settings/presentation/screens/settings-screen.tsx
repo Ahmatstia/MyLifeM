@@ -6,7 +6,6 @@ import {
   Pressable,
   TextInput,
   StyleSheet,
-  ScrollView,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
@@ -823,60 +822,54 @@ export const SettingsScreen: React.FC = () => {
             })}
           </View>
 
-          <ScrollView
-            style={styles.cityListScroll}
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.cityListStack}>
-              {filteredCities.map((preset) => {
-                const isSelected = activePrayerCity === preset.cityName;
-                return (
-                  <Pressable
-                    key={preset.id}
-                    onPress={() => handleSelectCityPreset(preset)}
-                    accessibilityLabel={`Pilih kota ${preset.cityName}`}
-                    disabled={isLoading || isSavingSettings}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    style={[
-                      styles.cityRowItem,
-                      isSelected && styles.cityRowItemSelected,
-                    ]}
-                  >
-                    <View style={styles.cityRowLeft}>
-                      <MapPin
-                        size={16}
-                        color={isSelected ? botanical.citron : botanical.petrol}
-                        strokeWidth={2.3}
-                      />
-                      <View>
-                        <AppText
-                          style={[
-                            styles.cityRowTitle,
-                            isSelected && styles.cityRowTitleSelected,
-                          ]}
-                        >
-                          {preset.cityName}
-                        </AppText>
-                        <AppText
-                          style={[
-                            styles.cityRowCoords,
-                            isSelected && styles.cityRowCoordsSelected,
-                          ]}
-                        >
-                          {preset.latitude.toFixed(4)}, {preset.longitude.toFixed(4)}
-                        </AppText>
-                      </View>
+          <View style={styles.cityListStack}>
+            {filteredCities.map((preset) => {
+              const isSelected = activePrayerCity === preset.cityName;
+              return (
+                <Pressable
+                  key={preset.id}
+                  onPress={() => handleSelectCityPreset(preset)}
+                  accessibilityLabel={`Pilih kota ${preset.cityName}`}
+                  disabled={isLoading || isSavingSettings}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  style={[
+                    styles.cityRowItem,
+                    isSelected && styles.cityRowItemSelected,
+                  ]}
+                >
+                  <View style={styles.cityRowLeft}>
+                    <MapPin
+                      size={16}
+                      color={isSelected ? botanical.citron : botanical.petrol}
+                      strokeWidth={2.3}
+                    />
+                    <View>
+                      <AppText
+                        style={[
+                          styles.cityRowTitle,
+                          isSelected && styles.cityRowTitleSelected,
+                        ]}
+                      >
+                        {preset.cityName}
+                      </AppText>
+                      <AppText
+                        style={[
+                          styles.cityRowCoords,
+                          isSelected && styles.cityRowCoordsSelected,
+                        ]}
+                      >
+                        {preset.latitude.toFixed(4)}, {preset.longitude.toFixed(4)}
+                      </AppText>
                     </View>
-                    {isSelected ? (
-                      <Check size={18} color={botanical.citron} strokeWidth={2.8} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
+                  </View>
+                  {isSelected ? (
+                    <Check size={18} color={botanical.citron} strokeWidth={2.8} />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
 
           <View style={styles.customCoordBox}>
             <View style={styles.customCoordHeader}>
@@ -1470,9 +1463,6 @@ const styles = StyleSheet.create({
   regionPillTextActive: {
     fontFamily: fontFamily.semibold,
     color: botanical.citron,
-  },
-  cityListScroll: {
-    maxHeight: 220,
   },
   cityListStack: {
     gap: space[1],

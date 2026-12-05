@@ -51,12 +51,14 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pickedTrack, setPickedTrack] = useState<CustomAlarmTrack | null>(null);
 
   useEffect(() => {
     if (!visible) {
       TaskAlarmAudioService.stopPreview();
       setPreviewingId(null);
       setError(null);
+      setPickedTrack(null);
     }
     return () => {
       TaskAlarmAudioService.stopPreview();
@@ -110,12 +112,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
           // Tetap gunakan file yang sudah disalin walau riwayat daftar kustom gagal diperbarui.
         }
       }
-      onSelect({
-        trackId: picked.id,
-        trackName: picked.name,
-        trackUri: picked.uri,
-      });
-      onClose();
+      setPickedTrack(picked);
     } catch (e) {
       setError(
         e instanceof Error
@@ -149,7 +146,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
     onClose();
   };
 
-  const activePreviewTrack: CustomAlarmTrack = {
+  const activePreviewTrack: CustomAlarmTrack = pickedTrack ?? {
     id: effectiveSound.id,
     name: effectiveSound.name,
     uri: effectiveSound.uri,
@@ -168,11 +165,47 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
           ? 'Dipakai otomatis oleh semua tugas yang mengikuti default.'
           : 'Pilih default MyLife atau audio khusus dari perangkat.'
       }
+      footer={
+        <View style={styles.footerRow}>
+          <Pressable
+            onPress={() => void handleTogglePreview(activePreviewTrack)}
+            disabled={picking}
+            accessibilityRole="button"
+            accessibilityLabel={
+              previewingId === activePreviewTrack.id ? 'Hentikan pratinjau suara' : 'Pratinjau suara aktif'
+            }
+            style={({ pressed }) => [styles.previewBtn, pressed && styles.pressed]}
+          >
+            <AppText variant="labelMedium" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
+              {previewingId === activePreviewTrack.id ? 'Hentikan' : 'Pratinjau'}
+            </AppText>
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={pickedTrack ? 'Gunakan audio' : 'Tutup'}
+              variant={pickedTrack ? 'accent' : 'outlined'}
+              disabled={picking}
+              onPress={() => {
+                TaskAlarmAudioService.stopPreview();
+                setPreviewingId(null);
+                if (pickedTrack) {
+                  onSelect({
+                    trackId: pickedTrack.id,
+                    trackName: pickedTrack.name,
+                    trackUri: pickedTrack.uri,
+                  });
+                }
+                onClose();
+              }}
+            />
+          </View>
+        </View>
+      }
     >
       <View style={styles.content}>
         {error ? <Banner variant="error" message={error} /> : null}
 
-        {customFileMissing ? (
+        {!pickedTrack && customFileMissing ? (
           <View style={styles.missingNotice}>
             <AppText variant="bodySmall" color={botanical.peachInk}>
               Berkas audio sebelumnya tidak ditemukan di perangkat. Suara bawaan MyLife akan dipakai sebagai cadangan.
@@ -217,7 +250,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
           accessibilityLabel="Pilih audio dari perangkat"
           style={({ pressed }) => [
             styles.optionRow,
-            isCustomSelected && styles.optionRowSelected,
+            (pickedTrack || isCustomSelected) && styles.optionRowSelected,
             pressed && styles.pressed,
           ]}
         >
@@ -226,17 +259,19 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
               Pilih audio dari perangkat
             </AppText>
             <AppText variant="bodySmall" color={botanical.muted} numberOfLines={1}>
-              {isCustomSelected && selectedTrackName
-                ? `Dipilih: ${selectedTrackName}`
-                : 'MP3, WAV, M4A, atau OGG dari penyimpanan HP'}
+              {pickedTrack
+                ? `Dipilih: ${pickedTrack.name}`
+                : isCustomSelected && selectedTrackName
+                  ? `Dipilih: ${selectedTrackName}`
+                  : 'MP3, WAV, M4A, atau OGG dari penyimpanan HP'}
             </AppText>
           </View>
           {picking ? (
             <ActivityIndicator size="small" color={botanical.petrol} />
-          ) : isCustomSelected ? (
+          ) : pickedTrack || isCustomSelected ? (
             <View style={styles.activeTag}>
               <AppText variant="labelSmall" color={botanical.citron} style={{ fontFamily: botanicalFont.extrabold }}>
-                Aktif
+                {pickedTrack ? 'Dipilih' : 'Aktif'}
               </AppText>
             </View>
           ) : (
@@ -306,24 +341,7 @@ export const AlarmSoundPickerSheet: React.FC<AlarmSoundPickerSheetProps> = ({
           })}
         </View>
 
-        <View style={styles.footerRow}>
-          <Pressable
-            onPress={() => void handleTogglePreview(activePreviewTrack)}
-            disabled={picking}
-            accessibilityRole="button"
-            accessibilityLabel={
-              previewingId === activePreviewTrack.id ? 'Hentikan pratinjau suara' : 'Pratinjau suara aktif'
-            }
-            style={({ pressed }) => [styles.previewBtn, pressed && styles.pressed]}
-          >
-            <AppText variant="labelMedium" color={botanical.petrol} style={{ fontFamily: botanicalFont.extrabold }}>
-              {previewingId === activePreviewTrack.id ? 'Hentikan' : 'Pratinjau'}
-            </AppText>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Button title="Tutup" variant="outlined" disabled={picking} onPress={onClose} />
-          </View>
-        </View>
+
       </View>
     </AppBottomSheet>
   );
