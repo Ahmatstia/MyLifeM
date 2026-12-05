@@ -20,7 +20,6 @@ import {
   ShieldCheck,
   Lock,
   RefreshCw,
-  Heart,
   Star,
   MapPin,
   Moon,
@@ -29,6 +28,7 @@ import {
   Bell,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { MyLifeLogo } from '@/shared/ui/mylife-logo';
 import { formInputBase } from '@/shared/ui/form-control-styles';
 import { space, fontFamily, radius, typography, touchTarget } from '@/theme/tokens';
 import {
@@ -739,9 +739,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 8. Footer Philosophy */}
       <View style={styles.footerBlock}>
-        <View style={[styles.leafIconBox, styles.footerHeartBox]}>
-          <Heart size={19} color={botanical.petrol} strokeWidth={2.2} />
-        </View>
+        <MyLifeLogo size={48} />
         <Text style={styles.footerVersion}>MyLife v1.0.0 · Edisi Kertas Hangat</Text>
         <Text style={styles.footerQuote}>
           Ruang pribadi untuk merawat hidup yang kamu pilih. Tanpa kebisingan notifikasi, tanpa
@@ -1388,9 +1386,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingHorizontal: 16,
     gap: 8,
-  },
-  footerHeartBox: {
-    backgroundColor: botanical.peach,
   },
   footerVersion: {
     fontFamily: botanicalFont.displayExtraBold,

@@ -31,6 +31,7 @@ import { useReducedMotion } from '@/shared/hooks/use-reduced-motion';
 import { hapticSelection } from '@/shared/utils/haptics';
 import { botanical, botanicalFont } from '@/features/tasks/presentation/components/botanical-tokens';
 import { motion } from './motion';
+import { MyLifeLogo } from './mylife-logo';
 
 let externalOpenListener: (() => void) | null = null;
 
@@ -212,6 +213,7 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
         >
           {/* Header Botanical Pop */}
           <View style={styles.drawerHeader}>
+            <MyLifeLogo size={40} />
             <Text accessibilityRole="header" style={styles.drawerTitle}>
               Menu
             </Text>
@@ -382,6 +384,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   drawerTitle: {
+    flex: 1,
     fontFamily: botanicalFont.displayExtraBold,
     fontSize: 36,
     lineHeight: 40,
